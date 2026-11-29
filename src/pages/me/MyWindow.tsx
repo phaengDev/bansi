@@ -39,7 +39,8 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
   const approvals = pendingApprovals(inbox);
   const unread = unreadNotifications(inbox);
   // ວຽກທີ່ໄດ້ຮັບ / ມອບໝາຍ = ໂມດູນມອບໝາຍວຽກ (ແຜນວຽກ + ບັນທຶກ ຢູ່ໜ້າຕ່າງດຽວກັນ ເປັນພື້ນຖານ)
-  const tasksOn = planHas(useCompanyPlan(), 'tasks');
+  // ແຖບວຽກທີ່ໄດ້ຮັບ / ມອບໝາຍ ເປັນຂອງໂມດູນ HR
+  const tasksOn = planHas(useCompanyPlan(), 'hr');
   const railNav = useMemo(() => toRailNav(menu, t)
     .filter((item) => item.key !== 'approvals' || approver !== false)
     .filter((item) => tasksOn || !TASK_RAILS.includes(item.key))

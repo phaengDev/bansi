@@ -3380,16 +3380,8 @@ export const laoDict = {
   planRenewNote: { la: 'ໃກ້ໝົດອາຍຸ — ຕິດຕໍ່ຜູ້ໃຫ້ບໍລິການເພື່ອຕໍ່ອາຍຸ', en: 'Expiring soon — contact us to renew', cn: '即将到期——请联系我们续费' },
   planExpiredNote: { la: 'ເບິ່ງ ແລະ ດາວໂຫຼດຂໍ້ມູນໄດ້ຄືເກົ່າ ແຕ່ເພີ່ມ / ແກ້ໄຂ / ລຶບບໍ່ໄດ້ ຈົນກວ່າຈະຕໍ່ອາຍຸ', en: 'You can still view and export, but not add, edit or delete until renewed', cn: '仍可查看和导出，续费前不能新增、修改或删除' },
   planModAccounting: { la: 'ບັນຊີ', en: 'Accounting', cn: '会计' },
-  planModArap: { la: 'ລູກໜີ້ ແລະ ເຈົ້າໜີ້', en: 'Receivables & payables', cn: '应收应付' },
-  planModBudget: { la: 'ງົບປະມານ', en: 'Budget', cn: '预算' },
-  planModCompliance: { la: 'ຊັບສົມບັດຄົງທີ່ ແລະ ປິດງວດ', en: 'Fixed assets & closing', cn: '固定资产与结账' },
-  planModLoans: { la: 'ເງິນກູ້', en: 'Loans', cn: '借贷款' },
-  planModCredit: { la: 'ລະບົບສິນເຊື່ອ', en: 'Credit system', cn: '信贷系统' },
-  planModHr: { la: 'ພະນັກງານ', en: 'Employees', cn: '员工' },
-  planModAttendance: { la: 'ເຂົ້າ-ອອກວຽກ ແລະ ລາພັກ', en: 'Attendance & leave', cn: '考勤与请假' },
-  planModPayroll: { la: 'ເງິນເດືອນ', en: 'Payroll', cn: '工资' },
-  planModTasks: { la: 'ມອບໝາຍວຽກ', en: 'Task assignment', cn: '任务分配' },
-  planModAi: { la: 'ຜູ້ຊ່ວຍ AI (app ພະນັກງານ)', en: 'AI assistant (staff app)', cn: 'AI 助手（员工 App）' },
+  planModCredit: { la: 'ສິນເຊື່ອ', en: 'Credit', cn: '信贷' },
+  planModHr: { la: 'HR', en: 'HR', cn: '人力资源' },
 
   // ---- ຈັດການບໍລິສັດ (ເຈົ້າຂອງລະບົບ — pages/platform) ----
   accountAppPlatform: { la: 'ຈັດການບໍລິສັດ', en: 'Companies', cn: '公司管理' },

@@ -6,7 +6,8 @@ import { getApi } from '../../utils/configApi';
  * ໃຊ້ຮ່ວມກັນ: ເມນູ (accountMenus ຊ່ອນໜ້າ /me/… ຂອງໂມດູນທີ່ບໍ່ມີ), ປ້າຍໃນ taskbar, ບັດແພັກເກດໃນຂໍ້ມູນບໍລິສັດ.
  * server ລຸ້ນທີ່ຍັງບໍ່ມີແພັກເກດ (404) = null → ບໍ່ຈຳກັດຫຍັງ
  */
-export type ModuleCode = 'accounting' | 'arap' | 'budget' | 'lao_compliance' | 'loans' | 'credit' | 'hr' | 'attendance' | 'payroll' | 'tasks' | 'ai';
+/** ໂມດູນທີ່ຂາຍ = ກຸ່ມເມນູ: ບັນຊີ / HR / ສິນເຊື່ອ (ລະຫັດກົງກັບ MODULES ຂອງ api — utils/plans.ts) */
+export type ModuleCode = 'accounting' | 'hr' | 'credit';
 
 export type CompanyPlan = {
   /** true = ບໍ່ມີແພັກເກດ (ທຸກໂມດູນ) */
@@ -27,16 +28,8 @@ export type CompanyPlan = {
 /** ລາຍການໂມດູນ (ລະຫັດກົງກັບ MODULES ຂອງ backend) — ຊື່ / ໄອຄອນ ສຳລັບສະແດງ */
 export const PLAN_MODULES: { code: ModuleCode; label: string; icon: string; tone: string }[] = [
   { code: 'accounting', label: 'planModAccounting', icon: 'fa-calculator', tone: 'cyan' },
-  { code: 'arap', label: 'planModArap', icon: 'fa-hand-holding-dollar', tone: 'gold' },
-  { code: 'budget', label: 'planModBudget', icon: 'fa-bullseye', tone: 'coral' },
-  { code: 'lao_compliance', label: 'planModCompliance', icon: 'fa-clipboard-check', tone: 'violet' },
-  { code: 'loans', label: 'planModLoans', icon: 'fa-sack-dollar', tone: 'coral' },
-  { code: 'credit', label: 'planModCredit', icon: 'fa-file-signature', tone: 'emerald' },
-  { code: 'hr', label: 'planModHr', icon: 'fa-id-card', tone: 'sky' },
-  { code: 'attendance', label: 'planModAttendance', icon: 'fa-user-clock', tone: 'sky' },
-  { code: 'payroll', label: 'planModPayroll', icon: 'fa-money-check-dollar', tone: 'emerald' },
-  { code: 'tasks', label: 'planModTasks', icon: 'fa-list-check', tone: 'slate' },
-  { code: 'ai', label: 'planModAi', icon: 'fa-robot', tone: 'violet' },
+  { code: 'hr', label: 'planModHr', icon: 'fa-people-group', tone: 'sky' },
+  { code: 'credit', label: 'planModCredit', icon: 'fa-hand-holding-dollar', tone: 'emerald' },
 ];
 
 /** ເຕືອນໃນ taskbar ເມື່ອເຫຼືອບໍ່ເກີນຈັກມື້ */
