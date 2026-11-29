@@ -19,7 +19,7 @@ import {
   APP_PHONE, BLOOD_TYPES, MARITAL_STATUSES, MAX_FILE, WAGE_TYPES, fileSizeText, fullName, useHrOptions, type Employee,
 } from './hrApi';
 import { useBanks, useDepartments, useDistricts, usePositions, useProvinces } from '../../utils/selectOption';
-import { bankLabel } from './hrKit';
+import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ — ສົ່ງຕໍ່ໃຫ້ Input: ເບີ 20 + 8 ຕົວເລກ = 10 ຕົວ, ແປ້ນຕົວເລກໃນມືຖື */
 const phoneProps = { maxLength: 10, inputMode: 'numeric' } as object;
@@ -45,6 +45,9 @@ type Props = {
 const apiDate = (value: Date | null | undefined) => (value ? moment(value).format('YYYY-MM-DD') : '');
 
 type PickerItem = { value: unknown; label: string } & Record<string, unknown>;
+
+/** ຊື່ຊ່ອງບັນຊີຮັບເງິນເດືອນ (<BankAccountFields>) */
+const SALARY_BANK = { bank: 'bank_id', no: 'bank_account_no', name: 'bank_account_name' };
 
 /** ເພີ່ມຄ່າປັດຈຸບັນ (ທີ່ອາດຖືກປິດໃຊ້ງານແລ້ວ ຈຶ່ງບໍ່ຢູ່ໃນ option) ໄວ້ທາງໜ້າລາຍການ */
 const withCurrent = (list: PickerItem[], current: PickerItem | null | undefined | false) =>
@@ -198,7 +201,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
     email: StringType().isEmail(t('hrEmailInvalid')),
     // ເບີໂທ = ຊື່ເຂົ້າ app ພະນັກງານ — ບັງຄັບ 20 + 8 ຕົວເລກ
     phone: StringType().isRequired(t('inputRequired')).addRule((value) => APP_PHONE.test(String(value).replace(/\D/g, '')), t('hrPhone20')),
-    bank_account_no: StringType().pattern(/^\d[\d\s-]{3,60}\d$/, t('hrBankAccountNoInvalid')),
+    bank_account_no: StringType().pattern(BANK_ACCOUNT_NO, t('hrBankAccountNoInvalid')),
     department_id: NumberType().isRequired(t('selectRequired')),
   });
 
@@ -209,9 +212,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
       if (level) next = { ...next, reports_to_id: suggestFor(next) };
     }
     if (next.province_id !== inputs.province_id) next = { ...next, district_id: null };
-    // ລ້າງທະນາຄານ → ລ້າງເລກ ແລະ ຊື່ບັນຊີ
-    if (!next.bank_id && inputs.bank_id) next = { ...next, bank_account_no: '', bank_account_name: '' };
-    setInputs(next);
+    setInputs(withBankCleared(next, inputs, SALARY_BANK));
   };
 
   const pickPhoto = (e: ChangeEvent<HTMLInputElement>) => {
@@ -396,17 +397,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
 
           {/* ---- ຂັ້ນ 3: ບັນຊີຮັບເງິນເດືອນ (ໂອນທ້າຍເດືອນ) ---- */}
           <FormStep no={3} done={bankDone} title={t('hrSalaryAccount')} hint={t('hrSalaryAccountHint')}>
-            <PickerField name="bank_id" label={t('hrBank')} data={bankOptions} required={false} placeholder={t('hrNoSalaryAccount')}
-              renderOption={bankLabel} renderValue={bankLabel}
-            />
-            <InputField name="bank_account_no" label={t('hrBankAccountNo')} required={false} icon={<i className="fa-solid fa-credit-card" />}
-              placeholder={inputs.bank_id ? '010-12-00-xxxxxxxx-001' : t('hrPickBankFirst')} disabled={!inputs.bank_id}
-            />
-            <div className="is-wide">
-              <InputField name="bank_account_name" label={t('hrBankAccountName')} required={false} icon={<i className="fa-solid fa-signature" />}
-                placeholder={inputs.bank_id ? t('hrBankAccountNamePlaceholder') : t('hrPickBankFirst')} disabled={!inputs.bank_id}
-              />
-            </div>
+            <BankAccountFields names={SALARY_BANK} banks={bankOptions} bankId={inputs.bank_id} placeholder={t('hrNoSalaryAccount')} />
           </FormStep>
 
           {/* ---- ຂັ້ນ 4: ທີ່ຢູ່ + ໝາຍເຫດ ---- */}

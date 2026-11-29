@@ -295,8 +295,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   compact?: boolean;
   /** class ເພີ່ມຂອງ modal — ເຊັ່ນ ກຳນົດຄວາມກວ້າງເອງ (--rs-modal-size) */
   className?: string;
-  /** ປຸ່ມຢືນຢັນແທນ "ບັນທຶກ" — ເຊັ່ນ ອະນຸມັດ / ປະຕິເສດ (danger = ສີແດງ) */
-  submit?: { label: string; icon?: string; danger?: boolean };
+  /** ປຸ່ມຢືນຢັນແທນ "ບັນທຶກ" — ເຊັ່ນ ອະນຸມັດ / ປະຕິເສດ (danger = ສີແດງ, disabled = ກົດບໍ່ໄດ້ ເມື່ອບໍ່ມີຫຍັງໃຫ້ເຮັດ) */
+  submit?: { label: string; icon?: string; danger?: boolean; disabled?: boolean };
   /** false = Esc ບໍ່ປິດກ່ອງ — ຟອມຍາວທີ່ມີ dropdown (Esc ປິດ dropdown ແລ້ວປິດກ່ອງນຳ ຂໍ້ມູນທີ່ປ້ອນຫາຍ) */
   keyboard?: boolean;
 }) => {
@@ -318,7 +318,7 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
       <Modal.Footer>
         <span className="acc-book-footnote"><span className="text-danger">*</span> {t('requiredFieldsNote')}</span>
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('cancel')}</Button>
-        <Button appearance="primary" className={`acc-book-btn is-save${submit?.danger ? ' is-danger' : ''}`} loading={saving} onClick={onSubmit}>
+        <Button appearance="primary" className={`acc-book-btn is-save${submit?.danger ? ' is-danger' : ''}`} loading={saving} disabled={submit?.disabled} onClick={onSubmit}>
           <i className={`fa-solid ${submit?.icon ?? 'fa-check'}`} /> {submit?.label ?? t('save')}
         </Button>
       </Modal.Footer>

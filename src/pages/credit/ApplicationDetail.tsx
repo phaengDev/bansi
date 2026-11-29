@@ -16,8 +16,10 @@ import { ScheduleTable } from '../account/loans/loanKit';
 import { LOAN_METHODS, money, showDate, useTreasuryAccounts } from '../account/loans/loanApi';
 import ApplicationForm from './ApplicationForm';
 import ContractDetail from './ContractDetail';
-import { APP_STATUS, customerAddress, type ApplicationDetail as Detail, type RouteChoice } from './creditApi';
-import { RouteModal, RoutePicker, defaultRoute, routeReady, useRouteOptions } from './RoutePicker';
+import { APP_STATUS, REPAY_BANK, customerAddress, type ApplicationDetail as Detail, type Repayment, type RouteChoice } from './creditApi';
+import { RouteModal, RoutePicker, defaultRoute, nobodyHigher, routeReady, useRouteOptions } from './RoutePicker';
+import { RepaymentFields, repaymentBody, repaymentInputs, repaymentProblem, repaymentRules } from './RepaymentForm';
+import { withBankCleared } from '../hr/hrKit';
 import { AppStatusChip, CollateralList, DetailTabs, GuarantorList, InfoRows, RiskChip, creditTermText, monthlyRate } from './creditKit';
 
 const { NumberType, StringType, DateType } = Schema.Types;
@@ -81,6 +83,9 @@ const ApprovalFlow = ({ app, blocked, canDecide, onDecide, onRoute }: {
   const stateText = (s: FlowStep) => (s.state === 'current' ? t(s.key === 'disburse' ? 'crFilterToDisburse' : s.key === 'submit' ? 'crFlowNotSent' : 'crFlowWaiting') : s.state === 'todo' ? '—' : '');
   const next = reached + 1;
   const approvers = app.approvers ?? [];
+  // ແຕ່ລະຂັ້ນຕ້ອງເປັນຄົນລະຄົນ (ບໍ່ແມ່ນຄົນສ້າງ ແລະ ບໍ່ແມ່ນຜູ້ອະນຸມັດຂັ້ນກ່ອນ) — ຄົນມີສິດໜ້ອຍກວ່າຂັ້ນທີ່ເຫຼືອ = ອະນຸມັດບໍ່ຄົບ
+  const remaining = levels - reached;
+  const short = !app.assigned && approvers.length > 0 && approvers.length < remaining;
 
   return (
     <section className="cr-card cr-flow">
@@ -125,6 +130,12 @@ const ApprovalFlow = ({ app, blocked, canDecide, onDecide, onRoute }: {
             </p>
           ) : (
             <p className="cr-flow-none"><i className="fa-solid fa-triangle-exclamation" /> <span>{t('crFlowNobody')}</span></p>
+          )}
+          {short && (
+            <p className="cr-flow-none">
+              <i className="fa-solid fa-triangle-exclamation" />
+              <span>{t('crFlowShort').replace('{n}', String(remaining)).replace('{m}', String(approvers.length))}</span>
+            </p>
           )}
           {!app.assigned && onRoute && (
             <p><i className="fa-solid fa-share-from-square" /> <span>{t('crFlowOpenToAll')}</span>
@@ -228,7 +239,9 @@ const DisburseForm = ({ app, onClose, onSaved }: { app: Detail; onClose: () => v
   const [saving, setSaving] = useState(false);
   const days = Number(app.frequency_days) || 0;
   const firstDue = (d: Date) => (days ? moment(d).add(days, 'days') : moment(d).add(Number(app.frequency_months) || 1, 'months')).toDate();
-  const [inputs, setInputs] = useState<Record<string, any>>(() => ({ date: new Date(), treasury_account_id: null, first_due_date: firstDue(new Date()), contract_no: '' }));
+  const [inputs, setInputs] = useState<Record<string, any>>(() => ({
+    date: new Date(), treasury_account_id: null, first_due_date: firstDue(new Date()), contract_no: '', ...repaymentInputs(),
+  }));
   const amount = app.approved_amount ?? app.requested_amount;
   const net = amount - app.fee;
   const account = treasuries.find((a) => a._uuid === inputs.treasury_account_id);
@@ -237,19 +250,25 @@ const DisburseForm = ({ app, onClose, onSaved }: { app: Detail; onClose: () => v
     date: DateType().isRequired(t('selectRequired')),
     treasury_account_id: NumberType().isRequired(t('selectRequired')),
     first_due_date: DateType().isRequired(t('selectRequired')).addRule((v, d) => !d.date || moment(v).isAfter(d.date, 'day'), t('lnFirstDueAfter')),
+    ...repaymentRules(t),
   }), [t]);
   const onChange = (next: Record<string, any>) => {
     // ວັນທີປ່ອຍກູ້ປ່ຽນ → ງວດທຳອິດເລື່ອນຕາມ (ຖ້າຍັງເປັນຄ່າທີ່ລະບົບຕັ້ງໃຫ້)
     if (next.date && !moment(next.date).isSame(inputs.date, 'day') && moment(firstDue(inputs.date)).isSame(inputs.first_due_date, 'day')) next = { ...next, first_due_date: firstDue(next.date) };
-    setInputs(next);
+    setInputs(withBankCleared(next, inputs, REPAY_BANK));
   };
   const submit = async () => {
     if (!formRef.current?.check()) return;
+    const problem = repaymentProblem(inputs as Repayment);
+    if (problem) {
+      Notific.warning(t(problem));
+      return;
+    }
     let loanId = 0;
     const ok = await runSave(async () => {
       const res = await postApi(`/credit/application/${app._uuid}/disburse`, {
         date: moment(inputs.date).format('YYYY-MM-DD'), treasury_account_id: inputs.treasury_account_id,
-        first_due_date: moment(inputs.first_due_date).format('YYYY-MM-DD'), contract_no: inputs.contract_no,
+        first_due_date: moment(inputs.first_due_date).format('YYYY-MM-DD'), contract_no: inputs.contract_no, ...repaymentBody(inputs as Repayment),
       });
       loanId = res.data?.data?.loan_id ?? 0;
     }, setSaving);
@@ -285,6 +304,9 @@ const DisburseForm = ({ app, onClose, onSaved }: { app: Detail; onClose: () => v
           <div className="is-wide">
             <InputField name="contract_no" label={t('lnContractNo')} required={false} placeholder={t('crContractNoAuto')} icon={<i className="fa-solid fa-file-signature" />} />
           </div>
+        </FormStep>
+        <FormStep no={3} done={!repaymentProblem(inputs as Repayment)} title={t('crRepayTitle')} hint={t('crRepayHint')}>
+          <RepaymentFields value={inputs as Repayment} onMode={(mode) => setInputs({ ...inputs, repay_mode: mode })} />
         </FormStep>
       </Form>
     </SettingModal>
@@ -325,6 +347,10 @@ const ApplicationDetail = ({ id, onClose, onChanged }: { id: number; onClose: ()
     load();
     onChanged();
   };
+
+  // "ສົ່ງໃຫ້ຜູ້ພິຈາລະນາ" (ຂັ້ນທີ່ເປີດໃຫ້ທຸກຄົນ) ສະແດງສະເພາະເມື່ອມີຄົນທີ່ຕຳແໜ່ງສູງກວ່າໃຫ້ເລືອກ
+  const sendCheck = !!app && Number(app.status) === 2 && canEdit && !app.assigned;
+  const { options: sendOptions } = useRouteOptions(app?._uuid, sendCheck, { level: app ? Number(app.approval_level) + 1 : undefined });
 
   if (!app) {
     return (
@@ -386,7 +412,8 @@ const ApplicationDetail = ({ id, onClose, onChanged }: { id: number; onClose: ()
   const routeAction = status !== 2 || !canEdit ? null
     : app.assigned?.by === myId() ? { label: t('crRouteChange'), icon: 'fa-user-pen', run: () => setRouting('route') }
       : app.assigned?.to === myId() ? { label: t('crRouteForward'), icon: 'fa-share', run: () => setRouting('route') }
-        : !app.assigned && (mine || Number(lastApprover?.approver_id) === myId()) ? { label: t('crRouteSend'), icon: 'fa-share-from-square', run: () => setRouting('route') }
+        : !app.assigned && (mine || Number(lastApprover?.approver_id) === myId()) && sendOptions && !nobodyHigher(sendOptions)
+          ? { label: t('crRouteSend'), icon: 'fa-share-from-square', run: () => setRouting('route') }
           : null;
   const decisions = app.approvals.filter((a) => Number(a.decision) !== FORWARD);
 
@@ -561,6 +588,7 @@ const ApplicationDetail = ({ id, onClose, onChanged }: { id: number; onClose: ()
       {form === 'decide' && <DecisionForm app={app} onClose={() => setForm(null)} onSaved={changed} />}
       {routing && (
         <RouteModal applicationId={app._uuid} level={Number(app.approval_level) + 1} levels={levels} withComment={routing === 'route'} allowOpen={routing === 'submit'}
+          nobodyNote={routing === 'route' && app.assigned?.by === myId() ? t('crRouteNobodyHigherSender') : undefined}
           title={t(routing === 'submit' ? 'crSubmit' : routeAction?.label ? 'crRouteTitleShort' : 'crSubmit')}
           submitLabel={routing === 'submit' ? t('crSubmit') : routeAction?.label ?? t('crRouteSend')}
           onClose={() => setRouting(null)} onConfirm={(route, comment) => (routing === 'submit' ? submitTo(route) : routeTo(route, comment))}

@@ -400,9 +400,59 @@ export type ContractDetail = Omit<LoanDetail, 'payments'> & Omit<Contract, 'cust
   closed_balance: number;
   close_reason: number | null;
   closed_date: string | null;
-};
+  repay_bank: { _uuid: number; abbr: string; name_la: string; name_en?: string | null } | null;
+  timeline: Timeline;
+} & Repayment;
 
 export type ContractPayment = LoanPayment & { penalty: number; payment_type: number; balance_after: number | null };
+
+/** tbl_loan.repay_mode — ລູກຄ້າຊຳລະແນວໃດ */
+export const REPAY_SELF = 1;
+export const REPAY_AUTO_DEBIT = 2;
+export const REPAY_MODES = [
+  { value: REPAY_SELF, label: 'crRepaySelf', hint: 'crRepaySelfHint', icon: 'fa-mobile-screen-button' },
+  { value: REPAY_AUTO_DEBIT, label: 'crRepayAutoDebit', hint: 'crRepayAutoDebitHint', icon: 'fa-building-columns' },
+];
+/** ວິທີຊຳລະ + ບັນຊີທະນາຄານຂອງລູກຄ້າ (ປ່ອຍກູ້ / ແກ້ໄຂສັນຍາ) */
+export type Repayment = { repay_mode: number; repay_bank_id: number | null; repay_account_no: string | null; repay_account_name: string | null };
+/** ຊື່ຊ່ອງໃນຟອມ (<BankAccountFields>) */
+export const REPAY_BANK = { bank: 'repay_bank_id', no: 'repay_account_no', name: 'repay_account_name' };
+
+/** ປະຫວັດການຈ່າຍແຕ່ລະງວດ (GET /credit/contract/:id → timeline) */
+export type TimelineStatus = 'settled' | 'on_time' | 'late' | 'overdue' | 'partial' | 'upcoming' | 'closed';
+export type TimelineRow = {
+  no: number;
+  due_date: string;
+  principal: number;
+  interest: number;
+  amount: number;
+  paid_principal: number;
+  paid_interest: number;
+  /** ມື້ທີ່ຈ່າຍຄົບ */
+  paid_on: string | null;
+  /** + ຊ້າຈັກມື້, − ຈ່າຍກ່ອນກຳນົດຈັກມື້ */
+  days: number;
+  status: TimelineStatus;
+  payments: { _uuid: number; number: string | null; pay_date: string; principal: number; interest: number; payment_type: number }[];
+};
+/** ຈ່າຍຕົ້ນທຶນລ່ວງໜ້າ → ຄິດຕາຕະລາງໃໝ່ (mode 1 ຫຼຸດງວດ, 2 ຫຼຸດເງິນຜ່ອນ) */
+export type Reschedule = {
+  payment_id: number; date: string | null; mode: number; prepaid_principal: number; term_before: number; term_after: number; interest_before: number; interest_after: number;
+};
+/** ສັນຍາໃໝ່ທີ່ຍົກຍອດໄປ (ປັບໂຄງສ້າງ) — ຄວາມຄືບໜ້າ */
+export type NextContract = {
+  _uuid: number; loan_code: string; start_date: string; maturity: string | null; principal: number; annual_rate: number; outstanding: number;
+  closed: boolean; close_reason: number | null; closed_date: string | null; installments: number; paid_installments: number; overdue_count: number;
+  total_interest: number; paid_interest: number;
+};
+export type Timeline = {
+  rows: TimelineRow[];
+  reschedules: Reschedule[];
+  original_interest: number;
+  original_maturity: string | null;
+  maturity: string | null;
+  next_contract: NextContract | null;
+};
 
 /** tbl_loan.close_reason: 1 ຈ່າຍຄົບ, 2 ປິດກ່ອນກຳນົດ, 3 ປັບໂຄງສ້າງ, 4 ຕັດໜີ້ສູນ */
 export const CLOSE_REASONS: Record<number, { label: string; icon: string; tone: string }> = {

@@ -8,7 +8,7 @@ import { useT } from '../../context/LanguageContext';
 import { useCompany } from '../hr/payroll/payrollApi';
 import { useAccountSetting } from '../account/accountSettings';
 import { LOAN_METHODS, money, showDate } from '../account/loans/loanApi';
-import { ID_TYPES, collateralTypeOf, customerAddress, frequencyOf, type ContractDetail } from './creditApi';
+import { ID_TYPES, REPAY_AUTO_DEBIT, collateralTypeOf, customerAddress, frequencyOf, type ContractDetail } from './creditApi';
 import { creditTermText, monthlyRate } from './creditKit';
 
 const PRINT_CSS = `
@@ -74,6 +74,15 @@ const ContractPrint = ({ contract, onClose }: { contract: ContractDetail; onClos
   const everyText = freqLabel.startsWith(t('crStdEveryTest')) ? freqLabel : t('crStdEvery').replace('{f}', freqLabel);
   const scheduleTotal = contract.schedule.reduce((n, r) => n + r.payment, 0);
   const sameInstallments = contract.schedule.length > 0 && contract.schedule.slice(0, -1).every((r) => Math.abs(r.payment - contract.schedule[0].payment) < 1);
+  // ບັນຊີທີ່ລູກຄ້າໃຊ້ຊຳລະ: ທະນາຄານຕັດອັດຕະໂນມັດ / ໂອນຈາກບັນຊີ — ບໍ່ມີບັນຊີ = ບໍ່ມີປະໂຫຍກນີ້
+  const repayClause = (autoKey: string, transferKey: string) => {
+    if (!contract.repay_account_no) return null;
+    const values = {
+      bank: contract.repay_bank ? `${contract.repay_bank.name_la} (${contract.repay_bank.abbr})` : blank,
+      no: contract.repay_account_no, name: contract.repay_account_name || blank,
+    };
+    return ` ${fill(t(Number(contract.repay_mode) === REPAY_AUTO_DEBIT ? autoKey : transferKey), values)}`;
+  };
   const article = (title: string) => <h4>{t('crArticle').replace('{n}', String(++no))} {title}</h4>;
 
   return (
@@ -151,6 +160,7 @@ const ContractPrint = ({ contract, onClose }: { contract: ContractDetail; onClos
                     each: first ? money(first.payment, cur) : blank, n: String(contract.schedule.length),
                     total: money(scheduleTotal, cur), words: amountInLaoWords(scheduleTotal, code),
                   })}
+                  {repayClause('crStdAutoDebit', 'crStdTransferFrom')}
                 </li>
                 <li>
                   {t('crStdOnTime')}
@@ -209,7 +219,10 @@ const ContractPrint = ({ contract, onClose }: { contract: ContractDetail; onClos
             {article(t('crArtFees'))}
             <p>{t('crArtFeesText').replace('{fee}', money(contract.upfront_fee, cur)).replace('{pre}', String(contract.product?.prepayment_fee_rate ?? 0))}</p>
             {article(t('crArtPayment'))}
-            <p>{t('crArtPaymentText').replace('{first}', showDate(first?.due_date)).replace('{amt}', first ? money(first.payment, cur) : blank).replace('{n}', String(contract.schedule.length))}</p>
+            <p>
+              {t('crArtPaymentText').replace('{first}', showDate(first?.due_date)).replace('{amt}', first ? money(first.payment, cur) : blank).replace('{n}', String(contract.schedule.length))}
+              {repayClause('crArtAutoDebit', 'crArtTransferFrom')}
+            </p>
             {article(t('crArtPenalty'))}
             <p>{contract.penalty_rate > 0 ? t(contract.grace_days > 0 ? 'crArtPenaltyText' : 'crArtPenaltyNoGrace').replace('{r}', String(contract.penalty_rate)).replace('{g}', String(contract.grace_days)) : t('crArtNoPenalty')}</p>
             {article(t('crArtCollateral'))}

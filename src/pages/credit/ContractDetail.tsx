@@ -8,7 +8,7 @@ import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import { PaymentsTable, ScheduleTable } from '../account/loans/loanKit';
 import { LOAN_METHODS, money, showDate } from '../account/loans/loanApi';
-import { PAYMENT_TYPES, customerAddress, type ContractDetail as Detail, type ContractPayment, type Waiver } from './creditApi';
+import { PAYMENT_TYPES, REPAY_AUTO_DEBIT, customerAddress, type ContractDetail as Detail, type ContractPayment, type Waiver } from './creditApi';
 import ContractPrint from './ContractPrint';
 import StatementPrint from './StatementPrint';
 import DisbursementPrint from './DisbursementPrint';
@@ -18,10 +18,12 @@ import CollectForm from './CollectForm';
 import ReceiptPrint from './ReceiptPrint';
 import { FollowUpForm, FollowUpList, PenaltyPanel, WaiveForm } from './collectKit';
 import { CollateralList, DetailTabs, GuarantorList, InfoRows, RiskChip, creditTermText } from './creditKit';
+import PaymentTimeline from './PaymentTimeline';
+import { RepaymentForm, repaymentText } from './RepaymentForm';
 
 const myUserId = () => Number(localStorage.getItem('userid')) || 0;
 
-type Tab = 'schedule' | 'payments' | 'penalty' | 'followups' | 'security' | 'documents' | 'manage';
+type Tab = 'timeline' | 'schedule' | 'payments' | 'penalty' | 'followups' | 'security' | 'documents' | 'manage';
 
 /**
  * ສັນຍາສິນເຊື່ອ — ຍອດຄ້າງ / ງວດຕໍ່ໄປ / ກາຍກຳນົດ / ດອກເບ້ຍ ແລະ ຄ່າທຳນຽມທີ່ໄດ້ຮັບ, ຕາຕະລາງຜ່ອນ, ການຊຳລະ (ຍົກເລີກໄດ້),
@@ -40,8 +42,8 @@ const ContractDetail = ({ id, onClose, onChanged, openReceipt, openVoucher }: {
 }) => {
   const t = useT();
   const [loan, setLoan] = useState<Detail | null>(null);
-  const [tab, setTab] = useState<Tab>(openReceipt ? 'payments' : 'schedule');
-  const [form, setForm] = useState<'collect' | 'waive' | 'followup' | 'restructure' | 'writeoff' | 'recover' | 'print' | 'statement' | 'voucher' | null>(openVoucher ? 'voucher' : null);
+  const [tab, setTab] = useState<Tab>(openReceipt ? 'payments' : 'timeline');
+  const [form, setForm] = useState<'collect' | 'waive' | 'followup' | 'restructure' | 'writeoff' | 'recover' | 'print' | 'statement' | 'voucher' | 'repayment' | null>(openVoucher ? 'voucher' : null);
   /** ເປີດສັນຍາອື່ນ (ສັນຍາໃໝ່ / ເດີມ ຂອງການປັບໂຄງສ້າງ) */
   const [otherId, setOtherId] = useState<number | null>(null);
   /** ໃບຮັບເງິນທີ່ກຳລັງເບິ່ງ / ພິມ (ເລກການຊຳລະ) */
@@ -257,7 +259,26 @@ const ContractDetail = ({ id, onClose, onChanged, openReceipt, openVoucher }: {
           {loan.penalty_rate > 0 && <span><i className="fa-solid fa-gavel" /> {t('crPenalty')} {loan.penalty_rate}% / {t('crDay')}{loan.grace_days ? ` · ${t('crGraceN').replace('{n}', String(loan.grace_days))}` : ''}</span>}
         </p>
 
+        {/* ລູກຄ້າຊຳລະແນວໃດ: ໂອນເອງ / ທະນາຄານຕັດບັນຊີອັດຕະໂນມັດ + ບັນຊີທະນາຄານຂອງລູກຄ້າ */}
+        <div className={`cr-repay${Number(loan.repay_mode) === REPAY_AUTO_DEBIT ? ' is-auto' : ''}`}>
+          <i className={`fa-solid ${Number(loan.repay_mode) === REPAY_AUTO_DEBIT ? 'fa-building-columns' : 'fa-mobile-screen-button'}`} />
+          <span>
+            <b>{repaymentText({ ...loan, repay_account_no: null, repay_account_name: null }, t)}</b>
+            <small>
+              {loan.repay_account_no
+                ? [loan.repay_bank && `${loan.repay_bank.abbr} ${loan.repay_bank.name_la}`, loan.repay_account_no, loan.repay_account_name].filter(Boolean).join(' · ')
+                : t('crRepayNoAccount')}
+            </small>
+          </span>
+          {canEdit && open && (
+            <button type="button" className="acc-rp-btn" onClick={() => setForm('repayment')}>
+              <i className={`fa-solid ${loan.repay_account_no ? 'fa-pen' : 'fa-plus'}`} /> {t(loan.repay_account_no ? 'edit' : 'crRepayAdd')}
+            </button>
+          )}
+        </div>
+
         <DetailTabs<Tab> value={tab} onChange={setTab} tabs={[
+          { key: 'timeline', icon: 'fa-timeline', label: t('crTlTab') },
           { key: 'schedule', icon: 'fa-table-list', label: t('lnSchedule'), count: loan.schedule.length },
           { key: 'payments', icon: 'fa-receipt', label: t('lnReceipts'), count: active.length },
           { key: 'penalty', icon: 'fa-gavel', label: t('crPenalty'), count: loan.penalty.rows.length },
@@ -268,6 +289,7 @@ const ContractDetail = ({ id, onClose, onChanged, openReceipt, openVoucher }: {
         ]}
         />
 
+        {tab === 'timeline' && <PaymentTimeline contract={loan} onOpenContract={setOtherId} />}
         {tab === 'schedule' && <ScheduleTable rows={loan.schedule} principal={loan.principal} nextNo={loan.next?.no} />}
         {tab === 'payments' && (
           <PaymentsTable<ContractPayment> payments={loan.payments} currency={cur} onCancel={(p) => cancelPayment(p._uuid, p.number)} onPrint={(p) => setReceiptId(p._uuid)}
@@ -377,6 +399,7 @@ const ContractDetail = ({ id, onClose, onChanged, openReceipt, openVoucher }: {
       {form === 'print' && <ContractPrint contract={loan} onClose={() => setForm(null)} />}
       {form === 'statement' && <StatementPrint contract={loan} onClose={() => setForm(null)} />}
       {form === 'voucher' && <DisbursementPrint contract={loan} onClose={() => setForm(null)} />}
+      {form === 'repayment' && <RepaymentForm contract={loan} onClose={() => setForm(null)} onSaved={changed} />}
       {form === 'writeoff' && <WriteOffForm contract={loan} onClose={() => setForm(null)} onSaved={changed} />}
       {form === 'recover' && (
         <RecoverForm contract={loan} onClose={() => setForm(null)} onSaved={(paymentId) => { changed(); setTab('payments'); if (paymentId) setReceiptId(paymentId); }} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Form, Input, Loader } from 'rsuite';
 import { getErrorMessage } from '../../utils/useCRUD';
+import { Notific } from '../../utils/Notification';
 import { runSave } from '../account/setting/settingApi';
 import { ChoiceTiles, FormStep, SettingModal } from '../account/setting/settingKit';
 import { useT } from '../../context/LanguageContext';
@@ -31,6 +32,9 @@ export const useRouteOptions = (applicationId?: number | null, enabled = true, c
 export const defaultRoute = (options: RouteOptions | null): RouteChoice =>
   options?.auto ? { mode: 'auto', to: null } : options?.manual.length ? { mode: 'manual', to: null } : { mode: 'open', to: null };
 
+/** ບໍ່ມີໃຜຕຳແໜ່ງສູງກວ່າຜູ້ສົ່ງ ແລະ ມີສິດພິຈາລະນາ (ບໍ່ມີທັງອັດຕະໂນມັດ ແລະ ລາຍຊື່ໃຫ້ເລືອກ) */
+export const nobodyHigher = (options: RouteOptions | null) => !!options && !options.auto && !options.manual.length;
+
 /** ພ້ອມສົ່ງ: ອັດຕະໂນມັດມີຄົນ / ເລືອກເອງເລືອກແລ້ວ / ເປີດ (ບໍ່ມີໃຜສູງກວ່າ) */
 export const routeReady = (route: RouteChoice, options: RouteOptions | null, allowOpen = true) =>
   !!options && (route.mode === 'auto' ? !!options.auto : route.mode === 'manual' ? options.manual.some((p) => p._uuid === route.to) : allowOpen && !options.auto && !options.manual.length);
@@ -58,23 +62,24 @@ const PersonRow = ({ p, badge, active, onClick }: { p: RoutePerson; badge?: stri
  * ເລືອກຜູ້ພິຈາລະນາ — ໃຊ້ຮ່ວມ: ສົ່ງພິຈາລະນາ (ຟອມ / ລາຍລະອຽດ), ອະນຸມັດແລ້ວສົ່ງຕໍ່ຂັ້ນຕໍ່ໄປ, ປ່ຽນ / ສົ່ງຕໍ່ຜູ້ພິຈາລະນາ.
  * ອັດຕະໂນມັດ = ຫົວໜ້າສາຍງານ (ຫຼື ຄົນຖັດໄປໃນສາຍງານ); ເລືອກເອງ = ສະເພາະຄົນທີ່ຕຳແໜ່ງສູງກວ່າຜູ້ສົ່ງ
  */
-export const RoutePicker = ({ options, value, onChange, level, allowOpen = true }: {
+export const RoutePicker = ({ options, value, onChange, level, allowOpen = true, nobodyNote }: {
   options: RouteOptions | null;
   value: RouteChoice;
   onChange: (route: RouteChoice) => void;
   level: number;
   /** ບໍ່ມີໃຜສູງກວ່າ: ສົ່ງພິຈາລະນາ / ອະນຸມັດ = ເປີດໃຫ້ທຸກຄົນ; ປ່ຽນ / ສົ່ງຕໍ່ = ສົ່ງບໍ່ໄດ້ */
   allowOpen?: boolean;
+  /** ຂໍ້ຄວາມເມື່ອສົ່ງບໍ່ໄດ້ (ບໍ່ມີໃຜສູງກວ່າ) — ຕ່າງກັນລະຫວ່າງ ຜູ້ຖືກສົ່ງໃຫ້ (ພິຈາລະນາເອງໄດ້) ແລະ ຜູ້ສົ່ງ */
+  nobodyNote?: string;
 }) => {
   const t = useT();
   if (!options) return <div className="text-center py-3"><Loader size="sm" content={t('loadingDots')} /></div>;
-  const nobodyHigher = !options.auto && !options.manual.length;
-  if (nobodyHigher) {
+  if (nobodyHigher(options)) {
     return (
       <div className="is-wide cr-route">
         <p className={`cr-route-note${allowOpen ? '' : ' is-bad'}`}>
           <i className={`fa-solid ${allowOpen ? 'fa-users' : 'fa-user-slash'}`} />
-          <span>{allowOpen ? t('crRouteOpenHint').replace('{n}', String(level)) : t('crRouteNobodyHigher')}</span>
+          <span>{allowOpen ? t('crRouteOpenHint').replace('{n}', String(level)) : nobodyNote ?? t('crRouteNobodyHigher')}</span>
         </p>
       </div>
     );
@@ -113,7 +118,7 @@ export const RoutePicker = ({ options, value, onChange, level, allowOpen = true 
  * ກ່ອງ "ສົ່ງໃຫ້ໃຜພິຈາລະນາ" — ສົ່ງພິຈາລະນາ, ປ່ຽນຜູ້ພິຈາລະນາ (ຜູ້ສົ່ງ) ຫຼື ສົ່ງຕໍ່ (ຜູ້ຖືກສົ່ງໃຫ້).
  * onConfirm ເຮັດວຽກຈິງ (ຄືນ true = ສຳເລັດ → ປິດ)
  */
-export const RouteModal = ({ applicationId, level, levels, title, hint, submitLabel, onClose, onConfirm, withComment, allowOpen = true, ctx }: {
+export const RouteModal = ({ applicationId, level, levels, title, hint, submitLabel, onClose, onConfirm, withComment, allowOpen = true, ctx, nobodyNote }: {
   applicationId?: number | null;
   level: number;
   levels: number;
@@ -126,6 +131,7 @@ export const RouteModal = ({ applicationId, level, levels, title, hint, submitLa
   allowOpen?: boolean;
   /** ຄຳຮ້ອງໃໝ່ (ຍັງບໍ່ບັນທຶກ): ຜະລິດຕະພັນ ແລະ ຍອດ — ໃຫ້ກວດວົງເງິນອະນຸມັດຂອງຂັ້ນສຸດທ້າຍ */
   ctx?: RouteContext;
+  nobodyNote?: string;
 }) => {
   const t = useT();
   const { options, error } = useRouteOptions(applicationId, true, { ...ctx, level });
@@ -133,18 +139,24 @@ export const RouteModal = ({ applicationId, level, levels, title, hint, submitLa
   const [comment, setComment] = useState('');
   const [saving, setSaving] = useState(false);
   const value = route ?? defaultRoute(options);
+  // ບໍ່ມີໃຜໃຫ້ສົ່ງ (ປ່ຽນ / ສົ່ງຕໍ່ ແຕ່ບໍ່ມີໃຜສູງກວ່າ) ຫຼື ໂຫຼດບໍ່ໄດ້ → ປຸ່ມກົດບໍ່ໄດ້ ແທນທີ່ຈະກົດແລ້ວບໍ່ມີຫຍັງເກີດຂຶ້ນ
+  const stuck = !!error || (!allowOpen && nobodyHigher(options));
   const submit = async () => {
-    if (!routeReady(value, options, allowOpen)) return;
+    if (!options || stuck) return;
+    if (!routeReady(value, options, allowOpen)) {
+      Notific.warning(t('crRoutePickFirst'));
+      return;
+    }
     if (await runSave(() => onConfirm(value, comment), setSaving)) onClose();
   };
   return (
     <SettingModal title={title} hint={hint ?? t('crLevelOf').replace('{n}', String(level)).replace('{m}', String(levels))} icon="fa-share-from-square"
-      saving={saving} onClose={onClose} onSubmit={submit} className="is-steps cr-route-modal" submit={{ label: submitLabel, icon: 'fa-paper-plane' }}
+      saving={saving} onClose={onClose} onSubmit={submit} className="is-steps cr-route-modal" submit={{ label: submitLabel, icon: 'fa-paper-plane', disabled: !options || stuck }}
     >
       <Form fluid>
         <FormStep no={1} done={routeReady(value, options, allowOpen)} title={t('crRouteTitle').replace('{n}', String(level))} hint={t('crRouteRule')}>
           {error ? <p className="cr-route-note is-bad is-wide"><i className="fa-solid fa-triangle-exclamation" /> {error}</p>
-            : <RoutePicker options={options} value={value} onChange={setRoute} level={level} allowOpen={allowOpen} />}
+            : <RoutePicker options={options} value={value} onChange={setRoute} level={level} allowOpen={allowOpen} nobodyNote={nobodyNote} />}
           {withComment && (
             <label className="is-wide cr-route-comment">
               <small>{t('crComment')}</small>

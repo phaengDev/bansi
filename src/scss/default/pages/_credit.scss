@@ -61,7 +61,13 @@
   &.is-cancelled { background: linear-gradient(145deg, #b5c0c9, #8a9aa8); }
 }
 
-.cr-tabs { margin-top: 14px; }
+// ແຖບໃນລາຍລະອຽດ — ຊື່ແຖບບໍ່ຕັດກາງຄຳ; ແຖບຫຼາຍກວ່າຄວາມກວ້າງ = ຂຶ້ນແຖວໃໝ່ທັງແຖບ (ເຫັນຄົບທຸກແຖບ)
+.cr-tabs {
+  flex-wrap: wrap;
+  margin-top: 14px;
+
+  > button { flex: none; white-space: nowrap; }
+}
 
 .cr-tab-actions {
   display: flex;
@@ -1806,4 +1812,194 @@ button.cr-aging-row { cursor: pointer; }
 @media (min-width: 768px) and (max-width: 1199.98px) {
   .cr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cr-kpi.is-hero { grid-column: 1 / -1; }
+}
+
+// ---- ສັນຍາ: ລູກຄ້າຊຳລະແນວໃດ (ໂອນເອງ / ທະນາຄານຕັດບັນຊີອັດຕະໂນມັດ) + ບັນຊີທະນາຄານ ----
+.cr-repay {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 9px 14px;
+  background: #f7f9fb;
+  border: 1px solid #e6edf2;
+  border-radius: 12px;
+
+  > i { display: grid; width: 34px; height: 34px; place-items: center; color: #fff; background: linear-gradient(145deg, #7aa7c7, #3f6f93); border-radius: 10px; }
+  b { display: block; color: #16324a; font-size: 13.5px; }
+  small { display: block; color: #5d6f7e; font-size: 12px; }
+  .acc-rp-btn { height: 32px; padding: 0 12px; }
+
+  &.is-auto { background: #eef7ff; border-color: #cfe5f7; }
+  &.is-auto > i { background: linear-gradient(145deg, #3ab0ff, #0d6fc4); }
+}
+
+// ---- ສັນຍາ: ປະຫວັດການຈ່າຍ (ຮັບເງິນກູ້ → ແຕ່ລະງວດ → ຜົນຕອນສິ້ນສຸດ) ----
+.cr-tl { margin-top: 12px; }
+
+.cr-tl-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+
+  > div {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid #e6edf2;
+    border-left: 4px solid #cfd8e0;
+    border-radius: 12px;
+  }
+  small { color: #6a7b89; font-size: 12px; }
+  b { color: #16324a; font-size: 18px; font-weight: 800; }
+  b em { color: #8a99a6; font-size: 13px; font-style: normal; font-weight: 600; }
+  > div > em { color: #6a7b89; font-size: 11.5px; font-style: normal; }
+  .is-good { border-left-color: #1fae7f; }
+  .is-warn { border-left-color: #f0a020; }
+  .is-bad { border-left-color: #d9414a; }
+  .is-bad b { color: #b42129; }
+}
+
+.cr-tl-list {
+  position: relative;
+  margin: 16px 0 0;
+  padding: 0 0 0 2px;
+  list-style: none;
+}
+
+.cr-tl-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 14px;
+
+  &:not(:last-child)::before {
+    position: absolute;
+    top: 34px;
+    bottom: 0;
+    left: 16px;
+    width: 2px;
+    background: #e6edf2;
+    content: '';
+  }
+
+  .cr-tl-dot {
+    z-index: 1;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #fff;
+    font-size: 14px;
+    background: #b8c4ce;
+    border-radius: 50%;
+  }
+  &.is-good .cr-tl-dot { background: linear-gradient(145deg, #1fae7f, #0d8a63); }
+  &.is-warn .cr-tl-dot { background: linear-gradient(145deg, #ffc35f, #e28b12); }
+  &.is-bad .cr-tl-dot { background: linear-gradient(145deg, #ff8b7c, #c4343a); }
+  &.is-info .cr-tl-dot { background: linear-gradient(145deg, #3ab0ff, #0d6fc4); }
+  &.is-muted .cr-tl-dot { background: linear-gradient(145deg, #a1acb6, #6c7884); }
+  &.is-todo .cr-tl-dot { color: #7b8a97; background: #fff; border: 2px dashed #c4ced6; }
+
+  // ງວດ = ບັດ; ເຫດການ (ຮັບເງິນກູ້ / ຄິດຕາຕະລາງໃໝ່ / ຜົນ) = ຂໍ້ຄວາມ
+  .cr-tl-body { min-width: 0; padding: 9px 12px; background: #fff; border: 1px solid #e6edf2; border-radius: 12px; }
+  &.is-event .cr-tl-body, &.is-more .cr-tl-body { padding: 6px 0 0; background: none; border: 0; }
+  &.is-todo .cr-tl-body { background: #fbfcfd; border-style: dashed; }
+  &.is-end .cr-tl-body { border-width: 2px; }
+  &.is-end.is-good .cr-tl-body { background: #effaf5; border-color: #bfe8d6; }
+  &.is-end.is-warn .cr-tl-body { background: #fff8ec; border-color: #f6dcae; }
+  &.is-end.is-bad .cr-tl-body { background: #fdf0f0; border-color: #f3c4c6; }
+
+  b { color: #16324a; font-size: 13.5px; }
+  small { display: block; color: #7b8a97; font-size: 12px; }
+  .acc-rp-btn { height: 30px; margin-top: 6px; padding: 0 12px; }
+}
+
+.cr-tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+
+  .cr-tl-due { color: #5d6f7e; font-size: 12.5px; }
+  .cr-tl-amount { margin-left: auto; color: #16324a; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+}
+
+.cr-tl-chip {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  color: #3d5266;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eef2f5;
+  border-radius: 999px;
+
+  &.is-good { color: #0d7a57; background: #e3f6ee; }
+  &.is-warn { color: #a5620a; background: #fff1d9; }
+  &.is-bad { color: #b42129; background: #fde4e5; }
+  &.is-info { color: #0d5fa8; background: #e3f1fd; }
+  &.is-todo { color: #5d6f7e; background: #f1f4f6; }
+}
+
+.cr-tl-pays {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  background: #f7f9fb;
+  border-radius: 10px;
+
+  li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: #3d5266; font-size: 12.5px; }
+  li > i { color: #8a99a6; }
+  code { padding: 0 6px; color: #3d5266; font-size: 11.5px; background: #fff; border: 1px solid #e1e8ee; border-radius: 6px; }
+  b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  small { display: inline; }
+  em { padding: 0 8px; color: #5b3fd0; font-size: 11.5px; font-style: normal; font-weight: 700; background: #f1edff; border-radius: 999px; }
+}
+
+.cr-tl-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin: 6px 0 0;
+  color: #3d5266;
+  font-size: 12.5px;
+
+  > i { color: #8a99a6; }
+  &.is-bad { color: #b42129; }
+  &.is-bad > i { color: #d9414a; }
+  em { padding: 0 8px; font-size: 11.5px; font-style: normal; font-weight: 700; border-radius: 999px; }
+  em.is-good { color: #0d7a57; background: #e3f6ee; }
+}
+
+.cr-tl-totals {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e6edf2;
+  border-radius: 12px;
+
+  > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 9px 14px; border-top: 1px solid #eef2f5; }
+  > div:first-child { border-top: 0; }
+  dt { color: #5d6f7e; font-size: 12.5px; font-weight: 600; }
+  dt i { width: 16px; margin-right: 4px; color: #8a99a6; }
+  dd { margin: 0; color: #16324a; font-size: 13px; font-variant-numeric: tabular-nums; }
+  dd small { display: block; color: #7b8a97; font-size: 11.5px; }
+  .is-total { background: #f3faf7; }
+  .is-total dt { color: #0d7a57; }
+  .is-total dd { font-size: 15px; font-weight: 800; }
+}
+
+@media (max-width: 767.98px) {
+  .cr-tl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr-tl-totals > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
