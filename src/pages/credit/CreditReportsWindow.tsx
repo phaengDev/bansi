@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DatePicker, DateRangePicker, Loader } from 'rsuite';
+import { DatePicker, DateRangePicker, Loader, SelectPicker } from 'rsuite';
 import moment from 'moment';
 import AppPage from '../../components/Elements/AppPage';
 import { formatNumber, getApi } from '../../utils/configApi';
@@ -18,7 +18,9 @@ type Row = Record<string, any>;
 type Filter = 'asOf' | 'range' | 'future' | 'months' | 'none';
 type Column = { key: string; label: string; money?: boolean; num?: boolean; total?: boolean; render?: (r: Row) => ReactNode; excel?: (r: Row) => string | number };
 type Group = { key: (r: Row) => string; label: (key: string) => string; order?: (a: string, b: string) => number };
-type ReportDef = { endpoint: string; filter: Filter; columns: Column[]; group?: Group; map?: (rows: Row[]) => Row[] };
+/** ກັ່ນໃນໜ້າເວັບ (ເຊັ່ນ ທະນາຄານ) — Excel / ພິມ ຕາມທີ່ກັ່ນ */
+type Pick = { placeholder: string; key: (r: Row) => string; name: (r: Row) => string };
+type ReportDef = { endpoint: string; filter: Filter; columns: Column[]; group?: Group; map?: (rows: Row[]) => Row[]; pick?: Pick; note?: string };
 
 const PRINT_CSS = `
   @page { size: A4 landscape; margin: 10mm; }
@@ -69,6 +71,9 @@ const CreditReportsWindow = () => {
   const seq = useRef(0);
   const [error, setError] = useState('');
   const [viewing, setViewing] = useState<number | null>(null);
+  /** ຄ່າທີ່ກັ່ນ (pick) — ປ່ຽນລາຍງານ = ລ້າງ */
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [report]);
 
   const portfolioCols: Column[] = [
     col.contract, col.text('product', t('crProduct')), col.date('start_date', t('crDisbursedOn')), col.date('maturity', t('crMaturity')),
@@ -129,6 +134,30 @@ const CreditReportsWindow = () => {
         { ...col.contract, render: (r) => <>{col.contract.render!(r)}{r.late && <em className="acc-fa-chip is-black">{t('lnOverdue')}</em>}</> },
         { key: 'no', label: t('lnInstallmentNo'), num: true }, col.text('product', t('crProduct')),
         col.money('principal', t('lnPrincipalShort')), col.money('interest', t('lnInterestShort')), col.money('total', t('total')), col.text('officer', t('crOfficer')),
+      ],
+    },
+    // ສົ່ງໃຫ້ທະນາຄານຕັດບັນຊີ: ແຍກກຸ່ມຕາມທະນາຄານ + ສະກຸນ, ເລືອກທະນາຄານແລ້ວ Excel ສະເພາະທະນາຄານນັ້ນ
+    autoDebit: {
+      endpoint: 'autodebit', filter: 'future',
+      group: {
+        key: (r) => [r.bank ?? '—', r.bank_name ?? '', r.currency?.name ?? ''].join('|'),
+        label: (k) => k.split('|').filter(Boolean).join(' · '),
+      },
+      pick: { placeholder: t('crAdAllBanks'), key: (r) => String(r.bank_id ?? ''), name: (r) => [r.bank, r.bank_name].filter(Boolean).join(' · ') || '—' },
+      note: t('crAdNote'),
+      columns: [
+        {
+          key: 'date', label: t('crAdDate'),
+          render: (r) => <>{showDate(r.date)} {r.arrears_only && <em className="acc-fa-chip is-black">{t('crAdArrearsOnly')}</em>}</>,
+          excel: (r) => showDate(r.date),
+        },
+        col.text('bank', t('hrBank')),
+        { key: 'account_no', label: t('hrBankAccountNo'), render: (r) => <span className="acc-fs-code">{r.account_no}</span>, excel: (r) => String(r.account_no ?? '') },
+        col.text('account_name', t('hrBankAccountName')),
+        col.contract,
+        { key: 'no', label: t('lnInstallmentNo'), num: true, render: (r) => r.no ?? '—', excel: (r) => r.no ?? '' },
+        col.money('installment', t('crAdInstallment')), col.money('arrears', t('crAdArrears')), col.money('penalty', t('crPenalty')),
+        col.money('total', t('crAdTotal')),
       ],
     },
     applications: {
@@ -260,17 +289,21 @@ const CreditReportsWindow = () => {
   }, [load]);
 
   const rows = loaded.key === loadKey ? loaded.rows : [];
-  const data = def.map ? def.map(rows) : rows;
+  const all = def.map ? def.map(rows) : rows;
+  const pickOptions = def.pick ? [...new Map(all.map((r) => [def.pick!.key(r), def.pick!.name(r)])).entries()].map(([value, label]) => ({ value, label })) : [];
+  const pickedName = def.pick && picked ? pickOptions.find((o) => o.value === picked)?.label ?? null : null;
+  const data = def.pick && picked ? all.filter((r) => def.pick!.key(r) === picked) : all;
   const columns = def.columns;
   const sum = (list: Row[]) => Object.fromEntries(columns.filter((c) => c.total).map((c) => [c.key, list.reduce((n, r) => n + (Number(r[c.key]) || 0), 0)]));
   const totals = sum(data);
   const groupOf = (r: Row) => String(def.group?.key(r) ?? '—');
   const groups = def.group ? [...new Set(data.map(groupOf))].sort(def.group.order ?? ((a, b) => a.localeCompare(b))) : null;
   const title = railNav.find((r) => r.key === report)?.label ?? '';
-  const subtitle = def.filter === 'asOf' ? `${t('crAsOf')} ${moment(asOf).format('DD/MM/YYYY')}`
+  const period = def.filter === 'asOf' ? `${t('crAsOf')} ${moment(asOf).format('DD/MM/YYYY')}`
     : def.filter === 'range' ? `${moment(range[0]).format('DD/MM/YYYY')} – ${moment(range[1]).format('DD/MM/YYYY')}`
       : def.filter === 'future' ? `${moment(future[0]).format('DD/MM/YYYY')} – ${moment(future[1]).format('DD/MM/YYYY')}`
         : def.filter === 'months' ? `${moment(months[0]).format('MM/YYYY')} – ${moment(months[1]).format('MM/YYYY')}` : t('crAllTime');
+  const subtitle = [pickedName, period].filter(Boolean).join(' · ');
   const cell = (c: Column, r: Row) => (c.render ? c.render(r) : c.money ? (r[c.key] ? formatNumber(r[c.key]) : '—') : r[c.key] ?? '—');
   const totalRow = (label: string, values: Record<string, number>, className: string) => (
     <tr className={className}>
@@ -283,7 +316,7 @@ const CreditReportsWindow = () => {
       ...Object.fromEntries(columns.map((c) => [c.label, c.excel ? c.excel(r) : r[c.key] ?? ''])),
     })),
     Object.fromEntries(columns.map((c, i) => [c.label, i === 0 ? t('total') : c.total ? totals[c.key] : ''])),
-  ], `credit_${report}_${day(new Date())}`, `${title} · ${subtitle}`);
+  ], `credit_${report}${pickedName ? `_${pickedName.split(' · ')[0]}` : ''}_${day(new Date())}`, `${title} · ${subtitle}`);
   const open = (r: Row) => r.loan_id && setViewing(r.loan_id);
 
   return (
@@ -300,6 +333,9 @@ const CreditReportsWindow = () => {
               <DatePicker format="MM/yyyy" value={months[1]} onChange={(v) => v && setMonths([months[0], v])} cleanable={false} oneTap />
             </>
           )}
+          {def.pick && (
+            <SelectPicker data={pickOptions} value={picked} onChange={setPicked} placeholder={def.pick.placeholder} searchable={false} style={{ minWidth: 220 }} />
+          )}
           <span className="cr-filter-spacer" />
           <button type="button" className="acc-rp-btn" disabled={!data.length} onClick={toExcel}><i className="fa-solid fa-file-excel" /> Excel</button>
           <button type="button" className="acc-rp-btn" disabled={!data.length} onClick={() => ref.current && printElementByFrame(ref.current, PRINT_CSS)}><i className="fa-solid fa-print" /> {t('print')}</button>
@@ -311,6 +347,7 @@ const CreditReportsWindow = () => {
               <span><b>{title}</b><small>{[company?.name_la, subtitle].filter(Boolean).join(' · ')}</small></span>
               <small>{data.length} {t('crItems')}</small>
             </header>
+            {def.note && <p className="cr-report-note"><i className="fa-solid fa-circle-info" /> {def.note}</p>}
             {loading && !data.length ? <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div> : !data.length ? (
               <div className="acc-class-empty cr-empty-sm"><i className="fa-solid fa-magnifying-glass" /><p>{t('rpEmpty')}</p></div>
             ) : (

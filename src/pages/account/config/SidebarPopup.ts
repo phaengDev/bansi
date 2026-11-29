@@ -370,6 +370,7 @@ export const CREDIT_REPORTS_MENU: SidebarPopupGroup[] = [
       { key: 'disbursements', icon: 'fa-solid fa-money-bill-transfer', label: 'crRepDisbursements' },
       { key: 'collections', icon: 'fa-solid fa-hand-holding-dollar', label: 'crRepCollections' },
       { key: 'due', icon: 'fa-solid fa-calendar-check', label: 'crRepDue' },
+      { key: 'autoDebit', icon: 'fa-solid fa-building-columns', label: 'crRepAutoDebit' },
       { key: 'applications', icon: 'fa-solid fa-file-pen', label: 'crRepApplications' },
     ],
   },

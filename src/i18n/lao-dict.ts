@@ -4440,6 +4440,15 @@ export const laoDict = {
   crStdTransferFrom: { la: 'ຝ່າຍ ຂ ຊຳລະໂດຍໂອນເງິນຈາກບັນຊີ {bank} ເລກທີ {no} ຊື່ບັນຊີ {name} ຫຼື ຈ່າຍເປັນເງິນສົດ ທີ່ຝ່າຍ ກ.', en: 'Party B pays by transfer from {bank} account no. {no} ({name}) or in cash at Party A.', cn: '乙方通过 {bank} 账号 {no}（户名 {name}）转账或在甲方处以现金还款。' },
   crArtAutoDebit: { la: 'ຜູ້ກູ້ຍິນຍອມໃຫ້ທະນາຄານ {bank} ຕັດເງິນຈາກບັນຊີເລກທີ {no} ຊື່ບັນຊີ {name} ອັດຕະໂນມັດ ຕາມວັນນັດຊຳລະຂອງແຕ່ລະງວດ ແລະ ຕ້ອງມີເງິນໃນບັນຊີພຽງພໍກ່ອນວັນນັດຊຳລະ.', en: 'The borrower authorises {bank} to debit account no. {no} ({name}) automatically on each due date and must keep enough money in the account.', cn: '借款人授权 {bank} 于每期还款日自动从账号 {no}（户名 {name}）扣款，并须确保账户余额充足。' },
   crArtTransferFrom: { la: 'ຜູ້ກູ້ຊຳລະໂດຍໂອນເງິນຈາກບັນຊີ {bank} ເລກທີ {no} ຊື່ບັນຊີ {name} ຫຼື ຈ່າຍເປັນເງິນສົດ ທີ່ຜູ້ໃຫ້ກູ້.', en: 'The borrower pays by transfer from {bank} account no. {no} ({name}) or in cash at the lender.', cn: '借款人通过 {bank} 账号 {no}（户名 {name}）转账或在贷款方处以现金还款。' },
+  // ===== ລາຍການຕັດບັນຊີອັດຕະໂນມັດ (ສົ່ງໃຫ້ທະນາຄານ) =====
+  crRepAutoDebit: { la: 'ລາຍການຕັດບັນຊີອັດຕະໂນມັດ', en: 'Auto-debit list for the bank', cn: '银行自动扣款清单' },
+  crAdDate: { la: 'ວັນທີຕັດ', en: 'Debit date', cn: '扣款日期' },
+  crAdInstallment: { la: 'ຍອດງວດ', en: 'Instalment', cn: '本期金额' },
+  crAdArrears: { la: 'ຄ້າງເກົ່າ', en: 'Arrears', cn: '前期欠款' },
+  crAdTotal: { la: 'ລວມຕ້ອງຕັດ', en: 'Total to debit', cn: '应扣合计' },
+  crAdArrearsOnly: { la: 'ມີແຕ່ຍອດຄ້າງ', en: 'Arrears only', cn: '仅欠款' },
+  crAdAllBanks: { la: 'ທຸກທະນາຄານ', en: 'All banks', cn: '全部银行' },
+  crAdNote: { la: 'ສະເພາະສັນຍາທີ່ເລືອກ "ທະນາຄານຕັດບັນຊີອັດຕະໂນມັດ". ໜຶ່ງແຖວຕໍ່ງວດທີ່ຄົບກຳນົດໃນຊ່ວງ (ຍອດທີ່ຍັງບໍ່ໄດ້ຮັບ); ຄ້າງເກົ່າ (ງວດກ່ອນຊ່ວງທີ່ຍັງບໍ່ໄດ້ຮັບ) ແລະ ຄ່າປັບ (ຄິດຮອດມື້ນີ້) ຢູ່ແຖວທຳອິດຂອງແຕ່ລະສັນຍາ. ເລືອກທະນາຄານ ແລ້ວກົດ Excel ເພື່ອສົ່ງໃຫ້ທະນາຄານນັ້ນ.', en: 'Only contracts set to bank auto-debit. One row per instalment due in the period (unpaid amount); arrears (earlier unpaid instalments) and penalty (as of today) are on each contract’s first row. Pick a bank, then Excel, to send it to that bank.', cn: '仅限设置为银行自动扣款的合同。期间内每个到期期次一行（未收金额）；前期欠款和罚息（截至今天）列在每个合同的第一行。选择银行后导出 Excel 发送给该银行。' },
   crRepayAdd: { la: 'ເພີ່ມບັນຊີ', en: 'Add account', cn: '添加账户' },
   // ===== ປະຫວັດການຈ່າຍ (timeline) ຂອງສັນຍາ =====
   crTlTab: { la: 'ປະຫວັດການຈ່າຍ', en: 'Payment history', cn: '还款记录' },

@@ -2003,3 +2003,18 @@ button.cr-aging-row { cursor: pointer; }
   .cr-tl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cr-tl-totals > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+// ລາຍງານ: ຄຳອະທິບາຍໃຕ້ຫົວ (ພິມນຳ) — ເຊັ່ນ ລາຍການຕັດບັນຊີອັດຕະໂນມັດ
+.cr-report-note {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: -2px 0 12px;
+  padding: 8px 12px;
+  color: #3d5266;
+  font-size: 12px;
+  background: #f4f8fb;
+  border-radius: 10px;
+
+  i { color: #3f6f93; }
+}
