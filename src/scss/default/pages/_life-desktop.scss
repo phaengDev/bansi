@@ -60,12 +60,7 @@
   --app-chrome-base: rgba(6, 52, 40, 0.9);
 }
 
-.life-desktop[data-wallpaper='finance'] .life-desktop-brand-trigger {
-  background: rgba(8, 39, 36, 0.4);
-  border-color: rgba(184, 213, 185, 0.22);
-}
-
-// More account artwork — name: (solid, svg file, glass, chrome-start, chrome-end, chrome-base, brand accent)
+// More account artwork — name: (solid, svg file, glass, chrome-start, chrome-end, chrome-base)
 $account-photos: (
   'ledger': (#060b1a, 'ledger-wallpaper.svg', rgba(9, 18, 40, 0.9), rgba(14, 29, 60, 0.95), rgba(31, 56, 104, 0.9), rgba(15, 31, 63, 0.92), rgba(212, 180, 106, 0.24)),
   'rosette': (#03130f, 'rosette-wallpaper.svg', rgba(5, 32, 26, 0.9), rgba(8, 52, 42, 0.95), rgba(15, 80, 62, 0.9), rgba(8, 42, 34, 0.92), rgba(227, 194, 124, 0.24)),
@@ -84,11 +79,6 @@ $account-photos: (
     --app-chrome-start: #{nth($c, 4)};
     --app-chrome-end: #{nth($c, 5)};
     --app-chrome-base: #{nth($c, 6)};
-  }
-
-  .life-desktop[data-wallpaper='#{$name}'] .life-desktop-brand-trigger {
-    background: #{rgba(nth($c, 1), 0.45)};
-    border-color: #{nth($c, 7)};
   }
 }
 
@@ -133,11 +123,6 @@ $account-themes: (
     --app-chrome-start: #{rgba(nth($c, 5), 0.95)};
     --app-chrome-end: #{rgba(nth($c, 6), 0.9)};
     --app-chrome-base: #{rgba($base, 0.92)};
-  }
-
-  .life-desktop[data-wallpaper='#{$name}'] .life-desktop-brand-trigger {
-    background: #{rgba($solid, 0.45)};
-    border-color: #{rgba($accent, 0.24)};
   }
 }
 
@@ -236,145 +221,8 @@ $account-themes: (
   animation: life-bloom-spin-front 50s linear infinite;
 }
 
-// Positions the brand/user-menu widget in the top-right corner. (Desktop Settings now lives in the
-// taskbar's bottom-left corner instead — see .life-taskbar-left below.)
-.life-desktop-brand { position: relative; }
-
-// z 4: ເທິງພາບລວມ (.acc-glance z 3) ໃຫ້ເມນູຜູ້ໃຊ້ (ຕັ້ງຄ່າ / ອອກຈາກລະບົບ) ບໍ່ຖືກບັງ — ຍັງຢູ່ລຸ່ມໜ້າຕ່າງ (AppWindow z 12+)
-.life-desktop-toolbar {
-  position: absolute;
-  z-index: 4;
-  top: clamp(20px, 3.5vw, 52px);
-  right: clamp(22px, 4vw, 64px);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.life-desktop-brand-trigger {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px 10px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 18px;
-  background: rgba(4, 24, 61, 0.18);
-  box-shadow: 0 16px 40px rgba(0, 18, 66, 0.14);
-  backdrop-filter: blur(16px) saturate(140%);
-  animation: life-desktop-enter 650ms 100ms both;
-  font: inherit;
-  cursor: default;
-  transition: background 150ms ease, border-color 150ms ease;
-}
-
-.life-desktop-brand-trigger:hover,
-.life-desktop-brand-trigger:focus-visible {
-  outline: none;
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(4, 24, 61, 0.3);
-}
-
-.life-desktop-brand-logo {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 5px 18px rgba(1, 20, 54, 0.24);
-}
-
-.life-desktop-brand-logo img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-}
-
-.life-desktop-brand-trigger > span:last-child {
-  display: grid;
-  gap: 2px;
-  text-align: left;
-}
-
-.life-desktop-brand-trigger strong {
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
-.life-desktop-brand-trigger small {
-  color: var(--desktop-muted);
-  font-size: 11px;
-}
-
-.life-desktop-brand-trigger small i {
-  margin-inline-end: 3px;
-  color: #8de8c2;
-}
-
-.life-desktop-brand-menu {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 40;
-  display: grid;
-  min-width: 190px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 12px;
-  background: var(--desktop-glass-strong);
-  box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
-  backdrop-filter: blur(28px) saturate(150%);
-  animation: life-desktop-enter 160ms ease both;
-}
-
-.life-desktop-brand-menu-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.life-desktop-brand-menu-user img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.life-desktop-brand-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 14px;
-  color: #eaf6ff;
-  text-align: left;
-  text-decoration: none;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-  cursor: default;
-}
-
-.life-desktop-brand-menu-item:hover,
-.life-desktop-brand-menu-item:focus-visible {
-  outline: none;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-
-.life-desktop-brand-menu-item.is-danger { color: #ff9a9a; }
-.life-desktop-brand-menu-item.is-danger:hover { color: #ffb3b3; }
-
 // Canvas holding the section frames and their icons — bounded so icons can't be dropped under the
-// brand widget or the taskbar. Frames and icons position themselves absolutely within this; a small
+// taskbar. Frames and icons position themselves absolutely within this; a small
 // screen that can't fit every frame scrolls instead of hiding them.
 .life-desktop-shortcuts {
   position: absolute;
@@ -1423,7 +1271,6 @@ $account-themes: (
   text-shadow: 0 1px 3px rgba(0, 25, 62, 0.66);
 }
 
-.life-taskbar-status { display: flex; gap: 9px; font-size: 12px; }
 
 // ປຸ່ມເປີດແອັບໃນ tray (ປະຕິທິນ) — ຂະໜາດ ແລະ hover ຄືປຸ່ມພາສາ; ເປີດຢູ່ = ຂີດລຸ່ມ
 .life-taskbar-tray-app {
@@ -1996,6 +1843,144 @@ $account-themes: (
   background: rgba(57, 189, 235, 0.22);
 }
 
+// ຜູ້ໃຊ້ທີ່ເຂົ້າລະບົບ ໃນ tray — ໂລໂກ້ + ຊື່, hover ຄືປຸ່ມພາສາ; ເມນູ (ຕັ້ງຄ່າ / ອອກຈາກລະບົບ) ເປີດຂຶ້ນເທິງ
+.life-taskbar-user { position: relative; }
+
+.life-taskbar-user-btn {
+  display: flex;
+  max-width: 170px;
+  height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 3px;
+  color: #eff8ff;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.life-taskbar-user-btn:hover,
+.life-taskbar-user-btn:focus-visible,
+.life-taskbar-user-btn.is-active {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.18);
+  outline: none;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.life-taskbar-user-logo {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(1, 20, 54, 0.24);
+}
+
+.life-taskbar-user-logo img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.life-taskbar-user-logo.is-large {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+
+.life-taskbar-user-logo.is-large img {
+  width: 33px;
+  height: 33px;
+}
+
+.life-taskbar-user-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.life-taskbar-user-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  display: grid;
+  min-width: 250px;
+  overflow: hidden;
+  text-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  background: var(--desktop-glass-strong);
+  box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
+  backdrop-filter: blur(28px) saturate(150%);
+  animation: life-desktop-enter 160ms ease both;
+}
+
+.life-taskbar-user-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+
+  > span:last-child {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  strong {
+    overflow: hidden;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: var(--desktop-muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  small i {
+    margin-inline-end: 3px;
+    color: #8de8c2;
+  }
+}
+
+.life-taskbar-user-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  color: #eaf6ff;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+}
+
+.life-taskbar-user-item:hover,
+.life-taskbar-user-item:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.life-taskbar-user-item.is-danger { color: #ff9a9a; }
+.life-taskbar-user-item.is-danger:hover { color: #ffb3b3; }
+
 @keyframes life-desktop-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -2038,17 +2023,6 @@ $account-themes: (
     min-height: 460px;
   }
 
-  .life-desktop-toolbar {
-    top: 16px;
-    right: 14px;
-    gap: 7px;
-  }
-
-  .life-desktop-brand-trigger { padding: 7px; }
-  .life-desktop-brand-logo { width: 38px; height: 38px; }
-  .life-desktop-brand-logo img { width: 31px; height: 31px; }
-  .life-desktop-brand-trigger > span:last-child { display: none; }
-
   .life-desktop-shortcuts {
     top: 14px;
     left: 10px;
@@ -2086,7 +2060,8 @@ $account-themes: (
   .life-start-heading { padding-inline: 20px; }
   .life-start-apps { grid-template-columns: repeat(2, 1fr); padding-inline: 14px; }
   .life-start-footer { padding-inline: 20px; }
-  .life-taskbar-status { display: none; }
+  .life-taskbar-user-name { display: none; }
+  .life-taskbar-user-btn { padding-right: 3px; }
   .life-taskbar-tray { padding: 0 8px; }
   .life-taskbar-left { gap: 8px; padding: 0 10px; }
   .settings-menu { width: min(300px, calc(100vw - 24px)); }
@@ -2095,8 +2070,7 @@ $account-themes: (
 @media (prefers-reduced-motion: reduce) {
   .life-desktop-glow,
   .life-desktop-bloom,
-  .life-desktop-brand-trigger,
-  .life-desktop-brand-menu,
+  .life-taskbar-user-menu,
   .settings-menu,
   .life-desktop-shortcuts,
   .life-desktop-section,
@@ -2115,10 +2089,10 @@ $account-themes: (
   }
 }
 
-// ---- ພາບລວມມື້ນີ້ (DesktopGlance) — ຂວາຂອງ desktop ໃຕ້ບັດຜູ້ໃຊ້; ແກ້ວສີເຂັ້ມຄືບັດຜູ້ໃຊ້ ເຂົ້າກັບທຸກພາບພື້ນຫຼັງ ----
+// ---- ພາບລວມມື້ນີ້ (DesktopGlance) — ມຸມຂວາເທິງຂອງ desktop (ລະດັບດຽວກັບກອບໄອຄອນ); ແກ້ວສີເຂັ້ມ ເຂົ້າກັບທຸກພາບພື້ນຫຼັງ ----
 .life-desktop-stage {
   --glance-w: clamp(360px, 31vw, 480px);
-  --glance-top: calc(clamp(20px, 3.5vw, 52px) + 80px);
+  --glance-top: clamp(22px, 4vw, 56px);
   --glance-right: clamp(22px, 4vw, 64px);
 }
 

@@ -114,7 +114,7 @@ const AccountShell: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const desktopRef = useRef<HTMLElement>(null);
-  const brandRef = useRef<HTMLDivElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
@@ -377,7 +377,7 @@ const AccountShell: React.FC = () => {
 
   useEffect(() => {
     const closeOnClickAway = (event: MouseEvent) => {
-      if (brandRef.current && !brandRef.current.contains(event.target as Node)) {
+      if (userRef.current && !userRef.current.contains(event.target as Node)) {
         setUserMenuOpen(false);
       }
       if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
@@ -420,7 +420,7 @@ const AccountShell: React.FC = () => {
     month: '2-digit',
     year: 'numeric',
   }).format(now);
-  // ງວດບັນຊີປັດຈຸບັນ (MM/YYYY) ສະແດງໃຕ້ຊື່ຜູ້ໃຊ້
+  // ງວດບັນຊີປັດຈຸບັນ (MM/YYYY) ສະແດງໃຕ້ຊື່ຜູ້ໃຊ້ ໃນເມນູຜູ້ໃຊ້ຂອງ taskbar
   const period = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
   // Spelled out for the clock flyout, where there is room for the full thing.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(now);
@@ -486,53 +486,6 @@ const AccountShell: React.FC = () => {
       </div>
       <div className={`life-desktop-stage ${!taskbarVisible ? 'is-full' : ''}`}>
         <Outlet context={outletContext} />
-      </div>
-
-      <div className="life-desktop-toolbar">
-        <div className="life-desktop-brand" ref={brandRef}>
-          <button
-            type="button"
-            className="life-desktop-brand-trigger"
-            aria-label={t('accountWorkspaceTitle')}
-            aria-expanded={userMenuOpen}
-            onClick={(event) => {
-              event.stopPropagation();
-              setUserMenuOpen((open) => !open);
-            }}
-          >
-            <span className="life-desktop-brand-logo">
-              <img src="/assets/img/logo/logo.png" alt="PL Lao Development" />
-            </span>
-            <span>
-              <strong>{userName || 'PLC'}</strong>
-              <small><i className="fa-solid fa-calculator" /> {t('accountWorkspaceTitle')} · {t('accountFiscalPeriod')} {period}</small>
-            </span>
-          </button>
-
-          {userMenuOpen && (
-            <div className="life-desktop-brand-menu" onClick={(event) => event.stopPropagation()}>
-              <div className="life-desktop-brand-menu-user">
-                <img src="/assets/img/user.webp" alt="" />
-                <span>{userName}</span>
-              </div>
-              {menuOf('settings') && (
-                <button
-                  type="button"
-                  className="life-desktop-brand-menu-item"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    openShortcut('settings');
-                  }}
-                >
-                  <i className="fa-solid fa-gear" aria-hidden="true" /> {t('settings')}
-                </button>
-              )}
-              <button type="button" className="life-desktop-brand-menu-item is-danger" onClick={handleLogout}>
-                <i className="fa-solid fa-right-from-bracket" aria-hidden="true" /> {t('logOut')}
-              </button>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* ໜຶ່ງໂມດູນບັນຊີ = ໜຶ່ງໜ້າຕ່າງ — ຕາຕະລາງບັນຊີກວ້າງ ຈຶ່ງເປີດເຕັມຈໍໄວ້ກ່ອນ (ຍົກເວັ້ນປະຕິທິນ ແລະ ຕັ້ງຄ່າ) */}
@@ -786,10 +739,59 @@ const AccountShell: React.FC = () => {
               <i className={`fa-solid ${shortcuts.find((shortcut) => shortcut.id === id)?.icon}`} aria-hidden="true" />
             </button>
           ))}
-          <span className="life-taskbar-status" aria-hidden="true">
-            <i className="fa-solid fa-wifi" />
-            <i className="fa-solid fa-volume-high" />
-          </span>
+          {/* ຜູ້ໃຊ້ທີ່ເຂົ້າລະບົບ — ກົດເປີດເມນູຂຶ້ນເທິງ: ຕັ້ງຄ່າ / ອອກຈາກລະບົບ */}
+          <div className="life-taskbar-user" ref={userRef}>
+            <button
+              type="button"
+              className={`life-taskbar-user-btn${userMenuOpen ? ' is-active' : ''}`}
+              title={userName || 'PLC'}
+              aria-label={userName || 'PLC'}
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              onClick={(event) => {
+                event.stopPropagation();
+                setStartOpen(false);
+                setLangMenuOpen(false);
+                setClockPanelOpen(false);
+                setUserMenuOpen((open) => !open);
+              }}
+            >
+              <span className="life-taskbar-user-logo" aria-hidden="true">
+                <img src="/assets/img/logo/logo.png" alt="" />
+              </span>
+              <span className="life-taskbar-user-name">{userName || 'PLC'}</span>
+            </button>
+
+            {userMenuOpen && (
+              <div className="life-taskbar-user-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+                <div className="life-taskbar-user-head">
+                  <span className="life-taskbar-user-logo is-large" aria-hidden="true">
+                    <img src="/assets/img/logo/logo.png" alt="" />
+                  </span>
+                  <span>
+                    <strong>{userName || 'PLC'}</strong>
+                    <small><i className="fa-solid fa-calculator" aria-hidden="true" /> {t('accountWorkspaceTitle')} · {t('accountFiscalPeriod')} {period}</small>
+                  </span>
+                </div>
+                {menuOf('settings') && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="life-taskbar-user-item"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      openShortcut('settings');
+                    }}
+                  >
+                    <i className="fa-solid fa-gear" aria-hidden="true" /> {t('settings')}
+                  </button>
+                )}
+                <button type="button" role="menuitem" className="life-taskbar-user-item is-danger" onClick={handleLogout}>
+                  <i className="fa-solid fa-right-from-bracket" aria-hidden="true" /> {t('logOut')}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="life-taskbar-lang">
             <button
               type="button"

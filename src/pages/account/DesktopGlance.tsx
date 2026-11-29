@@ -72,7 +72,7 @@ const FISCAL_CLOSED = 2;
 /** ໂຫຼດໃໝ່ເອງທຸກໆ 1 ນາທີ (ສະເພາະຕອນເບິ່ງ tab ນີ້ຢູ່) */
 const AUTO_REFRESH_MS = 60_000;
 const HIDDEN_KEY = 'accountGlanceHidden';
-/** ຕຳແໜ່ງທີ່ລາກໄປວາງ (px ຈາກມຸມຊ້າຍເທິງຂອງ desktop) — ບໍ່ມີ = ບ່ອນເດີມ (ຂວາ ໃຕ້ບັດຜູ້ໃຊ້) */
+/** ຕຳແໜ່ງທີ່ລາກໄປວາງ (px ຈາກມຸມຊ້າຍເທິງຂອງ desktop) — ບໍ່ມີ = ບ່ອນເດີມ (ມຸມຂວາເທິງ) */
 const POSITION_KEY = 'accountGlancePosition';
 /** ໄລຍະຫ່າງຈາກຂອບ desktop ທີ່ລາກໄປໄດ້ສຸດ; ລຸ່ມສຸດເຫຼືອບ່ອນໃຫ້ taskbar + ພາບລວມຢ່າງໜ້ອຍ MIN_VISIBLE */
 const EDGE = 8;
