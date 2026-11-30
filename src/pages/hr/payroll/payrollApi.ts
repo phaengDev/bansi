@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatNumber, getApi, postApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
-import type { Company } from '../hrApi';
 import type { SubRef } from '../../account/journal/journalKit';
 
 /**
@@ -234,11 +233,5 @@ export const usePayroll = (id: number) => {
   return { data, settings, loading, reload, setData };
 };
 
-/** ຂໍ້ມູນບໍລິສັດສຳລັບຫົວສະລິບເງິນເດືອນ (ໂຫຼດເທື່ອດຽວ) */
-export const useCompany = () => {
-  const [company, setCompany] = useState<Company | null>(null);
-  useEffect(() => {
-    getApi('/company').then((res) => setCompany(res.data?.data ?? null)).catch(() => setCompany(null));
-  }, []);
-  return company;
-};
+/** ຂໍ້ມູນບໍລິສັດ (ຫົວສະລິບເງິນເດືອນ ແລະ ໃບພິມອື່ນ) — store ກາງ ໂຫຼດເທື່ອດຽວ */
+export { useCompany } from '../../account/companyStore';

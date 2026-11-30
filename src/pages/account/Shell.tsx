@@ -47,6 +47,7 @@ import { MenuLockForm, type MenuLockMode } from './setting/MenuLockPage';
 import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded } from './accountMenus';
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
 import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
+import { useCompanyBranding } from './companyStore';
 import {
   langLabels,
   localeByLanguage,
@@ -289,6 +290,9 @@ const AccountShell: React.FC = () => {
     if (myPageRequest) openShortcut(myPageRequest.window);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myPageRequest]);
+
+  // ແຖບ browser = ໂລໂກ້ + ຊື່ຂອງບໍລິສັດທີ່ login ຢູ່
+  useCompanyBranding();
 
   // ໜ້າໃນໜ້າຕ່າງໜຶ່ງຂໍເປີດໜ້າຂອງໜ້າຕ່າງອື່ນ (openWindowPage — ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ)
   const openRef = useRef(openShortcut);

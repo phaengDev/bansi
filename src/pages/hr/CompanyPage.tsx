@@ -12,6 +12,7 @@ import { useDistricts, useProvinces } from '../../utils/selectOption';
 import { FormStep, PickerField } from '../account/setting/settingKit';
 import { WEEK, WeekDays, WorkTimeFields, toHHmm, toTime, toggleDayOff } from './workTimeKit';
 import WorkSetupCard from './WorkSetupCard';
+import { setCompanyData } from '../account/companyStore';
 import { MAX_FILE, workHours, type Company } from './hrApi';
 import { refreshAccountSetting } from '../account/accountSettings';
 import { LocationModal, LocationPreview, type CompanyLocationValue } from './CompanyLocation';
@@ -672,6 +673,8 @@ const CompanyPage = () => {
   const saved = (next: Company) => {
     setCompany(next);
     setEditing(false);
+    // ໂລໂກ້ / ຊື່ໃໝ່ ຂຶ້ນແຖບ browser ແລະ ໃບພິມທັນທີ
+    setCompanyData(next);
   };
 
   return (
