@@ -45,7 +45,7 @@ import MenuContextMenu from './MenuContextMenu';
 import { MenuLockForm, type MenuLockMode } from './setting/MenuLockPage';
 import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded } from './accountMenus';
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
-import { keepWindowsOn, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
+import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
 import {
   langLabels,
   localeByLanguage,
@@ -285,6 +285,11 @@ const AccountShell: React.FC = () => {
     if (myPageRequest) openShortcut(myPageRequest.window);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myPageRequest]);
+
+  // ໜ້າໃນໜ້າຕ່າງໜຶ່ງຂໍເປີດໜ້າຂອງໜ້າຕ່າງອື່ນ (openWindowPage — ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ)
+  const openRef = useRef(openShortcut);
+  openRef.current = openShortcut;
+  useEffect(() => onWindowOpenRequest((id) => openRef.current(id as ShortcutId)), []);
 
   // ແຈ້ງເຕືອນ "ຄຳຮ້ອງຂໍກູ້ລໍທ່ານພິຈາລະນາ" → ເປີດໜ້າຕ່າງ ຄຳຮ້ອງຂໍກູ້ (ໜ້າຄຳຮ້ອງເປີດລາຍລະອຽດເອງ)
   const creditAppRequest = useCreditAppRequest();

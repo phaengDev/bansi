@@ -6,6 +6,7 @@ import { featureOn, useAccountSetting } from '../account/accountSettings';
 import UserPage from './UserPage';
 import CompanyPage from './CompanyPage';
 import BranchPage from './branch/BranchPage';
+import ShiftPage from './attendance/ShiftPage';
 import DepartmentPage from './DepartmentPage';
 import PositionPage from './PositionPage';
 import HrOptionPage from './HrOptionPage';
@@ -20,6 +21,7 @@ const HR_PAGES: Record<string, ReactNode> = {
   users: <UserPage />,
   company: <CompanyPage />,
   branches: <BranchPage />,
+  shifts: <ShiftPage />,
   departments: <DepartmentPage />,
   positions: <PositionPage />,
   empOptions: <HrOptionPage />,

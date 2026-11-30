@@ -71,6 +71,24 @@ export const requestRailKey = (windowId: string, key: string) => {
   window.dispatchEvent(new CustomEvent(RAIL_EVENT, { detail: windowId }));
 };
 
+const OPEN_EVENT = 'window-open-request';
+
+/**
+ * ເປີດໜ້າຕ່າງ `windowId` (ເປີດຢູ່ແລ້ວ = ຂຶ້ນມາໜ້າ) ແລ້ວໄປທີ່ໜ້າ `key` ຂອງແຖບຊ້າຍ — ໃຊ້ຂ້າມໜ້າຕ່າງ
+ * (ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ). Shell ເປີດໃຫ້ (ສະເພາະເມນູທີ່ຜູ້ໃຊ້ມີສິດ)
+ */
+export const openWindowPage = (windowId: string, key: string) => {
+  requestRailKey(windowId, key);
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: windowId }));
+};
+
+/** Shell ຮັບຄຳຂໍເປີດໜ້າຕ່າງ — ຄືນຟັງຊັນຍົກເລີກ */
+export const onWindowOpenRequest = (open: (windowId: string) => void) => {
+  const handler = (event: Event) => open((event as CustomEvent<string>).detail);
+  window.addEventListener(OPEN_EVENT, handler);
+  return () => window.removeEventListener(OPEN_EVENT, handler);
+};
+
 export const useRailKey = (windowId: string, groups: SidebarPopupGroup[], fallback = firstRailKey(groups)) => {
   const valid = (key: string | undefined | null) => !!key && groups.some((group) => group.items.some((item) => item.key === key));
   const [key, setKey] = useState(() => {

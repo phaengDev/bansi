@@ -6,7 +6,7 @@ import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { CardAction, ListState, MetaChip, SettingCard, SettingToolbar } from '../../account/setting/settingKit';
 import { useStatusToggle } from '../../account/setting/settingApi';
-import { requestRailKey } from '../../account/windowMemory';
+import { openWindowPage } from '../../account/windowMemory';
 import { kip } from '../payroll/payrollApi';
 import { useHrList, workHours } from '../hrApi';
 import { daysOffText } from '../workTimeKit';
@@ -51,7 +51,7 @@ const ShiftPage = () => {
         onAdd={() => setEditing(null)}
         canAdd={canCreate}
       >
-        <button type="button" className="acc-rp-btn" onClick={() => requestRailKey('attendance', 'roster')}>
+        <button type="button" className="acc-rp-btn" onClick={() => openWindowPage('attendance', 'roster')}>
           <i className="fa-solid fa-calendar-week" /> {t('shRoster')}
         </button>
       </SettingToolbar>

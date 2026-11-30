@@ -7,7 +7,7 @@ import { Notific } from '../../../utils/Notification';
 import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
-import { requestRailKey } from '../../account/windowMemory';
+import { openWindowPage } from '../../account/windowMemory';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
@@ -141,7 +141,7 @@ const RosterPage = () => {
       {data && !activeShifts.length && (
         <p className="acc-bg-note is-warn">
           <i className="fa-solid fa-circle-info" /> {t('shNoShifts')}{' '}
-          <button type="button" className="acc-rp-btn sh-inline-btn" onClick={() => requestRailKey('attendance', 'shifts')}>{t('shAdd')}</button>
+          <button type="button" className="acc-rp-btn sh-inline-btn" onClick={() => openWindowPage('hr', 'shifts')}>{t('shAdd')}</button>
         </p>
       )}
 

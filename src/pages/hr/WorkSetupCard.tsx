@@ -8,9 +8,9 @@ import { saveAccountSetting, useHrFeatures, useHrScheduleSupported, type Feature
 import { requestRailKey } from '../account/windowMemory';
 
 /** ຮູບແບບການເຮັດວຽກທີ່ບໍລິສັດເລືອກເປີດເອງ — ປິດ = ເມນູ ແລະ ຊ່ອງທີ່ກ່ຽວຂ້ອງບໍ່ຂຶ້ນ, ທຸກຄົນໃຊ້ເວລາ/ຈຸດສະແກນຂອງບໍລິສັດ */
-const SETUPS: { key: FeatureKey; on: 'branches' | 'shifts'; icon: string; title: string; hint: string; onHint: string }[] = [
-  { key: 'use_branches', on: 'branches', icon: 'fa-code-branch', title: 'wsBranches', hint: 'wsBranchesHint', onHint: 'wsBranchesOnHint' },
-  { key: 'use_shifts', on: 'shifts', icon: 'fa-clock-rotate-left', title: 'wsShifts', hint: 'wsShiftsHint', onHint: 'wsShiftsOnHint' },
+const SETUPS: { key: FeatureKey; on: 'branches' | 'shifts'; icon: string; title: string; hint: string; onHint: string; go: string }[] = [
+  { key: 'use_branches', on: 'branches', icon: 'fa-code-branch', title: 'wsBranches', hint: 'wsBranchesHint', onHint: 'wsBranchesOnHint', go: 'wsGoBranches' },
+  { key: 'use_shifts', on: 'shifts', icon: 'fa-clock-rotate-left', title: 'wsShifts', hint: 'wsShiftsHint', onHint: 'wsShiftsOnHint', go: 'wsGoShifts' },
 ];
 
 /**
@@ -29,7 +29,6 @@ const WorkSetupCard = () => {
         setBusy(key);
         await saveAccountSetting({ [key]: on ? 1 : 0 });
         Notific.success('saveSuccessDone');
-        if (on && key === 'use_branches') requestRailKey('hr', 'branches');
       } catch (error) {
         Notific.error(getErrorMessage(error));
       } finally {
@@ -58,6 +57,17 @@ const WorkSetupCard = () => {
                 <b>{t(s.title)}</b>
                 <small>{t(on ? s.onHint : s.hint)}</small>
               </span>
+              {/* ເປີດແລ້ວ = ປຸ່ມໄປໜ້າຕັ້ງຄ່າ (ສາຂາ / ກະເຮັດວຽກ ຢູ່ແຖບຊ້າຍຂອງໜ້າຕ່າງນີ້) */}
+              {on && (
+                <button type="button" className="acc-rp-btn is-primary hr-work-setup-go"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    requestRailKey('hr', s.on);
+                  }}
+                >
+                  {t(s.go)} <i className="fa-solid fa-arrow-right" />
+                </button>
+              )}
             </label>
           );
         })}

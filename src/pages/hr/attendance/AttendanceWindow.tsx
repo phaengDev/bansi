@@ -11,7 +11,6 @@ import HolidayPage from './HolidayPage';
 import LeavePage from './LeavePage';
 import LeaveTypePage from './LeaveTypePage';
 import OvertimePage from './OvertimePage';
-import ShiftPage from './ShiftPage';
 import RosterPage from './RosterPage';
 import { useRailKey } from '../../account/windowMemory';
 
@@ -22,14 +21,13 @@ const PAGES: Record<string, ReactNode> = {
   corrections: <CorrectionPage />,
   overtime: <OvertimePage />,
   roster: <RosterPage />,
-  shifts: <ShiftPage />,
   holidays: <HolidayPage />,
   leaveTypes: <LeaveTypePage />,
 };
 
 /**
- * ໜ້າຕ່າງ ການເຂົ້າ-ອອກວຽກ — ແຖບຊ້າຍ: ລາຍວັນ, ລາຍເດືອນ, ຄຳຂໍລາພັກ, ລ່ວງເວລາ (OT), ຕາຕະລາງກະ + ກະເຮັດວຽກ
- * (ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ກະ), ວັນພັກ, ປະເພດການລາພັກ.
+ * ໜ້າຕ່າງ ການເຂົ້າ-ອອກວຽກ — ແຖບຊ້າຍ: ລາຍວັນ, ລາຍເດືອນ, ຄຳຂໍລາພັກ, ລ່ວງເວລາ (OT), ຕາຕະລາງກະ
+ * (ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ກະ — ກະເຮັດວຽກຕັ້ງຢູ່ ຕັ້ງຄ່າຂໍ້ມູນພື້ນຖານ), ວັນພັກ, ປະເພດການລາພັກ.
  * ພະນັກງານສະແກນຜ່ານ app ມືຖື (POST /attendance/scan) ພາຍໃນໄລຍະຂອງບໍລິສັດ (ຂໍ້ມູນບໍລິສັດ → ທີ່ຕັ້ງ)
  */
 const AttendanceWindow = () => {
