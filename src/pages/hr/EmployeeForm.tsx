@@ -21,6 +21,7 @@ import {
 import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useProvinces, useShifts } from '../../utils/selectOption';
 import { useHrFeatures } from '../account/accountSettings';
 import { shiftTimeText } from './attendance/shiftKit';
+import { useCanApproveMovement } from './movement/movementApi';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ — ສົ່ງຕໍ່ໃຫ້ Input: ເບີ 20 + 8 ຕົວເລກ = 10 ຕົວ, ແປ້ນຕົວເລກໃນມືຖື */
@@ -100,6 +101,9 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const t = useT();
   /** ບໍ່ມີສິດເມນູເງິນເດືອນ = ບໍ່ເຫັນ/ບໍ່ສົ່ງເງິນເດືອນພື້ນຖານ (backend ຄົງຄ່າເດີມໄວ້) */
   const canSeeSalary = useCanSeeSalary();
+  // ພະແນກ / ຕຳແໜ່ງ / ສາຂາ / ເງິນເດືອນ ຂອງພະນັກງານທີ່ມີຢູ່ແລ້ວ ປ່ຽນຜ່ານ ການເຄື່ອນໄຫວ — ຜູ້ມີສິດອະນຸມັດແກ້ໂດຍກົງໄດ້
+  const canApproveMovement = useCanApproveMovement();
+  const locked = !!data && !canApproveMovement;
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const departments = useDepartments();
@@ -388,11 +392,17 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
 
           {/* ---- ຂັ້ນ 2: ວຽກ ---- */}
           <FormStep no={2} done={workDone} title={t('hrWork')} hint={t('hrWorkHint')}>
+            {/* ຫຼັງເຂົ້າວຽກແລ້ວ ພະແນກ / ຕຳແໜ່ງ / ສາຂາ / ເງິນເດືອນ ປ່ຽນຜ່ານ ການເຄື່ອນໄຫວພະນັກງານ (ມີຜູ້ອະນຸມັດ) */}
+            {locked && (
+              <p className="is-wide hr-note mv-locked-note">
+                <i className="fa-solid fa-lock" /> {t('mvLockedNote')}
+              </p>
+            )}
             <PickerField name="department_id" label={t('hrDepartment')} data={departmentOptions} placeholder={t('select')} cleanable={false}
-              locale={{ noResultsText: t('hrNoDepartmentYet') }}
+              locale={{ noResultsText: t('hrNoDepartmentYet') }} disabled={locked}
             />
             <PickerField name="position_id" label={t('hrPosition')} data={positionOptions} required={false} groupBy="group"
-              placeholder={t('select')} locale={{ noResultsText: t('hrNoPositions') }}
+              placeholder={t('select')} locale={{ noResultsText: t('hrNoPositions') }} disabled={locked}
             />
             <div className="is-wide hr-boss-field">
               <PickerField name="reports_to_id" label={t('hrReportsTo')} data={bossOptions} required={false} groupBy="group"
@@ -412,11 +422,11 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
             />
             {canSeeSalary && (
               <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={amountFormatter}
-                controls={false} prefix="₭"
+                controls={false} prefix="₭" disabled={locked}
               />
             )}
             {features.branches && (
-              <PickerField name="branch_id" label={t('hrBranch')} data={branchOptions} required={false} cleanable={false} placeholder={t('brHeadOffice')} />
+              <PickerField name="branch_id" label={t('hrBranch')} data={branchOptions} required={false} cleanable={false} placeholder={t('brHeadOffice')} disabled={locked} />
             )}
             {features.shifts && (
               <PickerField name="shift_id" label={t('hrFixedShift')} data={shiftOptions} required={false} placeholder={t('hrNoShift')}

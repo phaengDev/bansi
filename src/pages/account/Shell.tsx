@@ -20,6 +20,7 @@ import ArApWindow from './arap/ArApWindow';
 import BudgetWindow from './budget/BudgetWindow';
 import HrWindow from '../hr/HrWindow';
 import EmployeePage from '../hr/EmployeePage';
+import MovementPage from '../hr/movement/MovementPage';
 import TaskPage from '../hr/task/TaskPage';
 import MyWindow from '../me/MyWindow';
 import { MY_WINDOWS, useMyPageRequest } from '../me/meNav';
@@ -86,6 +87,7 @@ const MODULE_PAGES: Partial<Record<ShortcutId, React.ReactNode>> = {
   creditReports: <CreditReportsWindow />,
   creditSettings: <CreditSettingsWindow />,
   employees: <AppPage showHeader={false}><EmployeePage /></AppPage>,
+  movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
   tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,
   hr: <HrWindow />,
   attendance: <AttendanceWindow />,
@@ -183,6 +185,7 @@ const AccountShell: React.FC = () => {
   const creditReportsWindow = usePopupWindow();
   const creditSettingsWindow = usePopupWindow();
   const employeesWindow = usePopupWindow();
+  const movementsWindow = usePopupWindow();
   const tasksWindow = usePopupWindow();
   const hrWindow = usePopupWindow();
   const attendanceWindow = usePopupWindow();
@@ -217,6 +220,7 @@ const AccountShell: React.FC = () => {
     creditReports: creditReportsWindow,
     creditSettings: creditSettingsWindow,
     employees: employeesWindow,
+    movements: movementsWindow,
     tasks: tasksWindow,
     hr: hrWindow,
     attendance: attendanceWindow,

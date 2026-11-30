@@ -19,6 +19,7 @@ const KIND_META: Record<ApprovalKind, { label: string; icon: string; note: strin
   leave: { label: 'myApvLeave', icon: 'fa-plane-departure', note: 'myApvHrNote', approveHint: 'myApvLeaveApproveHint' },
   correction: { label: 'myApvCorrection', icon: 'fa-fingerprint', note: 'myApvHrNote', approveHint: 'corrApproveHint' },
   advance: { label: 'myApvAdvance', icon: 'fa-hand-holding-dollar', note: 'myApvAdvanceNote', approveHint: 'myApvAdvanceApproveHint' },
+  movement: { label: 'myApvMovement', icon: 'fa-right-left', note: 'myApvMovementNote', approveHint: 'myApvMovementApproveHint' },
 };
 
 const STATE_STATUS: Record<ApprovalState, number> = { pending: REQ_PENDING, approved: REQ_APPROVED, rejected: REQ_REJECTED, cancelled: REQ_CANCELLED };

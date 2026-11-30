@@ -7,6 +7,7 @@ import PayrollList from './PayrollList';
 import PayrollDetail from './PayrollDetail';
 import PayrollSettingPage from './PayrollSettingPage';
 import AdvancePage from './AdvancePage';
+import AllowancePage from './AllowancePage';
 import PayrollTaxReport from './PayrollTaxReport';
 import { useRailKey } from '../../account/windowMemory';
 
@@ -36,6 +37,8 @@ const PayrollWindow = () => {
     <AppPage title={active?.label ?? title} subtitle={title} showHeader={activeKey !== 'runs' || !openId} railNav={railNav} railActiveKey={activeKey} onRailSelect={select}>
       {activeKey === 'settings' ? (
         <PayrollSettingPage />
+      ) : activeKey === 'allowances' ? (
+        <AllowancePage />
       ) : activeKey === 'advances' ? (
         <AdvancePage />
       ) : activeKey === 'taxReport' ? (

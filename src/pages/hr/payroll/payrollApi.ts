@@ -60,6 +60,12 @@ export type PayrollLine = {
   /** ເງິນອຸດໜູນກະ — ມື້ທີ່ມາວຽກໃນກະທີ່ມີເງິນອຸດໜູນ × ອັດຕາຂອງກະ (ຄິດເອງ, ບໍລິສັດທີ່ເປີດໃຊ້ກະ) */
   shift_days?: number;
   shift_allowance?: number;
+  /** ເງິນອຸດໜູນຕາມປະເພດ (ຕຳແໜ່ງ / ລາຍຄົນ — ຄິດເອງ) + ລາຍການ; allowance = ເງິນອຸດໜູນອື່ນທີ່ປ້ອນເອງ */
+  allowance_auto?: number;
+  allowance_items?: { type_id: number; name: string; basis: number; amount: number; days: number; taxable: number; in_sso: number }[];
+  /** ເງິນເດືອນປ່ຽນກາງເດືອນ — ເງິນເດືອນຕາມວັນທີ່ແບ່ງຕາມມື້ ແລະ ຊ່ວງ */
+  prorated_base?: number | null;
+  salary_segments?: { from: string; to: string; salary: number }[] | null;
   gross: number;
   sso_base: number;
   sso_employee: number;
@@ -147,7 +153,7 @@ export type PayrollSettings = {
 
 /** ຜົນຈາກ POST /payroll/line/preview/:id */
 export type LineResult = Pick<PayrollLine,
-  'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'overtime' | 'shift_allowance' | 'bonus' | 'gross'
+  'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'allowance_auto' | 'overtime' | 'shift_allowance' | 'bonus' | 'gross'
   | 'sso_base' | 'sso_employee' | 'sso_employer' | 'taxable' | 'tax' | 'other_deduction' | 'advance_due' | 'advance_balance' | 'advance_deduction' | 'net'>;
 
 export const kip = (value: number) => formatNumber(Math.round(Number(value) || 0));
@@ -161,8 +167,12 @@ export const accountText = (a?: PayrollAccount | null) =>
   a ? [a.banks?.abbr, a.acountName, a.acount_number].filter(Boolean).join(' · ') : '';
 
 /** ເງິນເພີ່ມຂອງ 1 ຄົນ (ເງິນອຸດໜູນ + ລ່ວງເວລາ + ເງິນອຸດໜູນກະ + ໂບນັດ) — ຖັນ "ເພີ່ມ" ຂອງໃບເງິນເດືອນ ແລະ ເງິນເດືອນຂອງຂ້ອຍ */
-export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'bonus' | 'shift_allowance'>) =>
-  (Number(l.allowance) || 0) + (Number(l.overtime) || 0) + (Number(l.shift_allowance) || 0) + (Number(l.bonus) || 0);
+export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'bonus' | 'shift_allowance' | 'allowance_auto'>) =>
+  (Number(l.allowance) || 0) + (Number(l.allowance_auto) || 0) + (Number(l.overtime) || 0) + (Number(l.shift_allowance) || 0) + (Number(l.bonus) || 0);
+
+/** "01–15/11 ₭ 3,000,000 · 16–30/11 ₭ 3,600,000" — ເງິນເດືອນປ່ຽນກາງເດືອນ */
+export const segmentsText = (segments: { from: string; to: string; salary: number }[] | null | undefined) =>
+  (segments ?? []).map((s) => `${s.from.slice(8)}–${s.to.slice(8)}/${s.to.slice(5, 7)} ₭ ${kip(s.salary)}`).join(' · ');
 
 /** ຫັກຈາກພະນັກງານທັງໝົດ (ປກສ + ອາກອນ + ຫັກອື່ນ + ເງິນເບີກ) */
 export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction'>) =>

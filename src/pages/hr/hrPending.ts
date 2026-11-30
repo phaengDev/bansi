@@ -7,6 +7,8 @@ export type HrPending = {
   correction: number;
   advance: number;
   advance_to_pay: number;
+  /** ການເຄື່ອນໄຫວພະນັກງານທີ່ລໍຖ້າອະນຸມັດ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  movement?: number;
   /** ຈຳນວນຄົນທີ່ມີເອກະສານ / ສັນຍາ ໃກ້ໝົດອາຍຸ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
   expiring?: number;
   /** ເອກະສານບໍລິສັດ ໝົດແລ້ວ / ໝົດພາຍໃນ 60 ມື້ */

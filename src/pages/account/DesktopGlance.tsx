@@ -488,6 +488,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   const hrAccess = {
     attendance: accessOf('attendance') === 'open', payroll: accessOf('payroll') === 'open',
     employees: accessOf('employees') === 'open', hr: accessOf('hr') === 'open',
+    movements: accessOf('movements') === 'open',
   };
   /** ເງິນກູ້ — ບໍ່ມີບັດຂອງຕົນເອງ, ຂຶ້ນແຕ່ງວດທີ່ຮອດກຳນົດໃນ "ຕ້ອງຕິດຕາມ" */
   const loansOpen = accessOf('loans') === 'open';
@@ -688,7 +689,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   }));
   // ຄຳຮ້ອງຈາກພະນັກງານທີ່ລໍຖ້າ HR (ບໍ່ມີສິດ / API ລຸ້ນເກົ່າ = ບໍ່ຂຶ້ນ)
   const hr = isFailed(data?.hr) ? undefined : data?.hr;
-  const hrTodo = (key: string, count: number | undefined, icon: string, title: string, target: 'attendance' | 'payroll' | 'employees' | 'hr',
+  const hrTodo = (key: string, count: number | undefined, icon: string, title: string, target: 'attendance' | 'payroll' | 'employees' | 'hr' | 'movements',
     sub = 'glanceHrWaiting', before?: () => void) => {
     if (!count || !hrAccess[target]) return;
     todos.push({ key, tone: 'warn', icon, title: t(title), sub: t(sub), amount: `${count}`, target, before });
@@ -697,6 +698,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   hrTodo('hr-correction', hr?.correction, 'fa-fingerprint', 'attCorrections', 'attendance');
   hrTodo('hr-advance', hr?.advance, 'fa-hand-holding-dollar', 'advMenu', 'payroll');
   hrTodo('hr-advance-pay', hr?.advance_to_pay, 'fa-money-bill-transfer', 'advToPay', 'payroll');
+  hrTodo('hr-movement', hr?.movement, 'fa-right-left', 'mvPendingTitle', 'movements');
   // ສັນຍາ / ທົດລອງວຽກ / ບັດ / passport ໃກ້ໝົດ — ເປີດໜ້າພະນັກງານທີ່ແຖບ "ໃກ້ໝົດອາຍຸ"
   hrTodo('hr-expiring', hr?.expiring, 'fa-hourglass-end', 'hrExpiringTitle', 'employees', 'hrExpiringSub', () => requestEmployeesTab('expiring'));
   // ລາຍຈ່າຍປະຈຳເດືອນທີ່ຄົບກຳນົດ — ເປີດ ບັນທຶກບັນຊີປະຈຳວັນ → ລາຍຈ່າຍປະຈຳ

@@ -147,6 +147,7 @@ const PayrollDetail = ({ id, onBack, onChanged }: { id: number; onBack: () => vo
     [t('payLateDeduction')]: l.late_deduction,
     [t('payAllowance')]: l.allowance,
     [t('payShiftAllowance')]: l.shift_allowance ?? 0,
+    [t('alTitle')]: l.allowance_auto ?? 0,
     [t('otHours')]: l.ot_hours,
     [t('payOvertime')]: l.overtime,
     [t('payBonus')]: l.bonus,

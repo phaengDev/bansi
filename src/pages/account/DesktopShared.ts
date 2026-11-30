@@ -127,6 +127,7 @@ export type ShortcutId =
   | 'creditReports'
   | 'creditSettings'
   | 'employees'
+  | 'movements'
   | 'tasks'
   | 'hr'
   | 'attendance'
@@ -163,6 +164,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   financialStatements: 'accountAppFinancialStatements',
   budget: 'accountAppBudget',
   employees: 'accountAppEmployees',
+  movements: 'accountAppMovements',
   tasks: 'accountAppTasks',
   hr: 'accountAppHr',
   attendance: 'accountAppAttendance',
@@ -243,6 +245,7 @@ export const shortcuts: ReadonlyArray<{
   { id: 'creditReports', icon: 'fa-chart-column', tone: 'cyan', path: '/credit/reports', popup: true },
   { id: 'creditSettings', icon: 'fa-sliders', tone: 'slate', path: '/credit/settings', popup: true },
   { id: 'employees', icon: 'fa-id-card', tone: 'cyan', path: '/hr/employees', popup: true },
+  { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },
   { id: 'tasks', icon: 'fa-list-check', tone: 'sky', path: '/hr/tasks', popup: true },
   { id: 'hr', icon: 'fa-users-gear', tone: 'violet', path: '/hr', popup: true },
   { id: 'attendance', icon: 'fa-user-clock', tone: 'sky', path: '/hr/attendance', popup: true },

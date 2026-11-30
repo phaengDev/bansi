@@ -1,0 +1,295 @@
+// ===== HR: ການເຄື່ອນໄຫວພະນັກງານ (pages/hr/movement) ແລະ ເງິນອຸດໜູນ (pages/hr/payroll/Allowance*) =====
+
+// ---- ປ້າຍສະຖານະ / ປະເພດ ----
+.mv-status,
+.mv-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i { font-size: 10px; }
+}
+
+.mv-status {
+  &.is-pending { color: #a8620a; background: #fff4dc; }
+  &.is-scheduled { color: #1d7fc4; background: #e6f2fb; }
+  &.is-applied { color: #0e9460; background: #e3f7ee; }
+  &.is-rejected { color: #c4343a; background: #fdecec; }
+  &.is-cancelled { color: #7b8a97; background: #eef1f4; }
+}
+
+.mv-kind {
+  color: #5b3fc4;
+  background: #efeafe;
+
+  &.is-k1 { color: #0e7a52; background: #e3f7ee; }
+  &.is-k2 { color: #b45309; background: #fff1e0; }
+  &.is-k3 { color: #1d6fb8; background: #e6f1fb; }
+  &.is-k4 { color: #9a5b00; background: #fff4dc; }
+}
+
+.mv-kind-opt { display: inline-flex; align-items: center; gap: 8px; i { width: 16px; color: #5b6f80; text-align: center; } }
+
+// ---- ລາຍການ ----
+.mv-page .acs-toolbar .acc-type-segment em { margin-left: 4px; font-style: normal; opacity: 0.7; }
+
+.mv-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 12px;
+  transition: opacity 0.2s ease;
+
+  &.is-refreshing { opacity: 0.55; }
+  &.is-compact { grid-template-columns: 1fr; }
+}
+
+.mv-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-left: 4px solid #e3eaf0;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 42, 61, 0.04);
+
+  &.is-s1 { border-left-color: #f2b33d; }
+  &.is-s2 { border-left-color: #1d7fc4; }
+  &.is-s5 { border-left-color: #0e9460; }
+  &.is-s3,
+  &.is-s4 { border-left-color: #cfd9e2; opacity: 0.85; }
+
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    .hr-person { flex: 1; min-width: 180px; }
+  }
+
+  > footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed #e3eaf0;
+
+    small { color: #7b8a97; font-size: 11.5px; }
+  }
+}
+
+.mv-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.mv-effective {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  background: #f7f9fb;
+  border-radius: 10px;
+
+  small { color: #7b8a97; font-size: 11px; font-weight: 600; }
+  b { color: #14314d; font-size: 13.5px; white-space: nowrap; i { margin-right: 4px; color: #1d7fc4; } }
+}
+
+.mv-changes {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 96px minmax(0, auto) 16px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  span { color: #7b8a97; font-size: 12px; font-weight: 600; }
+  s { overflow: hidden; color: #9aa7b3; text-overflow: ellipsis; white-space: nowrap; }
+  i { color: #9aa7b3; font-size: 11px; }
+  b { overflow: hidden; color: #14314d; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.mv-nochange { flex: 1; margin: 0; color: #7b8a97; font-size: 12.5px; }
+
+.mv-card-doc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #5b6f80;
+  font-size: 12.5px;
+
+  > span i { margin-right: 4px; color: #9aa7b3; }
+  p { width: 100%; margin: 0; padding: 8px 10px; color: #14314d; background: #f7f9fb; border-radius: 8px; }
+}
+
+.mv-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+.mv-decide { display: flex; flex-direction: column; gap: 12px; }
+
+// ---- ຟອມສະເໜີ ----
+.mv-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+
+  .rs-form-group { margin-bottom: 0; }
+  &.is-changed .rs-picker-toggle,
+  &.is-changed .rs-input-group,
+  &.is-changed .rs-picker { border-color: #8f7be8 !important; box-shadow: 0 0 0 2px rgba(96, 75, 216, 0.12); border-radius: 8px; }
+}
+
+.mv-current {
+  color: #7b8a97;
+  font-size: 11.5px;
+
+  b { color: #604bd8; }
+  &.is-changed { color: #5b6f80; }
+}
+
+.mv-locked-note { margin: 0; }
+.mv-section .mv-list { margin-top: 8px; }
+
+// ---- ເງິນອຸດໜູນ ----
+.al-tabs { margin-bottom: 12px; i { margin-right: 6px; } }
+
+.al-basis {
+  display: inline-flex;
+  padding: 1px 8px;
+  color: #1d6fb8;
+  background: #e6f1fb;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+
+  &.is-day { color: #9a5b00; background: #fff4dc; }
+}
+
+.al-position-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+
+  label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 6px 8px 6px 12px;
+    background: #f7f9fb;
+    border: 1px solid #e3eaf0;
+    border-radius: 10px;
+
+    span { overflow: hidden; color: #14314d; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    &.is-set { background: #fffaf0; border-color: #f5d79b; }
+  }
+}
+
+.al-empty { margin: 4px 0; color: #9aa7b3; font-size: 12.5px; }
+
+.al-section {
+  > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+}
+
+.al-current {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #f7f9fb;
+    border-radius: 10px;
+
+    > span { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+    b { color: #14314d; font-size: 13px; }
+    small { display: flex; align-items: center; gap: 6px; color: #7b8a97; font-size: 11.5px; }
+    em { color: #14314d; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  }
+
+  .al-total { background: #fffaf0; span { color: #9a5b00; font-size: 12.5px; font-weight: 700; } }
+}
+
+.al-history {
+  margin-top: 8px;
+
+  summary { color: #1d7fc4; font-size: 12.5px; cursor: pointer; }
+  ul { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px dashed #eef2f5;
+    font-size: 12.5px;
+
+    > span { flex: 1; color: #14314d; }
+    small { color: #7b8a97; }
+    &.is-ended { opacity: 0.6; }
+  }
+}
+
+.al-grid {
+  th small { display: block; margin-top: 2px; font-weight: 500; }
+  td { vertical-align: middle; }
+  .al-total-cell { color: #9a5b00; font-weight: 700; }
+}
+
+.al-cell {
+  display: inline-flex;
+  min-width: 84px;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  color: #9aa7b3;
+  background: none;
+  border: 1px dashed transparent;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+
+  &:not(:disabled):hover { border-color: #9cc3e6; }
+  &.is-position { color: #5b6f80; background: #f1f5f8; }
+  &.is-personal { color: #5b3fc4; background: #efeafe; font-weight: 700; }
+}
+
+@media (max-width: 720px) {
+  .mv-list { grid-template-columns: 1fr; }
+  .mv-card-body { flex-direction: column; }
+  .mv-changes li { grid-template-columns: 80px minmax(0, 1fr); }
+  .mv-changes li i,
+  .mv-changes li s { display: none; }
+}
+
+.sh-legend .al-cell { min-width: 0; padding: 1px 8px; font-size: 11px; }

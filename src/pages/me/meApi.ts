@@ -142,7 +142,7 @@ export type MyNoteBook = { data: MyNote[]; folders: MyNoteFolder[] };
  * ອະນຸມັດຄຳຂໍ (GET /approve/me) — ສິດທີ່ HR ຕິກໃຫ້ໃນຟອມຜູ້ໃຊ້ (leave / correction / advance) + team = ເປັນຫົວໜ້າທີມ
  * (ອະນຸມັດລາພັກຂອງລູກທີມຂັ້ນທຳອິດ). ບໍ່ເຫັນ ແລະ ອະນຸມັດຄຳຂໍຂອງຕົນເອງບໍ່ໄດ້
  */
-export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance';
+export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance' | 'movement';
 export type MyApprovals = { rights: Record<ApprovalKind, boolean>; pending: Record<ApprovalKind, number> };
 export type ApprovalState = 'pending' | 'approved' | 'rejected' | 'cancelled';
 /** ຄຳຂໍໃນຮູບແບບດຽວກັນທຸກປະເພດ (backend ຂຽນຫົວຂໍ້ / ລາຍລະອຽດ / ຄຳເຕືອນໃຫ້ແລ້ວ) */

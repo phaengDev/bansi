@@ -8,7 +8,7 @@ import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
 import {
-  MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, kip, kipFormatter,
+  MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, kip, kipFormatter, segmentsText,
   type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayrollSettings,
 } from './payrollApi';
 
@@ -346,10 +346,15 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
 
         <aside className={`pay-preview${previewing ? ' is-busy' : ''}`}>
           <header><i className="fa-solid fa-calculator" /> {t('payBreakdown')}</header>
-          {row(<>{t('hrBasicSalary')}{prorated && <small> · {line.employed_days}/{line.workdays} {t('payDays')}</small>}</>, prorated ? result.base_pay : result.basic_salary)}
+          {row(<>{t('hrBasicSalary')}{line.salary_segments?.length
+            ? <small> · {segmentsText(line.salary_segments)}</small>
+            : prorated && <small> · {line.employed_days}/{line.workdays} {t('payDays')}</small>}</>, prorated || line.salary_segments?.length ? result.base_pay : result.basic_salary)}
           {row(t('payAbsenceDeduction'), result.absence_deduction, 'minus')}
           {row(t('payLateDeduction'), result.late_deduction, 'minus')}
-          {row(t('payAllowance'), result.allowance, 'plus')}
+          {(line.allowance_items ?? []).map((a) => (
+            <div key={a.type_id}>{row(<>{a.name}{a.basis === 2 && <small> · {a.days} {t('payDays')}</small>}</>, a.amount, 'plus')}</div>
+          ))}
+          {row(line.allowance_items?.length ? t('payAllowanceOther') : t('payAllowance'), result.allowance, 'plus')}
           {row(<>{t('payOvertime')}{values.overtime_mode !== MODE_MANUAL && !!otRecords?.length && <small> · {hoursText(otRecords.reduce((n, r) => n + r.hours, 0), t)}</small>}</>, result.overtime, 'plus')}
           {!!(result.shift_allowance ?? line.shift_allowance) && row(
             <>{t('payShiftAllowance')}{!!line.shift_days && <small> · {line.shift_days} {t('payDays')}</small>}</>,

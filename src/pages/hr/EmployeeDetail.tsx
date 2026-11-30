@@ -8,6 +8,8 @@ import { canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import { useCanSeeSalary } from '../account/accountMenus';
 import SalaryHistorySection from './SalaryHistorySection';
+import { AllowanceSection } from './payroll/allowanceKit';
+import MovementSection from './movement/MovementSection';
 import {
   DEFAULT_APP_PASSWORD, GENDERS, RESIGNED, WORKING, fullName, type Employee, type EmployeeSummary,
 } from './hrApi';
@@ -311,7 +313,11 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
         {/* ສິດວັນລາພັກ (HR ຕັ້ງສະເພາະຄົນໄດ້) */}
         {!resigned && <LeaveQuotaSection employee={employee} />}
 
-        {/* ປະຫວັດເງິນເດືອນ (ໃບເງິນເດືອນທີ່ຈ່າຍແລ້ວ + ໃຜປ່ຽນ) — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ */}
+        {/* ການເຄື່ອນໄຫວ (ເລື່ອນຕຳແໜ່ງ, ຍ້າຍ, ປັບເງິນເດືອນ — ມີຜູ້ອະນຸມັດ) + ສະເໜີໃໝ່ */}
+        <MovementSection employee={employee} onChanged={onChanged} />
+
+        {/* ເງິນອຸດໜູນ ແລະ ປະຫວັດເງິນເດືອນ — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ */}
+        {canSeeSalary && <AllowanceSection employeeId={employee._uuid} employeeName={`${employee.emp_code} ${fullName(employee)}`} />}
         {canSeeSalary && <SalaryHistorySection employee={employee} />}
 
         <ExtraInfo employee={employee} />

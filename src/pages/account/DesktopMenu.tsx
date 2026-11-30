@@ -239,6 +239,7 @@ const AccountDesktopMenu: React.FC = () => {
     if (!pending) return 0;
     if (id === 'attendance') return pending.leave + pending.correction;
     if (id === 'payroll') return pending.advance + pending.advance_to_pay;
+    if (id === 'movements') return pending.movement ?? 0;
     return 0;
   };
   const badge = (count: number) => !!count && <em className="life-desktop-shortcut-badge">{count > 99 ? '99+' : count}</em>;

@@ -5,7 +5,7 @@ import { useT } from '../../../context/LanguageContext';
 import { hoursText, minutesText, periodLabel } from '../attendance/attendanceApi';
 import type { Company } from '../hrApi';
 import { printElementByFrame } from '../../../utils/Print';
-import { kip, lineDeductions, type Payroll, type PayrollLine } from './payrollApi';
+import { kip, lineDeductions, segmentsText, type Payroll, type PayrollLine } from './payrollApi';
 
 /** ສິ່ງທີ່ສະລິບໃຊ້ຈາກໃບເງິນເດືອນ — ເດືອນ ແລະ ວັນຈ່າຍ (ສະລິບຂອງຕົນເອງ / ຄາດຄະເນ ບໍ່ມີໃບເຕັມ) */
 type SlipPayroll = Pick<Payroll, 'period' | 'pay_date'>;
@@ -61,10 +61,11 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
         <section className="pay-slip-cols">
           <div>
             <h5>{t('payEarnings')}</h5>
-            {item(t('hrBasicSalary'), line.base_pay, line.employed_days < line.workdays ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined)}
+            {item(t('hrBasicSalary'), line.base_pay, line.salary_segments?.length ? segmentsText(line.salary_segments) : line.employed_days < line.workdays ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined)}
             {item(t('payAbsenceDeduction'), -line.absence_deduction)}
             {item(t('payLateDeduction'), -line.late_deduction)}
-            {item(t('payAllowance'), line.allowance)}
+            {(line.allowance_items ?? []).map((a) => item(a.name, a.amount, a.basis === 2 ? `${a.days} ${t('payDays')}` : undefined))}
+            {item(line.allowance_items?.length ? t('payAllowanceOther') : t('payAllowance'), line.allowance)}
             {item(t('payOvertime'), line.overtime, line.ot_hours > 0 ? hoursText(line.ot_hours, t) : undefined)}
             {item(t('payShiftAllowance'), line.shift_allowance ?? 0, line.shift_days ? `${line.shift_days} ${t('payDays')}` : undefined)}
             {item(t('payBonus'), line.bonus)}

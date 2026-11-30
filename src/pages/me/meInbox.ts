@@ -10,11 +10,11 @@ import type { ApprovalKind, MyApprovals, MyNotification, MyNotificationData } fr
  */
 export type MyInbox = { approvals: MyApprovals | null; notifications: MyNotificationData | null; loaded: boolean; arrived: MyNotification | null };
 
-const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance'];
+const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'movement'];
 const POLL_MS = 60_000;
 const NO_APPROVALS: MyApprovals = {
-  rights: { team: false, leave: false, correction: false, advance: false },
-  pending: { team: 0, leave: 0, correction: 0, advance: 0 },
+  rights: { team: false, leave: false, correction: false, advance: false, movement: false },
+  pending: { team: 0, leave: 0, correction: 0, advance: 0, movement: 0 },
 };
 
 let state: MyInbox = { approvals: null, notifications: null, loaded: false, arrived: null };
