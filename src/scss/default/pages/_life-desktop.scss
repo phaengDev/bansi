@@ -2540,3 +2540,10 @@ $account-themes: (
 
   .life-desktop-shortcuts.has-glance { right: clamp(16px, 2.8vw, 42px); }
 }
+
+// ຮູບພະນັກງານທີ່ຜູກກັບບັນຊີ — ວົງມົນເຕັມກອບ (ໂລໂກ້ຍັງເປັນກ່ອງມົນ ຄືເກົ່າ)
+.life-taskbar-user-logo.is-photo {
+  border-radius: 50%;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}

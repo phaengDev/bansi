@@ -44,10 +44,10 @@ import PlatformWindow from '../platform/PlatformWindow';
 import { PlanBadge } from './PlanSummary';
 import MenuContextMenu from './MenuContextMenu';
 import { MenuLockForm, type MenuLockMode } from './setting/MenuLockPage';
-import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded } from './accountMenus';
+import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded, useMyEmployee } from './accountMenus';
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
 import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
-import { useCompanyBranding } from './companyStore';
+import { useCompany, useCompanyBranding } from './companyStore';
 import {
   langLabels,
   localeByLanguage,
@@ -112,6 +112,14 @@ const CREDIT_WINDOWS: ShortcutId[] = ['creditOverview', 'creditCustomers', 'cred
  * page is active (DesktopMenu, ExampleRegister, …) full-bleed via <Outlet> above the taskbar, so
  * popups and the taskbar stay put no matter which "app" is open.
  */
+/** ຮູບຂອງບັດຜູ້ໃຊ້ (taskbar) — ຮູບພະນັກງານທີ່ຜູກໄວ້ (ວົງມົນ) ຫຼື ໂລໂກ້ບໍລິສັດ / ໂລໂກ້ເດີມ */
+const DEFAULT_LOGO = '/assets/img/logo/logo.png';
+const UserBadge = ({ photo, logo, large }: { photo: string | null; logo: string | null; large?: boolean }) => (
+  <span className={`life-taskbar-user-logo${large ? ' is-large' : ''}${photo ? ' is-photo' : ''}`} aria-hidden="true">
+    <img src={photo ?? logo ?? DEFAULT_LOGO} alt="" />
+  </span>
+);
+
 const AccountShell: React.FC = () => {
   const { lang, setLang } = useLanguage();
   const t = useT();
@@ -293,6 +301,9 @@ const AccountShell: React.FC = () => {
 
   // ແຖບ browser = ໂລໂກ້ + ຊື່ຂອງບໍລິສັດທີ່ login ຢູ່
   useCompanyBranding();
+  // ບັດຜູ້ໃຊ້ໃນ taskbar: ຮູບພະນັກງານທີ່ຜູກ (ມີຮູບ) → ໂລໂກ້ບໍລິສັດ → ໂລໂກ້ເດີມ
+  const myPhoto = useMyEmployee()?.profile_url ?? null;
+  const companyLogo = useCompany()?.logo_url ?? null;
 
   // ໜ້າໃນໜ້າຕ່າງໜຶ່ງຂໍເປີດໜ້າຂອງໜ້າຕ່າງອື່ນ (openWindowPage — ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ)
   const openRef = useRef(openShortcut);
@@ -769,18 +780,14 @@ const AccountShell: React.FC = () => {
                 setUserMenuOpen((open) => !open);
               }}
             >
-              <span className="life-taskbar-user-logo" aria-hidden="true">
-                <img src="/assets/img/logo/logo.png" alt="" />
-              </span>
+              <UserBadge photo={myPhoto} logo={companyLogo} />
               <span className="life-taskbar-user-name">{userName || 'PLC'}</span>
             </button>
 
             {userMenuOpen && (
               <div className="life-taskbar-user-menu" role="menu" onClick={(event) => event.stopPropagation()}>
                 <div className="life-taskbar-user-head">
-                  <span className="life-taskbar-user-logo is-large" aria-hidden="true">
-                    <img src="/assets/img/logo/logo.png" alt="" />
-                  </span>
+                  <UserBadge photo={myPhoto} logo={companyLogo} large />
                   <span>
                     <strong>{userName || 'PLC'}</strong>
                     <small><i className="fa-solid fa-calculator" aria-hidden="true" /> {t('accountWorkspaceTitle')} · {t('accountFiscalPeriod')} {period}</small>
