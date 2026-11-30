@@ -8,7 +8,7 @@ import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { dayLabel, editableState, periodLabel, usePostData, type AttendanceEmployee, type EmployeeMonthData } from './attendanceApi';
-import { AttendanceDayTable, AttendanceSummary } from './attendanceKit';
+import { AttendanceDayTable, AttendanceSummary, planFormProps } from './attendanceKit';
 import AttendanceForm from './AttendanceForm';
 
 type Day = EmployeeMonthData['days'][number];
@@ -88,7 +88,7 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
       </Drawer.Body>
 
       {editing && data && (
-        <AttendanceForm employee={employee} date={editing.date} record={editing.record} workStart={data.work_start} workEnd={data.work_end} breakStart={data.break_start} breakEnd={data.break_end}
+        <AttendanceForm employee={employee} date={editing.date} record={editing.record} {...planFormProps(editing.plan, data)}
           onClose={() => setEditing(null)} onSaved={changed}
         />
       )}

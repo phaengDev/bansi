@@ -351,6 +351,10 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
           {row(t('payLateDeduction'), result.late_deduction, 'minus')}
           {row(t('payAllowance'), result.allowance, 'plus')}
           {row(<>{t('payOvertime')}{values.overtime_mode !== MODE_MANUAL && !!otRecords?.length && <small> · {hoursText(otRecords.reduce((n, r) => n + r.hours, 0), t)}</small>}</>, result.overtime, 'plus')}
+          {!!(result.shift_allowance ?? line.shift_allowance) && row(
+            <>{t('payShiftAllowance')}{!!line.shift_days && <small> · {line.shift_days} {t('payDays')}</small>}</>,
+            result.shift_allowance ?? line.shift_allowance ?? 0, 'plus',
+          )}
           {row(t('payBonus'), result.bonus, 'plus')}
           {row(t('payGross'), result.gross, 'total')}
           {row(t('paySsoEmployee'), result.sso_employee, 'minus')}

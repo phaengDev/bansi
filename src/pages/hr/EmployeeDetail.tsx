@@ -16,6 +16,10 @@ import { DocumentSection, ExtraInfo, ResumeSection, SkillSection } from './Emplo
 import { LeaveQuotaSection } from './LeaveQuotaSection';
 import { ReportLineBox } from './org/OrgBits';
 import { buildOrgTree, useOrgData } from './org/orgModel';
+import { useHrFeatures } from '../account/accountSettings';
+import { useShifts } from '../../utils/selectOption';
+import { useBranchName } from './branch/branchKit';
+import { ShiftChip, shiftTimeText } from './attendance/shiftKit';
 
 const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—');
 
@@ -119,6 +123,9 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
   const t = useT();
   /** ບໍ່ມີສິດເມນູເງິນເດືອນ = ບໍ່ສະແດງເງິນເດືອນ, ເງິນເບີກຄ້າງ ແລະ ເງິນເດືອນງວດລ່າສຸດ (API ສົ່ງ null) */
   const canSeeSalary = useCanSeeSalary();
+  const features = useHrFeatures();
+  const shifts = useShifts(features.shifts);
+  const branchName = useBranchName();
   const [employee, setEmployee] = useState(initial);
   const [tab, setTab] = useState<'info' | 'profile' | 'docs'>('info');
   /** ບັນທຶກປະຫວັດ/ທັກສະ/ເອກະສານແລ້ວ — ໃຊ້ຂໍ້ມູນລ່າສຸດຈາກເຊີບເວີ ແລະ ໃຫ້ລາຍການໂຫຼດຄືນ */
@@ -181,9 +188,17 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
     });
 
   /** [label, ຄ່າ, ກວ້າງເຕັມແຖວ] */
+  const fixedShift = shifts.find((s) => s._uuid === employee.shift_id);
   const rows: [string, ReactNode, boolean?][] = [
     ['hrDepartment', employee.department?.depart_name ?? '—'],
     ['hrPosition', employee.position?.position_name ?? '—'],
+    ...(features.branches ? [['hrBranch', <>
+      {branchName(employee.branch_id) ?? '—'}
+      {Number(employee.scan_any_branch) === 1 && <small> · {t('hrScanAnyBranchShort')}</small>}
+    </>] as [string, ReactNode, boolean?]] : []),
+    ...(features.shifts ? [['hrFixedShift', fixedShift
+      ? <><ShiftChip shift={fixedShift} /> {fixedShift.name} <small>{shiftTimeText(fixedShift)}</small></>
+      : t('hrNoShift')] as [string, ReactNode, boolean?]] : []),
     ['hrStartDate', <>{showDate(employee.start_date)} <small>{spanText(employee.start_date, employee.end_date, t)}</small></>],
     ...(employee.end_date ? [['hrEndDate', showDate(employee.end_date)] as [string, ReactNode, boolean?]] : []),
     ...(canSeeSalary ? [['hrBasicSalary', employee.basic_salary ? `₭ ${formatNumber(employee.basic_salary)}` : '—'] as [string, ReactNode, boolean?]] : []),

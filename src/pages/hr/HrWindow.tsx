@@ -1,9 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import AppPage from '../../components/Elements/AppPage';
 import { useT } from '../../context/LanguageContext';
-import { HR_MENU, toRailNav } from '../account/config/SidebarPopup';
+import { HR_MENU, toRailNav, withFeatures } from '../account/config/SidebarPopup';
+import { featureOn, useAccountSetting } from '../account/accountSettings';
 import UserPage from './UserPage';
 import CompanyPage from './CompanyPage';
+import BranchPage from './branch/BranchPage';
 import DepartmentPage from './DepartmentPage';
 import PositionPage from './PositionPage';
 import HrOptionPage from './HrOptionPage';
@@ -17,6 +19,7 @@ import { useRailKey } from '../account/windowMemory';
 const HR_PAGES: Record<string, ReactNode> = {
   users: <UserPage />,
   company: <CompanyPage />,
+  branches: <BranchPage />,
   departments: <DepartmentPage />,
   positions: <PositionPage />,
   empOptions: <HrOptionPage />,
@@ -33,8 +36,12 @@ const HR_PAGES: Record<string, ReactNode> = {
  */
 const HrWindow = () => {
   const t = useT();
-  const [activeKey, setActiveKey] = useRailKey('hr', HR_MENU);
-  const railNav = useMemo(() => toRailNav(HR_MENU, t), [t]);
+  const setting = useAccountSetting();
+  const menu = useMemo(() => withFeatures(HR_MENU, (f) => featureOn(setting, f)), [setting]);
+  const [savedKey, setActiveKey] = useRailKey('hr', HR_MENU);
+  const railNav = useMemo(() => toRailNav(menu, t), [menu, t]);
+  // ແຖບທີ່ຈື່ໄວ້ຖືກປິດ (ບໍລິສັດປິດສາຂາ) = ກັບໄປແຖບທຳອິດ
+  const activeKey = railNav.some((item) => item.key === savedKey) ? savedKey : railNav[0]?.key ?? 'users';
   const active = railNav.find((item) => item.key === activeKey);
   const title = t('accountAppHr');
 

@@ -57,6 +57,9 @@ export type PayrollLine = {
   /** MODE_POLICY = ຄິດຈາກບັນທຶກ OT, MODE_MANUAL = ປ້ອນເອງ */
   overtime_mode: number;
   bonus: number;
+  /** ເງິນອຸດໜູນກະ — ມື້ທີ່ມາວຽກໃນກະທີ່ມີເງິນອຸດໜູນ × ອັດຕາຂອງກະ (ຄິດເອງ, ບໍລິສັດທີ່ເປີດໃຊ້ກະ) */
+  shift_days?: number;
+  shift_allowance?: number;
   gross: number;
   sso_base: number;
   sso_employee: number;
@@ -144,7 +147,7 @@ export type PayrollSettings = {
 
 /** ຜົນຈາກ POST /payroll/line/preview/:id */
 export type LineResult = Pick<PayrollLine,
-  'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'overtime' | 'bonus' | 'gross'
+  'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'overtime' | 'shift_allowance' | 'bonus' | 'gross'
   | 'sso_base' | 'sso_employee' | 'sso_employer' | 'taxable' | 'tax' | 'other_deduction' | 'advance_due' | 'advance_balance' | 'advance_deduction' | 'net'>;
 
 export const kip = (value: number) => formatNumber(Math.round(Number(value) || 0));
@@ -156,6 +159,10 @@ export const kipFormatter = (value: unknown) =>
     : Math.round(Number(String(value).replace(/,/g, '')) || 0).toLocaleString('en-US');
 export const accountText = (a?: PayrollAccount | null) =>
   a ? [a.banks?.abbr, a.acountName, a.acount_number].filter(Boolean).join(' · ') : '';
+
+/** ເງິນເພີ່ມຂອງ 1 ຄົນ (ເງິນອຸດໜູນ + ລ່ວງເວລາ + ເງິນອຸດໜູນກະ + ໂບນັດ) — ຖັນ "ເພີ່ມ" ຂອງໃບເງິນເດືອນ ແລະ ເງິນເດືອນຂອງຂ້ອຍ */
+export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'bonus' | 'shift_allowance'>) =>
+  (Number(l.allowance) || 0) + (Number(l.overtime) || 0) + (Number(l.shift_allowance) || 0) + (Number(l.bonus) || 0);
 
 /** ຫັກຈາກພະນັກງານທັງໝົດ (ປກສ + ອາກອນ + ຫັກອື່ນ + ເງິນເບີກ) */
 export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction'>) =>

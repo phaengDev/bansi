@@ -4,7 +4,7 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import {
   DAY_STATES, minutesText, toPeriod, weekdayKey,
-  type AttendanceRecord, type DayInfo, type DayState, type MonthStats,
+  type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type MonthStats,
 } from './attendanceApi';
 
 /** ປ້າຍສະຖານະຂອງມື້ (ສີຕາມ .att-state.is-{state}) */
@@ -27,7 +27,7 @@ export const ClockCell = ({ record, side }: { record: AttendanceRecord | null; s
   const scanned = distance !== null && distance !== undefined;
   return (
     <span className="att-clock">
-      <b>{time}</b>
+      <b>{time}{side === 'out' && record?.check_out_next_day && <sup className="att-next-day" title={t('attNextDay')}>+1</sup>}</b>
       <small title={t(scanned ? 'attScanned' : 'attByHr')}>
         <i className={`fa-solid ${scanned ? 'fa-location-dot' : 'fa-pen'}`} />
         {scanned ? ` ${distance} ${t('hrMeters')}` : ` ${t('attByHr')}`}
@@ -67,7 +67,8 @@ export const StateLegend = ({ states }: { states: DayState[] }) => {
 /**
  * ເລືອກເດືອນ: ກ່ອນ / ປະຕິທິນເດືອນ / ຖັດໄປ + "ເດືອນນີ້" — ໃຊ້ຮ່ວມກັນທຸກໜ້າທີ່ເບິ່ງເປັນເດືອນ (ບໍ່ເລືອກເດືອນອະນາຄົດ)
  */
-export const MonthStepper = ({ period, onChange }: { period: string; onChange: (period: string) => void }) => {
+/** ເລືອກເດືອນ ◀ MM/YYYY ▶ — future = ເລືອກເດືອນທີ່ຍັງບໍ່ຮອດໄດ້ (ຕາຕະລາງກະ ຈັດລ່ວງໜ້າ) */
+export const MonthStepper = ({ period, onChange, future = false }: { period: string; onChange: (period: string) => void; future?: boolean }) => {
   const t = useT();
   const current = toPeriod(new Date());
   const shift = (months: number) => onChange(moment(`${period}-01`).add(months, 'month').format('YYYY-MM'));
@@ -75,9 +76,9 @@ export const MonthStepper = ({ period, onChange }: { period: string; onChange: (
     <div className="att-nav">
       <button type="button" className="acc-rp-btn" aria-label={t('previous')} onClick={() => shift(-1)}><i className="fa-solid fa-chevron-left" /></button>
       <DatePicker value={moment(`${period}-01`).toDate()} format="MM/yyyy" cleanable={false} oneTap className="att-nav-picker"
-        shouldDisableDate={(d) => moment(d).isAfter(moment(), 'month')} onChange={(d) => d && onChange(toPeriod(d))}
+        shouldDisableDate={(d) => !future && moment(d).isAfter(moment(), 'month')} onChange={(d) => d && onChange(toPeriod(d))}
       />
-      <button type="button" className="acc-rp-btn" aria-label={t('next')} disabled={period >= current} onClick={() => shift(1)}><i className="fa-solid fa-chevron-right" /></button>
+      <button type="button" className="acc-rp-btn" aria-label={t('next')} disabled={!future && period >= current} onClick={() => shift(1)}><i className="fa-solid fa-chevron-right" /></button>
       {period !== current && <button type="button" className="acc-rp-btn" onClick={() => onChange(current)}>{t('attThisMonth')}</button>}
     </div>
   );
@@ -169,3 +170,18 @@ export const TimeField = ({ value, onChange, cleanable = true, placeholder }: {
     />
   );
 };
+
+/**
+ * ເວລາຂອງມື້ສຳລັບ AttendanceForm — ກະ / ສາຂາ ຂອງຄົນນັ້ນ (plan) ຫຼື ເວລາຂອງບໍລິສັດ (fallback) ເມື່ອ API ລຸ້ນເກົ່າບໍ່ສົ່ງ plan
+ */
+export const planFormProps = (
+  plan: DayPlanRef | undefined,
+  fallback: { work_start: string; work_end: string; break_start: string | null; break_end: string | null },
+) => ({
+  workStart: plan?.work_start ?? fallback.work_start,
+  workEnd: plan?.work_end ?? fallback.work_end,
+  breakStart: plan ? plan.break_start : fallback.break_start,
+  breakEnd: plan ? plan.break_end : fallback.break_end,
+  overnight: !!plan?.overnight,
+  shiftName: plan?.shift ? `${plan.shift.code} · ${plan.shift.name}` : null,
+});

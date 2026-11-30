@@ -46,6 +46,13 @@ export type Province = { _uuid: number; province_name: string; districts: Distri
 export type PositionOption = { _uuid: number; position_name: string; level: number | null };
 /** ພະແນກທີ່ໃຊ້ງານ — executive = 1: ຂັ້ນບໍລິຫານ */
 export type DepartmentOption = { _uuid: number; depart_code: string; depart_name: string; executive?: number };
+/** ສາຂາ (GET /branch/option) — status 0 = ປິດແລ້ວ (ສະແດງໄດ້ ແຕ່ເລືອກໃໝ່ບໍ່ໄດ້) */
+export type BranchOption = { _uuid: number; branch_code: string; name: string; status: number };
+/** ກະເຮັດວຽກ (GET /shift/fetch) — work_end ≤ work_start = ຂ້າມທ່ຽງຄືນ */
+export type ShiftOption = {
+  _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string;
+  break_start: string | null; break_end: string | null; days_off: number[] | null; allowance: number; overnight: boolean; status: number;
+};
 /** ພະນັກງານທີ່ເຮັດວຽກຢູ່ — user_id = ບັນຊີຜູ້ໃຊ້ທີ່ຜູກແລ້ວ (null = ຍັງບໍ່ມີ) */
 export type EmployeeOption = {
   _uuid: number;
@@ -141,6 +148,8 @@ const toProvince = (i: Province) => ({ ...i, label: i.province_name, value: i._u
 const toDistrict = (i: District) => ({ ...i, label: i.district_name, value: i._uuid });
 const toDepartment = (i: DepartmentOption) => ({ ...i, label: i.depart_name, value: i._uuid });
 const toPosition = (i: PositionOption) => ({ ...i, label: i.position_name, value: i._uuid });
+const toBranch = (i: BranchOption) => ({ ...i, label: `${i.branch_code} · ${i.name}`, value: i._uuid });
+const toShift = (i: ShiftOption) => ({ ...i, label: `${i.code} · ${i.name} (${i.work_start}–${i.work_end})`, value: i._uuid });
 const toEmployee = (i: EmployeeOption) =>
   ({ ...i, label: `${i.emp_code} ${[i.first_name, i.last_name].filter(Boolean).join(' ')}`, value: i._uuid });
 const toUserType = (i: UserType) => ({ ...i, label: i.names, value: i._uuid });
@@ -251,6 +260,12 @@ export const useDepartments = () => useApiOptions<DepartmentOption>('/department
 
 /** ຕຳແໜ່ງທີ່ໃຊ້ງານ (ລາຍຊື່ກາງ ບໍ່ຂຶ້ນກັບພະແນກ) — ລຽງຕາມລະດັບ */
 export const usePositions = () => useApiOptions<PositionOption>('/position/option', toPosition);
+
+/** ສາຂາ — enabled = ບໍລິສັດເປີດໃຊ້ສາຂາ (ປິດ = ບໍ່ດຶງ) */
+export const useBranches = (enabled = true) => useApiOptions<BranchOption>(enabled ? '/branch/option' : null, toBranch);
+
+/** ກະເຮັດວຽກ — enabled = ບໍລິສັດເປີດໃຊ້ກະ (ປິດ = ບໍ່ດຶງ) */
+export const useShifts = (enabled = true) => useApiOptions<ShiftOption>(enabled ? '/shift/fetch' : null, toShift);
 
 /** ພະນັກງານທີ່ເຮັດວຽກຢູ່ — label "EMP-0001 ຊື່ ນາມສະກຸນ" */
 export const useEmployees = () => useApiOptions<EmployeeOption>('/employee/option', toEmployee);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef, type ChangeEvent, type ReactNode } from 'react';
-import { Button, Form, Loader, Schema, TimePicker } from 'rsuite';
+import { Button, Form, Loader, Schema } from 'rsuite';
 import type { FormInstance } from 'rsuite';
 import moment from 'moment';
 import { deleteApi, getApi, putApi } from '../../utils/configApi';
@@ -9,7 +9,9 @@ import { InputField } from '../../utils/inputFields';
 import { canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import { useDistricts, useProvinces } from '../../utils/selectOption';
-import { ChoiceTiles, FormStep, PickerField } from '../account/setting/settingKit';
+import { FormStep, PickerField } from '../account/setting/settingKit';
+import { WEEK, WeekDays, WorkTimeFields, toHHmm, toTime, toggleDayOff } from './workTimeKit';
+import WorkSetupCard from './WorkSetupCard';
 import { MAX_FILE, workHours, type Company } from './hrApi';
 import { refreshAccountSetting } from '../account/accountSettings';
 import { LocationModal, LocationPreview, type CompanyLocationValue } from './CompanyLocation';
@@ -19,8 +21,6 @@ import { CompanyPlanCard } from '../account/PlanSummary';
 
 const { StringType } = Schema.Types;
 const IMAGE = /^image\/(jpeg|png|webp)$/;
-/** ຈັນ → ອາທິດ (ຄ່າ = Date.getDay(), ກົງກັບ days_off ຂອງ backend) */
-const WEEK = [1, 2, 3, 4, 5, 6, 0];
 /**
  * ເຄື່ອງແບບປະຈຳວັນ — id ກົງກັບຄ່າໃນ uniform_days ຂອງ backend (0 = ບໍ່ກຳນົດ). shape = ຮູບເສື້ອ (viewBox 24) ແຕ້ມເອງ
  * ເພາະ Font Awesome ຟຣີບໍ່ມີໂປໂລ / ເສື້ອເຊີດ: ໂປໂລ = ຄໍປົກ + ກະດຸມ 2 ເມັດ, ເຊີດ = ແຂນຍາວ + ກະດຸມຕະຫຼອດ, ທຳມະດາ = ເສື້ອຍືດຄໍມົນ
@@ -74,8 +74,6 @@ const UniformImage = ({ id, photos }: { id: number; photos?: (string | null)[] }
   return url ? <img className="hr-uniform-photo" src={url} alt="" /> : <UniformIcon id={id} />;
 };
 
-const toTime = (value: string | undefined, fallback: string) => moment(value || fallback, 'HH:mm').toDate();
-const toHHmm = (value: Date | null | undefined) => (value ? moment(value).format('HH:mm') : '');
 
 type CompanyValues = Pick<Company, 'name_la' | 'name_en' | 'phone1' | 'phone2' | 'tax_id' | 'district_id' | 'village' | 'latitude'
   | 'longitude' | 'scan_radius' | 'work_start' | 'work_end' | 'break_start' | 'break_end' | 'days_off' | 'uniform_days'>;
@@ -105,14 +103,6 @@ const companyBody = (v: CompanyValues) => {
 };
 
 const googleMapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-
-/** ຊ່ອງທີ່ຕ້ອງສົ່ງ prop ຂອງ accepter ຕໍ່ (hideMinutes ຂອງ TimePicker) — InputField ບໍ່ຮັບ */
-const ControlField = ({ name, label, ...rest }: { name: string; label: string } & Record<string, any>) => (
-  <Form.Group controlId={`${name}-1`}>
-    <Form.Label className="form-label">{label}</Form.Label>
-    <Form.Control name={name} {...rest} />
-  </Form.Group>
-);
 
 /** ໂລໂກ້ — ກ່ອງສີ່ຫຼ່ຽມມົນ (ໃຊ້ໂຄງຂອງຮູບພະນັກງານ), ກົດເພື່ອເລືອກ / ປ່ຽນ, × ລຶບ */
 const LogoPicker = ({ url, onPick, onClear }: {
@@ -145,32 +135,6 @@ const LogoPicker = ({ url, onPick, onClear }: {
         )}
       </div>
       <small>JPG, PNG, WEBP · ≤ 5MB</small>
-    </div>
-  );
-};
-
-/** ວັນໃນອາທິດ — ຂຽວ = ມື້ເຮັດວຽກ, ສົ້ມ = ວັນພັກ; onToggle = ກົດສະຫຼັບໄດ້ (ຟອມ) */
-const WeekDays = ({ daysOff, onToggle }: { daysOff: number[]; onToggle?: (day: number) => void }) => {
-  const t = useT();
-  return (
-    <div className={`hr-days${onToggle ? '' : ' is-static'}`} role="group" aria-label={t('hrCompanyDaysOff')}>
-      {WEEK.map((day) => {
-        const off = daysOff.includes(day);
-        const content = (
-          <>
-            <i className={`fa-solid ${off ? 'fa-mug-hot' : 'fa-briefcase'}`} />
-            <span>
-              <b>{t(`weekday${day}`)}</b>
-              <small>{t(off ? 'hrCompanyDayOff' : 'hrCompanyWorkday')}</small>
-            </span>
-          </>
-        );
-        return onToggle ? (
-          <button key={day} type="button" aria-pressed={off} className={off ? 'is-off' : ''} onClick={() => onToggle(day)}>{content}</button>
-        ) : (
-          <span key={day} className={off ? 'is-off' : ''}>{content}</span>
-        );
-      })}
     </div>
   );
 };
@@ -371,9 +335,9 @@ const CompanyForm = ({ data, onSaved, onCancel }: {
   };
 
   const toggleDay = (day: number) => {
-    if (daysOff.includes(day)) return setDaysOff(daysOff.filter((d) => d !== day));
-    if (daysOff.length >= 6) return Notific.warning('hrCompanyNeedWorkday');
-    setDaysOff([...daysOff, day]);
+    const next = toggleDayOff(daysOff, day);
+    if (!next) return Notific.warning('hrCompanyNeedWorkday');
+    setDaysOff(next);
   };
 
   const pickLogo = (e: ChangeEvent<HTMLInputElement>) => {
@@ -502,33 +466,8 @@ const CompanyForm = ({ data, onSaved, onCancel }: {
             <FormStep no={4} done={hours > 0} title={t('hrCompanyWorkTime')} hint={t('hrCompanyWorkTimeHint')}
               note={hours > 0 ? <><i className="fa-solid fa-clock" /> {7 - daysOff.length} {t('hrCompanyDaysPerWeek')} · {hours} {t('hrCompanyHoursPerDay')}</> : undefined}
             >
-              <ControlField name="work_start" label={t('hrCompanyWorkStart')} accepter={TimePicker} format="HH:mm" block cleanable={false}
-                hideMinutes={(minute: number) => minute % 5 !== 0}
-              />
-              <ControlField name="work_end" label={t('hrCompanyWorkEnd')} accepter={TimePicker} format="HH:mm" block cleanable={false}
-                hideMinutes={(minute: number) => minute % 5 !== 0}
-              />
               {/* ພັກທ່ຽງ (ບໍ່ບັງຄັບ) — ມີ = ຊົ່ວໂມງວຽກ ແລະ ນາທີມາຊ້າ/ອອກກ່ອນ ບໍ່ນັບເວລາພັກ */}
-              <ChoiceTiles<number>
-                className="is-wide"
-                label={t('hrLunchBreak')}
-                value={lunch ? 1 : 0}
-                onChange={(value) => setLunch(value === 1)}
-                options={[
-                  { value: 0, label: t('hrLunchNone'), icon: 'fa-business-time', hint: t('hrLunchNoneHint') },
-                  { value: 1, label: t('hrLunchHas'), icon: 'fa-utensils', hint: t('hrLunchHasHint') },
-                ]}
-              />
-              {lunch && (
-                <>
-                  <ControlField name="break_start" label={t('hrLunchStart')} accepter={TimePicker} format="HH:mm" block cleanable={false}
-                    hideMinutes={(minute: number) => minute % 5 !== 0}
-                  />
-                  <ControlField name="break_end" label={t('hrLunchEnd')} accepter={TimePicker} format="HH:mm" block cleanable={false}
-                    hideMinutes={(minute: number) => minute % 5 !== 0}
-                  />
-                </>
-              )}
+              <WorkTimeFields hasBreak={lunch} onBreak={setLunch} />
               <div className="is-wide rs-form-group">
                 <label className="form-label">{t('hrCompanyDaysOff')}</label>
                 <WeekDays daysOff={daysOff} onToggle={toggleDay} />
@@ -672,6 +611,7 @@ const CompanyView = ({ company, onEdit, onSaved }: { company: Company; onEdit: (
         </section>
         </div>
         <div className="hr-company-col">
+          <WorkSetupCard />
           <CompanyScanQr company={company} />
           <CompanyDocsSection />
           <CompanyPlanCard />

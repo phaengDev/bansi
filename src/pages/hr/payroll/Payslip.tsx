@@ -66,6 +66,7 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
             {item(t('payLateDeduction'), -line.late_deduction)}
             {item(t('payAllowance'), line.allowance)}
             {item(t('payOvertime'), line.overtime, line.ot_hours > 0 ? hoursText(line.ot_hours, t) : undefined)}
+            {item(t('payShiftAllowance'), line.shift_allowance ?? 0, line.shift_days ? `${line.shift_days} ${t('payDays')}` : undefined)}
             {item(t('payBonus'), line.bonus)}
             <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{kip(line.gross)}</b></div>
           </div>

@@ -254,6 +254,11 @@ export type Employee = EmployeeRef & {
   resumes: ResumeLine[];
   /** ຫົວໜ້າ (ລາຍງານຕໍ່) — ໂຄງຮ່າງການຈັດຕັ້ງ */
   reports_to_id: number | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) ແລະ ສະແກນໄດ້ທຸກສາຂາ — ບໍລິສັດທີ່ເປີດໃຊ້ສາຂາ */
+  branch_id?: number | null;
+  scan_any_branch?: number;
+  /** ກະປະຈຳ (null = ເວລາປົກກະຕິ) — ບໍລິສັດທີ່ເປີດໃຊ້ກະ */
+  shift_id?: number | null;
   reportsTo?: (EmployeeRef & { position?: { _uuid: number; position_name: string } | null }) | null;
   district?: DistrictRef | null;
   documents: EmployeeDocument[];
@@ -362,12 +367,22 @@ export type Company = {
   updatedAt: string;
 };
 
-/** ຊົ່ວໂມງເຮັດວຽກຕໍ່ວັນ ຈາກ "HH:mm" ໂດຍບໍ່ນັບພັກທ່ຽງ (ອອກກ່ອນເຂົ້າ = 0) — ສູດດຽວກັບ workRulesOf ຂອງ backend */
-export const workHours = (start: string, end: string, breakStart?: string | null, breakEnd?: string | null) => {
+/**
+ * ຊົ່ວໂມງເຮັດວຽກຕໍ່ວັນ ຈາກ "HH:mm" ໂດຍບໍ່ນັບເວລາພັກ — ສູດດຽວກັບ buildRules ຂອງ backend.
+ * overnight = ກະຂ້າມທ່ຽງຄືນໄດ້ (ອອກກ່ອນ/ເທົ່າເວລາເຂົ້າ = ມື້ຖັດໄປ); ບໍ່ແມ່ນ = ອອກກ່ອນເຂົ້າ → 0
+ */
+export const workHours = (start: string, end: string, breakStart?: string | null, breakEnd?: string | null, overnight = false) => {
   const min = (hhmm: string) => moment(hhmm, 'HH:mm').hours() * 60 + moment(hhmm, 'HH:mm').minutes();
-  if (!start || !end || end <= start) return 0;
-  const lunch = breakStart && breakEnd && start < breakStart && breakStart < breakEnd && breakEnd < end ? min(breakEnd) - min(breakStart) : 0;
-  return Number(((min(end) - min(start) - lunch) / 60).toFixed(1));
+  if (!start || !end || (!overnight && end <= start)) return 0;
+  const s = min(start);
+  const e = min(end) <= s ? min(end) + 1440 : min(end);
+  let lunch = 0;
+  if (breakStart && breakEnd) {
+    const bs = min(breakStart) < s ? min(breakStart) + 1440 : min(breakStart);
+    const be = min(breakEnd) < bs ? min(breakEnd) + 1440 : min(breakEnd);
+    if (s < bs && bs < be && be < e) lunch = be - bs;
+  }
+  return Number(((e - s - lunch) / 60).toFixed(1));
 };
 
 /** "08:00–17:00 · ພັກທ່ຽງ 12:00–13:00" (ບໍ່ມີພັກທ່ຽງ = ແຕ່ເວລາເຂົ້າ-ອອກ) — ຫົວຟອມ, ໂປສເຕີ QR */

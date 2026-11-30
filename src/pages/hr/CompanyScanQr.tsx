@@ -11,8 +11,12 @@ import { canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import { saveBlob } from '../account/journal/journalKit';
 import { workTimeText, type Company } from './hrApi';
+import { useHrFeatures } from '../account/accountSettings';
 
-/** GET/PUT /company/scan-qr — payload = ຂໍ້ຄວາມໃນ QR (BANSI-ATT:<token>) ທີ່ app ມືຖືສົ່ງໄປ POST /attendance/scan { qr } */
+/**
+ * GET/PUT /company/scan-qr (ສຳນັກງານໃຫຍ່) ຫຼື /branch/scan-qr/:id (ສາຂາ) — payload = ຂໍ້ຄວາມໃນ QR (BANSI-ATT:<token>)
+ * ທີ່ app ມືຖືສົ່ງໄປ POST /attendance/scan { qr }
+ */
 type ScanQr = { payload: string | null; require_qr: boolean; token_at: string | null };
 
 /** ພິມໂປສເຕີ QR — A5 ໜ້າດຽວ */
@@ -23,11 +27,15 @@ const POSTER_PRINT_CSS = `
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 `;
 
+/** ຫົວໂປສເຕີ — ໂລໂກ້ + ຊື່ບໍລິສັດ (+ ຊື່ສາຂາ) ແລະ ເວລາເຮັດວຽກທີ່ພິມໃສ່ */
+export type QrPoster = { logo: string | null; name: string; subName: string | null; place: string | null; workText: string };
+
 /**
- * QR ສະແກນເຂົ້າ-ອອກວຽກ (ສະເພາະຜູ້ມີສິດແກ້ໄຂ) — ໂປສເຕີ (ໂລໂກ້ + ຊື່ບໍລິສັດ + QR + ເວລາເຮັດວຽກ) ດາວໂຫຼດເປັນ PNG ຫຼື ພິມ
- * ໄປຕິດໄວ້ບໍລິສັດ. ສ້າງ QR ໃໝ່ = QR ທີ່ພິມໄວ້ກ່ອນໃຊ້ບໍ່ໄດ້ອີກ; ບັງຄັບ QR = ສະແກນດ້ວຍ GPS ຢ່າງດຽວບໍ່ໄດ້
+ * QR ສະແກນເຂົ້າ-ອອກວຽກ (ສະເພາະຜູ້ມີສິດແກ້ໄຂ) — ໂປສເຕີ (ໂລໂກ້ + ຊື່ + QR + ເວລາເຮັດວຽກ) ດາວໂຫຼດເປັນ PNG ຫຼື ພິມ
+ * ໄປຕິດໄວ້ບ່ອນສະແກນ. ສ້າງ QR ໃໝ່ = QR ທີ່ພິມໄວ້ກ່ອນໃຊ້ບໍ່ໄດ້ອີກ; ບັງຄັບ QR = ສະແກນດ້ວຍ GPS ຢ່າງດຽວບໍ່ໄດ້.
+ * endpoint = ບ່ອນອ່ານ/ບັນທຶກ QR (ບໍລິສັດ ຫຼື ສາຂາ), fileTag = ຊື່ໄຟລ໌ PNG, bare = ບໍ່ມີກອບບັດ (ໃນ modal)
  */
-const CompanyScanQr = ({ company }: { company: Company }) => {
+export const ScanQrCard = ({ endpoint, poster, fileTag, bare }: { endpoint: string; poster: QrPoster; fileTag: string; bare?: boolean }) => {
   const t = useT();
   const posterRef = useRef<HTMLDivElement>(null);
   const [qr, setQr] = useState<ScanQr | null>(null);
@@ -45,14 +53,14 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
   const load = useCallback(async () => {
     try {
       setBusy('load');
-      const res = await getApi('/company/scan-qr');
+      const res = await getApi(endpoint);
       apply(res.data.data);
     } catch (error) {
       Notific.error(getErrorMessage(error));
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [endpoint]);
 
   useEffect(() => {
     if (canEdit) load();
@@ -61,7 +69,7 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
   const save = async (body: Record<string, unknown>, message: string) => {
     try {
       setBusy('save');
-      const res = await putApi('/company/scan-qr', body);
+      const res = await putApi(endpoint, body);
       apply(res.data.data);
       Notific.success(message);
     } catch (error) {
@@ -82,7 +90,7 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
       const canvas = await html2canvas(el, { scale: 3, useCORS: true, backgroundColor: '#ffffff' });
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('image');
-      saveBlob(blob, `scan-qr_${moment().format('YYYY-MM-DD')}.png`);
+      saveBlob(blob, `scan-qr_${fileTag}_${moment().format('YYYY-MM-DD')}.png`);
     } catch (error) {
       console.error(error);
       Notific.error('hrQrImageFailed');
@@ -95,13 +103,8 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
     if (posterRef.current) printElementByFrame(posterRef.current, POSTER_PRINT_CSS);
   };
 
-  return (
-    <section className="acc-book-step hr-company-card">
-      <header>
-        <span className="hr-company-card-icon"><i className="fa-solid fa-qrcode" /></span>
-        <span className="acc-book-step-title"><b>{t('hrQrTitle')}</b><small>{t('hrQrHint')}</small></span>
-      </header>
-
+  const body = (
+    <>
       {!canEdit ? (
         <p className="acc-bg-note"><i className="fa-solid fa-lock" /> {t('hrQrNoPermission')}</p>
       ) : !qr ? (
@@ -111,12 +114,13 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
           {/* ໂປສເຕີ — ອັນດຽວກັນກັບທີ່ດາວໂຫຼດ / ພິມ */}
           <div className="hr-qr-poster" ref={posterRef}>
             <div className="hr-qr-poster-head">
-              {company.logo_url && <img src={company.logo_url} alt="" crossOrigin="anonymous" />}
+              {poster.logo && <img src={poster.logo} alt="" crossOrigin="anonymous" />}
               <span>
-                <b>{company.name_la}</b>
-                {company.name_en && <small>{company.name_en}</small>}
+                <b>{poster.name}</b>
+                {poster.subName && <small>{poster.subName}</small>}
               </span>
             </div>
+            {poster.place && <div className="hr-qr-poster-place"><i className="fa-solid fa-location-dot" /> {poster.place}</div>}
             <div className="hr-qr-poster-title">
               <b>{t('hrQrPosterTitle')}</b>
               <small>Scan to check in / check out</small>
@@ -125,7 +129,7 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
               {image ? <img src={image} alt="QR" /> : <Loader size="md" />}
             </div>
             <div className="hr-qr-poster-foot">
-              <span><i className="fa-solid fa-clock" /> {t('hrQrWorkHours')} {workTimeText(company.work_start, company.work_end, company.break_start, company.break_end, t('hrLunchBreak'))}</span>
+              <span><i className="fa-solid fa-clock" /> {t('hrQrWorkHours')} {poster.workText}</span>
               <small>{t('hrQrPosterHint')}</small>
             </div>
           </div>
@@ -166,7 +170,37 @@ const CompanyScanQr = ({ company }: { company: Company }) => {
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (bare) return body;
+  return (
+    <section className="acc-book-step hr-company-card">
+      <header>
+        <span className="hr-company-card-icon"><i className="fa-solid fa-qrcode" /></span>
+        <span className="acc-book-step-title"><b>{t('hrQrTitle')}</b><small>{t('hrQrHint')}</small></span>
+      </header>
+      {body}
     </section>
+  );
+};
+
+/** QR ຂອງສຳນັກງານໃຫຍ່ (ຂໍ້ມູນບໍລິສັດ) */
+const CompanyScanQr = ({ company }: { company: Company }) => {
+  const t = useT();
+  const { branches } = useHrFeatures();
+  return (
+    <ScanQrCard
+      endpoint="/company/scan-qr"
+      fileTag="company"
+      poster={{
+        logo: company.logo_url,
+        name: company.name_la,
+        subName: company.name_en,
+        place: branches ? t('brHeadOffice') : null,
+        workText: workTimeText(company.work_start, company.work_end, company.break_start, company.break_end, t('hrLunchBreak')),
+      }}
+    />
   );
 };
 

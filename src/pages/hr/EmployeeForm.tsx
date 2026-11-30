@@ -18,7 +18,9 @@ import { fromApiDate } from '../account/setting/settingApi';
 import {
   APP_PHONE, BLOOD_TYPES, MARITAL_STATUSES, MAX_FILE, WAGE_TYPES, fileSizeText, fullName, useHrOptions, type Employee,
 } from './hrApi';
-import { useBanks, useDepartments, useDistricts, usePositions, useProvinces } from '../../utils/selectOption';
+import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useProvinces, useShifts } from '../../utils/selectOption';
+import { useHrFeatures } from '../account/accountSettings';
+import { shiftTimeText } from './attendance/shiftKit';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ — ສົ່ງຕໍ່ໃຫ້ Input: ເບີ 20 + 8 ຕົວເລກ = 10 ຕົວ, ແປ້ນຕົວເລກໃນມືຖື */
@@ -118,6 +120,9 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
     department_id: data?.department_id ?? null,
     position_id: data?.position_id ?? null,
     reports_to_id: data?.reports_to_id ?? null,
+    // ສາຂາ (null = ສຳນັກງານໃຫຍ່) ແລະ ກະປະຈຳ (null = ເວລາປົກກະຕິ) — ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້
+    branch_id: data?.branch_id ?? 0,
+    shift_id: data?.shift_id ?? null,
     // ---- ຂໍ້ມູນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ) ----
     employee_type_id: data?.employee_type_id ?? null,
     contract_no: data?.contract_no ?? '',
@@ -195,6 +200,18 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const bossOptions = useBossOptions(org.data, orgTree, data?._uuid, suggested);
   const positionLevel = positions.find((p) => p._uuid === inputs.position_id)?.level;
   const bankOptions = withCurrent(banks, data?.bank && { ...data.bank, value: data.bank._uuid, label: `${data.bank.abbr} ${data.bank.name_la}` });
+  // ສາຂາ / ກະປະຈຳ (ບໍລິສັດທີ່ເປີດໃຊ້) — ອັນທີ່ປິດແລ້ວເລືອກໃໝ່ບໍ່ໄດ້ ແຕ່ຄ່າເດີມຂອງພະນັກງານຍັງສະແດງ
+  const features = useHrFeatures();
+  const branches = useBranches(features.branches);
+  const shifts = useShifts(features.shifts);
+  const [anyBranch, setAnyBranch] = useState(Number(data?.scan_any_branch) === 1);
+  const branchOptions = [
+    { value: 0, label: t('brHeadOffice') },
+    ...branches.filter((b) => Number(b.status) === 1 || b._uuid === data?.branch_id).map((b) => ({ value: b._uuid, label: b.label })),
+  ];
+  const shiftOptions = shifts
+    .filter((s) => Number(s.status) === 1 || s._uuid === data?.shift_id)
+    .map((s) => ({ value: s._uuid, label: s.label, color: s.color, code: s.code, time: shiftTimeText(s) }));
 
   const model = Schema.Model<any>({
     first_name: StringType().isRequired(t('inputRequired')),
@@ -275,6 +292,11 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
     body.append('department_id', String(inputs.department_id));
     body.append('position_id', inputs.position_id ? String(inputs.position_id) : '');
     body.append('reports_to_id', inputs.reports_to_id ? String(inputs.reports_to_id) : '');
+    if (features.branches) {
+      body.append('branch_id', inputs.branch_id ? String(inputs.branch_id) : '');
+      body.append('scan_any_branch', anyBranch ? '1' : '0');
+    }
+    if (features.shifts) body.append('shift_id', inputs.shift_id ? String(inputs.shift_id) : '');
     body.append('start_date', apiDate(inputs.start_date));
     if (canSeeSalary) body.append('basic_salary', String(Number(inputs.basic_salary) || 0));
     body.append('bank_id', inputs.bank_id ? String(inputs.bank_id) : '');
@@ -392,6 +414,24 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
               <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={amountFormatter}
                 controls={false} prefix="₭"
               />
+            )}
+            {features.branches && (
+              <PickerField name="branch_id" label={t('hrBranch')} data={branchOptions} required={false} cleanable={false} placeholder={t('brHeadOffice')} />
+            )}
+            {features.shifts && (
+              <PickerField name="shift_id" label={t('hrFixedShift')} data={shiftOptions} required={false} placeholder={t('hrNoShift')}
+                renderOption={(label: string, item: any) => (
+                  <span className="sh-opt"><span className="sh-chip is-solid" style={{ '--sh': item.color || undefined } as any}>{item.code}</span> {label}</span>
+                )}
+              />
+            )}
+            {features.branches && (
+              <SwitchRow checked={anyBranch} onChange={setAnyBranch} className={`is-wide hr-qr-require${anyBranch ? ' is-on' : ''}`} label={t('hrScanAnyBranch')}>
+                <span>
+                  <b>{t('hrScanAnyBranch')}</b>
+                  <small>{t(anyBranch ? 'hrScanAnyBranchOn' : 'hrScanAnyBranchOff')}</small>
+                </span>
+              </SwitchRow>
             )}
           </FormStep>
 

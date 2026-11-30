@@ -17,7 +17,7 @@ const toHHmm = (value: Date | null) => (value ? moment(value).format('HH:mm') : 
  * HR ບັນທຶກ / ແກ້ໄຂ ການເຂົ້າວຽກຂອງ 1 ຄົນ 1 ມື້ (POST /attendance/save) — ລືມສະແກນ, ສະແກນບໍ່ໄດ້, ລາພັກ.
  * ເວລາທີ່ບໍ່ປ່ຽນ backend ຮັກສາເວລາສະແກນຈິງ ແລະ ພິກັດໄວ້
  */
-const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart, breakEnd, onClose, onSaved }: {
+const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart, breakEnd, overnight = false, shiftName, onClose, onSaved }: {
   employee: AttendanceEmployee;
   date: string;
   record: AttendanceRecord | null;
@@ -26,6 +26,10 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
   /** ພັກທ່ຽງ (null = ບໍ່ມີ) — ສະແດງໃນຫົວຟອມ */
   breakStart?: string | null;
   breakEnd?: string | null;
+  /** ກະຂ້າມທ່ຽງຄືນ — ເວລາອອກກ່ອນເວລາເຂົ້າ = ມື້ຖັດໄປ */
+  overnight?: boolean;
+  /** ຊື່ກະຂອງມື້ນັ້ນ (ສະແດງໃນຫົວຟອມ) */
+  shiftName?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) => {
@@ -41,7 +45,7 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
     const outText = toHHmm(checkOut);
     if (status === PRESENT) {
       if (!inText) return Notific.warning('attNeedCheckIn');
-      if (outText && outText <= inText) return Notific.warning('hrCompanyTimeOrder');
+      if (outText && outText <= inText && !overnight) return Notific.warning('hrCompanyTimeOrder');
     }
     const ok = await runSave(() => postApi('/attendance/save', {
       employee_id: employee._uuid,
@@ -64,7 +68,7 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
   );
 
   return (
-    <SettingModal title={t(record ? 'attEdit' : 'attAdd')} hint={`${t(weekdayKey(date))} ${dayLabel(date)} · ${t('hrQrWorkHours')} ${workTimeText(workStart, workEnd, breakStart, breakEnd, t('hrLunchBreak'))}`}
+    <SettingModal title={t(record ? 'attEdit' : 'attAdd')} hint={`${t(weekdayKey(date))} ${dayLabel(date)} · ${shiftName ? `${shiftName} ` : t('hrQrWorkHours')} ${workTimeText(workStart, workEnd, breakStart, breakEnd, t(overnight || shiftName ? 'shBreak' : 'hrLunchBreak'))}${overnight ? ' (+1)' : ''}`}
       icon="fa-user-clock" saving={saving} onClose={onClose} onSubmit={submit}
     >
       <Form fluid>

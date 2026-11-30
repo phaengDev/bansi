@@ -3,7 +3,7 @@ import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { periodLabel, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
-import { kip, lineDeductions, useCompany, type PayrollLine } from '../hr/payroll/payrollApi';
+import { kip, lineAdditions, lineDeductions, useCompany, type PayrollLine } from '../hr/payroll/payrollApi';
 import { PayslipModal } from '../hr/payroll/Payslip';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
@@ -58,8 +58,8 @@ const MyPay = () => {
               {!!(preview.line.absence_deduction + preview.line.late_deduction) && (
                 <li className="is-minus"><span>{t('payAbsenceDeduction')} / {t('payLateDeduction')}</span><b>−{kip(preview.line.absence_deduction + preview.line.late_deduction)}</b></li>
               )}
-              {!!(preview.line.allowance + preview.line.overtime + preview.line.bonus) && (
-                <li className="is-plus"><span>{t('payAllowance')} / {t('payOvertime')} / {t('payBonus')}</span><b>+{kip(preview.line.allowance + preview.line.overtime + preview.line.bonus)}</b></li>
+              {!!lineAdditions(preview.line) && (
+                <li className="is-plus"><span>{t('payAllowance')} / {t('payOvertime')} / {t('payBonus')}</span><b>+{kip(lineAdditions(preview.line))}</b></li>
               )}
               <li className="is-sub"><span>{t('payGross')}</span><b>{kip(totals.gross)}</b></li>
               <li className="is-minus"><span>{t('payDeductionTotal')}</span><b>−{kip(totals.deducted)}</b></li>

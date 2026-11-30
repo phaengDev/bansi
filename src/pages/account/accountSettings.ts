@@ -22,6 +22,10 @@ export type AccountSetting = {
   use_credit?: number;
   /** ສິນເຊື່ອ: ຍົກເວັ້ນຄ່າປັບຕ້ອງມີຄົນທີສອງອະນຸມັດ (1) */
   credit_waiver_approval?: number;
+  /** HR: ຫຼາຍສາຂາ (ຈຸດສະແກນ/QR/ເວລາຂອງແຕ່ລະສາຂາ) — 0 = ບໍ່ມີສາຂາ */
+  use_branches?: number;
+  /** HR: ກະເຮັດວຽກ + ຕາຕະລາງໝູນກະ — 0 = ທຸກຄົນໃຊ້ເວລາປົກກະຕິ */
+  use_shifts?: number;
   /** ປິດງວດຮອດວັນທີນີ້ (YYYY-MM-DD) — null = ຍັງບໍ່ປິດງວດໃດ */
   lock_date: string | null;
   profit_tax_rate: number | string;
@@ -33,7 +37,8 @@ export type AccountSetting = {
 };
 
 /** ຟັງຊັນທີ່ບໍລິສັດເປີດ/ປິດໄດ້ — ປິດ = ເມນູ ແລະ ໜ້າທີ່ກ່ຽວຂ້ອງບໍ່ຂຶ້ນ */
-export type FeatureKey = 'use_vat' | 'use_fixed_assets' | 'use_withholding' | 'use_fx_revaluation' | 'use_bank_reconciliation' | 'use_credit';
+export type FeatureKey = 'use_vat' | 'use_fixed_assets' | 'use_withholding' | 'use_fx_revaluation' | 'use_bank_reconciliation' | 'use_credit'
+  | 'use_branches' | 'use_shifts';
 
 /** ຟັງຊັນທີ່ມີສະເພາະແບບຄົບຕາມມາດຕະຖານ — ແບບທຳມະດາປິດສະເໝີ (ບໍ່ສະແດງໃນໜ້າຕັ້ງຄ່າ) */
 export const COMPLIANCE_FEATURES: FeatureKey[] = ['use_vat', 'use_withholding', 'use_fx_revaluation'];
@@ -55,6 +60,8 @@ export const DEFAULT_ACCOUNT_SETTING: AccountSetting = {
   use_bank_reconciliation: 1,
   use_credit: 0,
   credit_waiver_approval: 0,
+  use_branches: 0,
+  use_shifts: 0,
   lock_date: null,
   profit_tax_rate: 20,
   policies: null,
@@ -64,10 +71,13 @@ export const DEFAULT_ACCOUNT_SETTING: AccountSetting = {
 };
 
 let setting: AccountSetting | null = null;
+/** API ຮູ້ຈັກ ສາຂາ / ກະ ແລ້ວບໍ (ສົ່ງ use_shifts ມາ) — API ລຸ້ນເກົ່າ = ບໍ່ສະແດງສະວິດ */
+let hrScheduleSupported = false;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
 const accept = (row: Partial<AccountSetting> | null | undefined) => {
+  hrScheduleSupported = !!row && 'use_shifts' in row;
   setting = { ...DEFAULT_ACCOUNT_SETTING, ...(row ?? {}) };
   setting.number_format = Number(setting.number_format) === 2 ? 2 : 1;
   setting.accounting_mode = Number(setting.accounting_mode) === SIMPLE_MODE ? SIMPLE_MODE : FULL_MODE;
@@ -116,3 +126,15 @@ export const featureOn = (s: AccountSetting, key: MenuFeature) => {
 
 /** ອາກອນມູນຄ່າເພີ່ມໃຊ້ໄດ້ບໍ — ປິດ = ຟອມລາຍຮັບ-ລາຍຈ່າຍ/ໃບແຈ້ງໜີ້ ບໍ່ມີຊ່ອງອາກອນ */
 export const useVatOn = () => featureOn(useAccountSetting(), 'use_vat');
+
+/** API ຮອງຮັບ ສາຂາ / ກະ ແລ້ວບໍ — ບັດ "ຮູບແບບການເຮັດວຽກ" ຂຶ້ນສະເພາະເມື່ອຮອງຮັບ */
+export const useHrScheduleSupported = () => {
+  useAccountSetting();
+  return hrScheduleSupported;
+};
+
+/** HR: ບໍລິສັດເປີດໃຊ້ສາຂາ / ກະເຮັດວຽກ ບໍ (ຟອມພະນັກງານ, ໜ້າການເຂົ້າວຽກ) */
+export const useHrFeatures = () => {
+  const setting = useAccountSetting();
+  return { branches: featureOn(setting, 'use_branches'), shifts: featureOn(setting, 'use_shifts') };
+};

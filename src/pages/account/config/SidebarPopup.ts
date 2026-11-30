@@ -172,6 +172,7 @@ export const HR_MENU: SidebarPopupGroup[] = [
     group: 'hrGroupOrg',
     items: [
       { key: 'company', icon: 'fa-solid fa-building', label: 'hrCompany' },
+      { key: 'branches', icon: 'fa-solid fa-code-branch', label: 'hrBranches', feature: 'use_branches' },
       { key: 'departments', icon: 'fa-solid fa-building-user', label: 'hrDepartments' },
       { key: 'positions', icon: 'fa-solid fa-id-badge', label: 'hrPositions' },
       { key: 'empOptions', icon: 'fa-solid fa-list-check', label: 'hrEmpOptions' },
@@ -191,11 +192,13 @@ export const ATTENDANCE_MENU: SidebarPopupGroup[] = [
       { key: 'leaves', icon: 'fa-solid fa-plane-departure', label: 'attLeaveRequests' },
       { key: 'corrections', icon: 'fa-solid fa-fingerprint', label: 'attCorrections' },
       { key: 'overtime', icon: 'fa-solid fa-business-time', label: 'attOvertime' },
+      { key: 'roster', icon: 'fa-solid fa-calendar-week', label: 'shRoster', feature: 'use_shifts' },
     ],
   },
   {
     group: 'attGroupSettings',
     items: [
+      { key: 'shifts', icon: 'fa-solid fa-clock-rotate-left', label: 'shShifts', feature: 'use_shifts' },
       { key: 'holidays', icon: 'fa-solid fa-umbrella-beach', label: 'attHolidays' },
       { key: 'leaveTypes', icon: 'fa-solid fa-plane-departure', label: 'lvTypes' },
     ],

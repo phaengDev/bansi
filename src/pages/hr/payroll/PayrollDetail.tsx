@@ -10,6 +10,7 @@ import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
 import { minutesText, periodLabel } from '../attendance/attendanceApi';
 import {
+  lineAdditions,
   DRAFT, MODE_POLICY, PAID, accountText, employeeDeductions, kip, useCompany, usePayroll, type Payroll, type PayrollLine,
 } from './payrollApi';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
@@ -145,6 +146,7 @@ const PayrollDetail = ({ id, onBack, onChanged }: { id: number; onBack: () => vo
     [t('payAbsenceDeduction')]: l.absence_deduction,
     [t('payLateDeduction')]: l.late_deduction,
     [t('payAllowance')]: l.allowance,
+    [t('payShiftAllowance')]: l.shift_allowance ?? 0,
     [t('otHours')]: l.ot_hours,
     [t('payOvertime')]: l.overtime,
     [t('payBonus')]: l.bonus,
@@ -371,7 +373,7 @@ const PayrollDetail = ({ id, onBack, onChanged }: { id: number; onBack: () => vo
                           {l.base_pay !== l.basic_salary && <small className="acc-gl-ref">/ {kip(l.basic_salary)}</small>}
                         </td>
                         <td className="is-num pay-minus">{l.absence_deduction + l.late_deduction ? `−${kip(l.absence_deduction + l.late_deduction)}` : '—'}</td>
-                        <td className="is-num pay-plus">{l.allowance + l.overtime + l.bonus ? `+${kip(l.allowance + l.overtime + l.bonus)}` : '—'}</td>
+                        <td className="is-num pay-plus">{lineAdditions(l) ? `+${kip(lineAdditions(l))}` : '—'}</td>
                         <td className="is-num"><b>{kip(l.gross)}</b></td>
                         <td className="is-num">{kip(l.sso_employee)}</td>
                         <td className="is-num">{kip(l.tax)}</td>

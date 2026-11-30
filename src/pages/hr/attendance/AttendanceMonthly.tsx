@@ -12,6 +12,7 @@ import {
 import { MonthStepper, StateLegend } from './attendanceKit';
 import AttendanceEmployeeDrawer from './AttendanceEmployeeDrawer';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
+import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
 
 const LEGEND: DayState[] = ['present', 'late', 'absent', 'leave', 'unpaid', 'offwork', 'off', 'pending'];
 
@@ -26,7 +27,10 @@ const AttendanceMonthly = () => {
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [viewing, setViewing] = useState<{ employee: AttendanceEmployee; date?: string } | null>(null);
-  const { data, loading, reload } = usePostData<MonthlyData>('/attendance/monthly', { month: period });
+  const [branch, setBranch] = useState<BranchFilterValue>(null);
+  const { data, loading, reload } = usePostData<MonthlyData>('/attendance/monthly', { month: period, ...(branch === null ? {} : { branch_id: branch }) });
+  // ກະຂອງແຕ່ລະມື້ (ບໍລິສັດທີ່ເປີດໃຊ້ກະ) — ສະແດງໃນ tooltip ຂອງຕາລາງ
+  const shiftsById = new Map((data?.shifts ?? []).map((s) => [s._uuid, s]));
 
   const rows = data?.data ?? [];
   const departments = [...new Map(rows.filter((r) => r.employee.department).map((r) => [r.employee.department_id, r.employee.department!])).values()];
@@ -63,6 +67,7 @@ const AttendanceMonthly = () => {
       <div className="acc-rp-filters">
         <div className="acc-rp-filter-row">
           <MonthStepper period={period} onChange={setPeriod} />
+          <BranchFilter value={branch} onChange={setBranch} />
           <DepartmentFilter departments={departments} value={department} onChange={setDepartment} width={260} />
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
           <div className="acc-rp-actions">
@@ -140,7 +145,8 @@ const AttendanceMonthly = () => {
                         </td>
                         {r.states.map((state, i) => (
                           <td key={data.days[i].date} className={data.days[i].workday ? '' : 'is-off'}>
-                            <button type="button" className={`att-cell is-${state}`} title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}`}
+                            <button type="button" className={`att-cell is-${state}`}
+                              title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}${r.shift_ids?.[i] && shiftsById.get(r.shift_ids[i]!) ? ` · ${shiftsById.get(r.shift_ids[i]!)!.code} ${shiftsById.get(r.shift_ids[i]!)!.name}` : ''}`}
                               disabled={state === 'none' || state === 'future'} onClick={() => setViewing({ employee: r.employee, date: data.days[i].date })}
                             >
                               {t(DAY_STATES[state].short)}

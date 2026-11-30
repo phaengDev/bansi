@@ -52,6 +52,31 @@ export type AttendanceRecord = {
   source: number;
   note: string | null;
   updatedAt: string;
+  /** ອອກວຽກມື້ຖັດໄປ (ກະຂ້າມທ່ຽງຄືນ) */
+  check_out_next_day?: boolean;
+  /** ສາຂາທີ່ສະແກນເຂົ້າ / ອອກ (null = ສຳນັກງານໃຫຍ່ ຫຼື HR ບັນທຶກ) ແລະ ກະຂອງມື້ */
+  in_branch_id?: number | null;
+  out_branch_id?: number | null;
+  shift_id?: number | null;
+};
+
+/** ເວລາຂອງມື້ນັ້ນຂອງຄົນ (ກະ / ສາຂາ / ບໍລິສັດ) */
+export type DayPlanRef = {
+  workday: boolean;
+  shift: { _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string; overnight: boolean; allowance: number } | null;
+  work_start: string;
+  work_end: string;
+  break_start: string | null;
+  break_end: string | null;
+  overnight: boolean;
+};
+
+/** ລາຍການກະ / ສາຂາ ທີ່ສົ່ງມາກັບໜ້າການເຂົ້າວຽກ (ບໍລິສັດບໍ່ເປີດ = ລາຍການວ່າງ) */
+export type ScheduleLookups = {
+  use_branches?: boolean;
+  use_shifts?: boolean;
+  shifts?: NonNullable<DayPlanRef['shift']>[];
+  branches?: { _uuid: number; branch_code: string; name: string; status: number }[];
 };
 
 export type AttendanceEmployee = EmployeeRef & {
@@ -59,6 +84,8 @@ export type AttendanceEmployee = EmployeeRef & {
   position?: { _uuid: number; position_name: string } | null;
   start_date: string | null;
   end_date: string | null;
+  branch_id?: number | null;
+  shift_id?: number | null;
 };
 
 export type MonthStats = {
@@ -73,12 +100,15 @@ export type MonthStats = {
   absent_days: number;
   offday_work_days: number;
   pending_days: number;
+  /** ມື້ທີ່ມາວຽກໃນກະທີ່ມີເງິນອຸດໜູນ ແລະ ຍອດ (ກີບ) */
+  shift_days?: number;
+  shift_allowance?: number;
 };
 
 export type DayInfo = { date: string; workday: boolean; holiday: string | null };
 
-export type DailyRow = { employee: AttendanceEmployee; record: AttendanceRecord | null; state: DayState };
-export type DailyData = {
+export type DailyRow = { employee: AttendanceEmployee; record: AttendanceRecord | null; state: DayState; plan?: DayPlanRef };
+export type DailyData = ScheduleLookups & {
   date: string;
   workday: boolean;
   holiday: string | null;
@@ -94,8 +124,8 @@ export type DailyData = {
   summary: Partial<Record<DayState, number>> & { total: number };
 };
 
-export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[] };
-export type MonthlyData = {
+export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[] };
+export type MonthlyData = ScheduleLookups & {
   period: string;
   today: string;
   work_start: string;
@@ -108,7 +138,7 @@ export type MonthlyData = {
   data: MonthlyRow[];
 };
 
-export type EmployeeMonthData = {
+export type EmployeeMonthData = ScheduleLookups & {
   period: string;
   locked: boolean;
   employee: AttendanceEmployee;
@@ -117,7 +147,7 @@ export type EmployeeMonthData = {
   break_start: string | null;
   break_end: string | null;
   grace: number;
-  days: (DayInfo & { state: DayState; record: AttendanceRecord | null })[];
+  days: (DayInfo & { state: DayState; record: AttendanceRecord | null; plan?: DayPlanRef })[];
   summary: MonthStats;
 };
 
