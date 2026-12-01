@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountMenu } from './accountMenus';
-import { useHrPending } from '../hr/hrPending';
 import { useIsTablet } from '../../utils/hook/useMediaQuery';
 import { type LangCode } from '../../context/LanguageContext';
 import type { AppWindowHandle } from '../../components/Elements/AppWindow';
@@ -774,22 +773,6 @@ export const usePopupWindow = () => {
   };
 
   return { windowRef, open, setOpen, minimized, setMinimized, show, toggleFromTaskbar };
-};
-
-/**
- * ຕົວເລກສີແດງຂອງເມນູ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ / ຈ່າຍ;
- * ການເຄື່ອນໄຫວ). ໂຫຼດຢູ່ <AccountShell> ບ່ອນດຽວ — ໄອຄອນເທິງ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar ໃຊ້ຮ່ວມກັນ.
- * ຂອງຂ້ອຍ (ລໍອະນຸມັດ / ແຈ້ງເຕືອນ) ບອກຢູ່ປຸ່ມ "ຂອງຂ້ອຍ" ໃນ taskbar (MySpaceTray)
- */
-export const useMenuBadges = () => {
-  const pending = useHrPending();
-  return (id: ShortcutId) => {
-    if (!pending) return 0;
-    if (id === 'attendance') return pending.leave + pending.correction;
-    if (id === 'payroll') return pending.advance + pending.advance_to_pay;
-    if (id === 'movements') return pending.movement ?? 0;
-    return 0;
-  };
 };
 
 /** What DesktopMenu (and any other `life/*` page) reads via useOutletContext() from <LifeShell>. */

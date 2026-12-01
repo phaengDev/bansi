@@ -7,7 +7,7 @@ import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { ListState } from '../../account/setting/settingKit';
 import { periodLabel } from '../attendance/attendanceApi';
-import { PAID, accountText, employeeDeductions, kip, usePayrolls, type Payroll } from './payrollApi';
+import { PAID, SUBMITTED, accountText, employeeDeductions, kip, payrollState, usePayrolls, type Payroll } from './payrollApi';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { useDateNames } from '../../../utils/dateNames';
 
@@ -20,18 +20,19 @@ const BookLine = ({ label, amount, tone }: { label: string; amount: string; tone
   </span>
 );
 
-/** ໜ້າຂອງປຶ້ມເງິນເດືອນ 1 ເດືອນ — ກົດ = ເປີດລາຍລະອຽດ; ສະຖານະເປັນກາປະທັບ (ຈ່າຍແລ້ວ / ຮ່າງ) */
+/** ໜ້າຂອງປຶ້ມເງິນເດືອນ 1 ເດືອນ — ກົດ = ເປີດລາຍລະອຽດ; ສະຖານະເປັນກາປະທັບ (ຈ່າຍແລ້ວ / ລໍຖ້າບັນຊີຈ່າຍ / ຮ່າງ) */
 const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const t = useT();
   const { monthName } = useDateNames();
-  const paid = Number(run.status) === PAID;
+  const state = payrollState(run.status);
+  const paid = state.key === 'paid';
   const deductions = employeeDeductions(run);
   return (
-    <button type="button" className={`pay-book${paid ? ' is-paid' : ' is-draft'}`} onClick={onOpen}
+    <button type="button" className={`pay-book is-${state.key}`} onClick={onOpen}
       aria-label={`${monthName(run.period)} · ₭ ${kip(run.total_net)}`}
     >
       <span className="pay-book-stamp">
-        <i className={`fa-solid ${paid ? 'fa-circle-check' : 'fa-pen-ruler'}`} /> {t(paid ? 'payStatusPaid' : 'payStatusDraft')}
+        <i className={`fa-solid ${state.icon}`} /> {t(state.label)}
       </span>
       <span className="pay-book-head">
         <small>{t('payBook')}</small>
@@ -47,7 +48,9 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
       <span className="pay-book-foot">
         {paid
           ? <><i className="fa-solid fa-calendar-check" /> {moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <> · {accountText(run.account)}</>}</>
-          : <><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</>}
+          : Number(run.status) === SUBMITTED
+            ? <><i className="fa-solid fa-building-columns" /> {t('paySubmittedHrHint')}</>
+            : <><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</>}
       </span>
     </button>
   );
@@ -133,6 +136,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
           <h4><i className="fa-solid fa-chart-column" /> {t('payYrChart')} {year}</h4>
           <span className="pay-yr-legend">
             <span className="is-paid" /> {t('payStatusPaid')}
+            <span className="is-submitted" /> {t('payStatusSubmitted')}
             <span className="is-draft" /> {t('payStatusDraft')}
             <small>{t('payYrUnit')}</small>
           </span>
@@ -140,7 +144,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
         <div className="pay-yr-bars">
           {months.map((cell) => {
             const net = Number(cell.run?.total_net) || 0;
-            const state = cell.run ? (Number(cell.run.status) === PAID ? 'is-paid' : 'is-draft') : cell.kind ? `is-${cell.kind}` : 'is-none';
+            const state = cell.run ? `is-${payrollState(cell.run.status).key}` : cell.kind ? `is-${cell.kind}` : 'is-none';
             const content = (
               <>
                 <span className="pay-yr-track">
@@ -197,14 +201,14 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
                     </tr>
                   );
                 }
-                const isPaid = Number(run.status) === PAID;
+                const state = payrollState(run.status);
                 const deductions = employeeDeductions(run);
                 return (
                   <tr key={cell.period} className="is-click" onClick={() => onOpen(run._uuid)}>
                     <td><b>{monthName(cell.period)}</b><small>{run.workdays} {t('attWorkdays')}</small></td>
                     <td>
-                      <span className={`pay-yr-pill ${isPaid ? 'is-paid' : 'is-draft'}`}>
-                        <i className={`fa-solid ${isPaid ? 'fa-circle-check' : 'fa-pen-ruler'}`} /> {t(isPaid ? 'payStatusPaid' : 'payStatusDraft')}
+                      <span className={`pay-yr-pill is-${state.key}`}>
+                        <i className={`fa-solid ${state.icon}`} /> {t(state.label)}
                       </span>
                     </td>
                     <td>{run.employees}</td>
@@ -213,9 +217,11 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
                     <td>{kip(run.total_sso_employer)}</td>
                     <td className="is-net">{kip(run.total_net)}</td>
                     <td>
-                      {isPaid
+                      {state.key === 'paid'
                         ? <>{moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <small>{accountText(run.account)}</small>}</>
-                        : <span className="pay-yr-muted"><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</span>}
+                        : state.key === 'submitted'
+                          ? <span className="pay-yr-muted"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>
+                          : <span className="pay-yr-muted"><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</span>}
                     </td>
                   </tr>
                 );

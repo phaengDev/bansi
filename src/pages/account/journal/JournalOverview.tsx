@@ -14,6 +14,7 @@ import { fromExpense, fromIncome, previousRange, rangeOf, type Entry, type Perio
 import { biggestRise, calendarOf, categoriesOf, daysOf, longestStreak, partiesOf, pctChange, slotsOf, weekdaysOf, within } from './overviewData';
 import { CountUp, FlowChart, MoneyCalendar, Sparkline, WeekdayChart, type CalendarMode, type FlowMode } from './OverviewCharts';
 import { CategoryCard, DeltaPill, Facts, Leaderboard, RecentFeed, short, type Fact } from './OverviewCards';
+import AccountingDesk from './AccountingDesk';
 
 const FLOW_MODES = ['bars', 'cumulative', 'net'] as const;
 const FLOW_ICONS: Record<FlowMode, string> = { bars: 'fa-chart-column', cumulative: 'fa-chart-line', net: 'fa-arrow-down-up-across-line' };
@@ -215,6 +216,8 @@ const JournalOverview = ({ onNavigate }: { onNavigate: (key: 'income' | 'expense
           <button type="button" className="acc-rp-btn acc-jo-refresh" onClick={() => setReloadKey((k) => k + 1)} title={t('glanceRefresh')} aria-label={t('glanceRefresh')}>
             <i className={`fa-solid fa-rotate${loading ? ' fa-spin' : ''}`} />
           </button>
+          {/* ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ (ເງິນເດືອນ, ເງິນເບີກ) — ສະເພາະຜູ້ເປັນບັນຊີ */}
+          <AccountingDesk />
           <DateRangePicker
             className="acc-rp-range"
             format="dd/MM/yyyy"

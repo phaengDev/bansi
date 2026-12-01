@@ -49,6 +49,9 @@ const ACTIONS: Record<string, { label: string; icon: string; tone: string }> = {
   restructure: { label: 'auditActRestructure', icon: 'fa-shuffle', tone: 'is-violet' },
   classify: { label: 'auditActClassify', icon: 'fa-layer-group', tone: 'is-blue' },
   forward: { label: 'auditActForward', icon: 'fa-share-from-square', tone: 'is-blue' },
+  submit: { label: 'auditActSubmit', icon: 'fa-paper-plane', tone: 'is-blue' },
+  recall: { label: 'auditActRecall', icon: 'fa-arrow-rotate-left', tone: 'is-gold' },
+  return: { label: 'auditActReturn', icon: 'fa-reply', tone: 'is-red' },
 };
 
 /** ປະເພດລາຍການ → ຊື່ + ໄອຄອນ (ລຳດັບ = ລຳດັບໃນຕົວກັ່ນ) */

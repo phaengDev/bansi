@@ -14,12 +14,13 @@ import { periodLabel, usePostData } from '../attendance/attendanceApi';
 import { FormSection, SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { kip } from './payrollApi';
-import { LakAccountSelect, useLakAccounts } from './LakAccountSelect';
-import { AdvanceField, AdvanceProgress, AdvanceStatusPill, MoneyField } from './advanceKit';
+import { AdvanceField, AdvancePayModal, AdvanceProgress, AdvanceStatusPill, ConfirmRepaymentModal, MoneyField } from './advanceKit';
 import {
-  ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, advanceApi,
+  ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi,
   type AdvanceData, type AdvanceRepayment, type SalaryAdvance,
 } from './advanceApi';
+import { useIsAccounting } from '../../account/accountMenus';
+import { refreshAccountingPending } from '../../account/accountingPending';
 
 const MAX_INSTALLMENTS = 36;
 const BY_CASH = 2;
@@ -166,70 +167,22 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
   );
 };
 
-/** ຈ່າຍເງິນເບີກ: ເລືອກບັນຊີສະກຸນກີບ + ວັນທີ — ເງິນອອກຈາກບັນຊີ + ລົງບັນຊີອັດຕະໂນມັດ */
-const PayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: () => void; onSaved: () => void }) => {
-  const t = useT();
-  const accounts = useLakAccounts();
-  const [accountId, setAccountId] = useState<number | null>(null);
-  const [date, setDate] = useState(new Date());
-  const [saving, setSaving] = useState(false);
-  const account = accounts.find((a) => a._uuid === accountId);
-
-  const submit = async () => {
-    if (!accountId) return Notific.warning('payPickAccount');
-    if (account && account.balance_treasury < row.amount) return Notific.warning('payNotEnough');
-    const ok = await runSave(() => advanceApi.pay(row, { account_id: accountId, pay_date: moment(date).format('YYYY-MM-DD') }), setSaving);
-    if (ok) {
-      onSaved();
-      onClose();
-    }
-  };
-
-  return (
-    <SettingModal title={t('advPay')} hint={t('advPayHint')} icon="fa-money-bill-transfer" saving={saving} onClose={onClose} onSubmit={submit}>
-      <Form fluid>
-        <div className="pay-pay-total">
-          <span><small>{t('advAmount')}</small><b>₭ {kip(row.amount)}</b></span>
-          <em><i className="fa-solid fa-user" /> {fullName(row.employee) || '—'}</em>
-        </div>
-        <FormSection title={t('payFromAccount')}>
-          <Field label={t('payAccount')} required wide>
-            <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={row.amount} />
-          </Field>
-          <Field label={t('payDate')} required>
-            <DatePicker value={date} onChange={(d) => d && setDate(d)} oneTap format="dd/MM/yyyy" block cleanable={false}
-              shouldDisableDate={(d) => moment(d).isAfter(moment(), 'day')}
-            />
-          </Field>
-        </FormSection>
-        <FormSection title={t('payPosting')}>
-          <div className="is-wide pay-posting">
-            <span><em className="is-dr">Dr</em> {t('advPostAccount')} <b>{kip(row.amount)}</b></span>
-            <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(row.amount)}</b></span>
-          </div>
-        </FormSection>
-      </Form>
-    </SettingModal>
-  );
-};
-
-/** ຮັບຄືນເງິນສົດ / ໂອນ (ບໍ່ຜ່ານເງິນເດືອນ) — ເຊັ່ນ ກ່ອນລາອອກ */
+/**
+ * HR ບັນທຶກວ່າພະນັກງານສົ່ງເງິນເບີກຄືນ (ເງິນສົດ / ໂອນ, ບໍ່ຜ່ານເງິນເດືອນ — ເຊັ່ນ ກ່ອນລາອອກ) — ຍັງບໍ່ເຂົ້າບັນຊີ:
+ * ບັນຊີເປັນຜູ້ຢືນຢັນວ່າເງິນເຂົ້າບັນຊີໃດ (ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ)
+ */
 const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
-  const accounts = useLakAccounts();
-  const [amount, setAmount] = useState(row.balance);
-  const [accountId, setAccountId] = useState<number | null>(null);
+  const pending = (row.repayments ?? []).filter((r) => r.status === REPAY_PENDING).reduce((n, r) => n + r.amount, 0);
+  const left = Math.max(0, row.balance - pending);
+  const [amount, setAmount] = useState(left);
   const [date, setDate] = useState(new Date());
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const account = accounts.find((a) => a._uuid === accountId);
 
   const submit = async () => {
     if (amount <= 0) return Notific.warning('advAmountRequired');
-    if (!accountId) return Notific.warning('payPickAccount');
-    const ok = await runSave(() => advanceApi.repay(row, {
-      amount, account_id: accountId, repay_date: moment(date).format('YYYY-MM-DD'), note: note.trim(),
-    }), setSaving);
+    const ok = await runSave(() => advanceApi.repay(row, { amount, repay_date: moment(date).format('YYYY-MM-DD'), note: note.trim() }), setSaving);
     if (ok) {
       onSaved();
       onClose();
@@ -237,17 +190,17 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
   };
 
   return (
-    <SettingModal title={t('advRepay')} hint={t('advRepayHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}>
+    <SettingModal title={t('advRepay')} hint={t('advRepayHrHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}
+      submit={{ label: t('advRepaySend'), icon: 'fa-paper-plane' }}
+    >
       <Form fluid>
         <div className="pay-pay-total">
           <span><small>{t('advBalance')}</small><b>₭ {kip(row.balance)}</b></span>
           <em><i className="fa-solid fa-user" /> {fullName(row.employee) || '—'}</em>
         </div>
+        {pending > 0 && <p className="acc-bg-note is-warn"><i className="fa-solid fa-hourglass-half" /> {t('advRepayPendingNote').replace('{a}', kip(pending))}</p>}
         <FormSection title={t('advDetails')}>
-          <Field label={t('advRepayAmount')} required wide><MoneyField value={amount} onChange={setAmount} /></Field>
-          <Field label={t('advToAccount')} required wide>
-            <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={amount} direction="in" />
-          </Field>
+          <Field label={t('advRepayAmount')} required wide><MoneyField value={amount} onChange={setAmount} max={left} /></Field>
           <Field label={t('advRepayDate')} required>
             <DatePicker value={date} onChange={(d) => d && setDate(d)} oneTap format="dd/MM/yyyy" block cleanable={false}
               shouldDisableDate={(d) => moment(d).isAfter(moment(), 'day')}
@@ -255,12 +208,7 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
           </Field>
           <Field label={t('attNote')}><Input value={note} onChange={setNote} maxLength={255} /></Field>
         </FormSection>
-        <FormSection title={t('payPosting')}>
-          <div className="is-wide pay-posting">
-            <span><em className="is-dr">Dr</em> {account?.acountName ?? t('advToAccount')} <b>{kip(amount)}</b></span>
-            <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{kip(amount)}</b></span>
-          </div>
-        </FormSection>
+        <p className="acc-bg-note"><i className="fa-solid fa-building-columns" /> {t('advRepayAccountingNote')}</p>
       </Form>
     </SettingModal>
   );
@@ -299,15 +247,18 @@ const ScheduleModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose:
 /** ລາຍລະອຽດ + ປະຫວັດການຄືນ — ຍົກເລີກການຮັບຄືນເງິນສົດໄດ້ (ສ່ວນທີ່ຫັກຈາກເງິນເດືອນ ຍົກເລີກຜ່ານໃບເງິນເດືອນ) */
 const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance; onClose: () => void; onChanged: () => void }) => {
   const t = useT();
+  const accounting = useIsAccounting();
   const [row, setRow] = useState(initial);
   const [loading, setLoading] = useState(true);
+  const [confirming, setConfirming] = useState<AdvanceRepayment | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     getApi(`/advance/${btoa(String(initial._uuid))}`)
       .then((res) => res.data?.data && setRow(res.data.data))
       .catch((error) => Notific.error(getErrorMessage(error)))
       .finally(() => setLoading(false));
-  }, [initial._uuid]);
+  }, [initial._uuid, version]);
 
   const removeRepayment = (repayment: AdvanceRepayment) => Notific.confirm(`${t('advRepaymentCancelConfirm')} ₭ ${kip(repayment.amount)}`, async () => {
     try {
@@ -348,15 +299,23 @@ const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance;
           <ul className="adv-repayments">
             {repayments.map((r) => {
               const cash = r.kind === BY_CASH;
+              const pending = r.status === REPAY_PENDING;
+              // ລໍຖ້າບັນຊີ = HR ລຶບໄດ້; ເງິນເຂົ້າບັນຊີແລ້ວ = ສະເພາະບັນຊີຍົກເລີກໄດ້
+              const removable = cash && canDelete && (pending || accounting);
               return (
-                <li key={r._uuid}>
-                  <i className={`fa-solid ${cash ? 'fa-money-bill-wave' : 'fa-money-check-dollar'}`} />
+                <li key={r._uuid} className={pending ? 'is-pending' : ''}>
+                  <i className={`fa-solid ${pending ? 'fa-hourglass-half' : cash ? 'fa-money-bill-wave' : 'fa-money-check-dollar'}`} />
                   <span>
-                    <b>{cash ? t('advByCash') : `${t('advByPayroll')} ${r.period ? periodLabel(r.period) : ''}`}</b>
+                    <b>{cash ? t('advByCash') : `${t('advByPayroll')} ${r.period ? periodLabel(r.period) : ''}`}{pending && <> · <span className="adv-pending">{t('advRepayWaiting')}</span></>}</b>
                     <small>{moment(r.repay_date).format('DD/MM/YYYY')}{r.note ? ` · ${r.note}` : ''}</small>
                   </span>
                   <em>₭ {kip(r.amount)}</em>
-                  {cash && canDelete && (
+                  {pending && accounting && canEdit && (
+                    <button type="button" className="acc-gl-act" title={t('advConfirmRepay')} aria-label={t('advConfirmRepay')} onClick={() => setConfirming(r)}>
+                      <i className="fa-solid fa-check" />
+                    </button>
+                  )}
+                  {removable && (
                     <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} onClick={() => removeRepayment(r)}>
                       <i className="fa-solid fa-xmark" />
                     </button>
@@ -370,6 +329,15 @@ const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance;
       <Modal.Footer>
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('close')}</Button>
       </Modal.Footer>
+      {confirming && (
+        <ConfirmRepaymentModal repayment={{ ...confirming, number: row.number }} who={fullName(row.employee)} onClose={() => setConfirming(null)}
+          onSaved={() => {
+            setVersion((v) => v + 1);
+            refreshAccountingPending();
+            onChanged();
+          }}
+        />
+      )}
     </Modal>
   );
 };
@@ -384,6 +352,7 @@ type Dialog =
  */
 const AdvancePage = () => {
   const t = useT();
+  const accounting = useIsAccounting();
   const [year, setYear] = useState(moment().year());
   /** 0 = ທັງໝົດ */
   const [status, setStatus] = useState(ADV_PENDING);
@@ -394,6 +363,7 @@ const AdvancePage = () => {
   const reload = () => {
     reloadList();
     refreshHrPending();
+    refreshAccountingPending();
   };
 
   const rows = data?.data ?? [];
@@ -533,7 +503,10 @@ const AdvancePage = () => {
                           )}
                           {canEdit && r.status === ADV_APPROVED && (
                             <>
-                              <button type="button" className="lv-act is-approve" onClick={() => open('pay', r)}><i className="fa-solid fa-money-bill-transfer" /> {t('advPay')}</button>
+                              {/* ຈ່າຍເງິນ = ບັນຊີ; HR ເຫັນວ່າລໍຖ້າບັນຊີ */}
+                              {accounting
+                                ? <button type="button" className="lv-act is-approve" onClick={() => open('pay', r)}><i className="fa-solid fa-money-bill-transfer" /> {t('advPay')}</button>
+                                : <span className="adv-waiting"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>}
                               <button type="button" className="lv-act is-reject" title={t('cancel')} aria-label={t('cancel')} onClick={() => cancel(r)}><i className="fa-solid fa-xmark" /></button>
                             </>
                           )}
@@ -541,7 +514,7 @@ const AdvancePage = () => {
                             <>
                               <button type="button" className="lv-act is-approve" onClick={() => open('repay', r)}><i className="fa-solid fa-hand-holding-dollar" /> {t('advRepay')}</button>
                               <button type="button" className="lv-act" title={t('advReschedule')} aria-label={t('advReschedule')} onClick={() => open('schedule', r)}><i className="fa-solid fa-calendar-days" /></button>
-                              {r.repaid === 0 && (
+                              {accounting && r.repaid === 0 && (
                                 <button type="button" className="lv-act is-reject" title={t('advUnpay')} aria-label={t('advUnpay')} onClick={() => unpay(r)}><i className="fa-solid fa-rotate-left" /></button>
                               )}
                             </>
@@ -559,7 +532,7 @@ const AdvancePage = () => {
 
       {dialog?.kind === 'create' && <CreateModal onClose={() => setDialog(null)} onSaved={reload} />}
       {(dialog?.kind === 'approve' || dialog?.kind === 'reject') && <ReviewModal row={dialog.row} mode={dialog.kind} onClose={() => setDialog(null)} onSaved={reload} />}
-      {dialog?.kind === 'pay' && <PayModal row={dialog.row} onClose={() => setDialog(null)} onSaved={reload} />}
+      {dialog?.kind === 'pay' && <AdvancePayModal advance={dialog.row} who={fullName(dialog.row.employee)} onClose={() => setDialog(null)} onSaved={reload} />}
       {dialog?.kind === 'repay' && <RepayModal row={dialog.row} onClose={() => setDialog(null)} onSaved={reload} />}
       {dialog?.kind === 'schedule' && <ScheduleModal row={dialog.row} onClose={() => setDialog(null)} onSaved={reload} />}
       {dialog?.kind === 'detail' && <DetailModal row={dialog.row} onClose={() => setDialog(null)} onChanged={reload} />}

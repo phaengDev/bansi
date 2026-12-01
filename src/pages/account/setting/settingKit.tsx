@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Button, Form, Loader, Modal, SelectPicker, Toggle } from 'rsuite';
+import { Button, Form, Input, Loader, Modal, SelectPicker, Toggle } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
 
 /**
@@ -323,6 +323,43 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
         </Button>
       </Modal.Footer>
     </Modal>
+  );
+};
+
+/**
+ * ຂໍເຫດຜົນກ່ອນເຮັດ (ສົ່ງຄືນ / ບໍ່ຢືນຢັນ / ປະຕິເສດ) — ກ່ອງນ້ອຍ: ສະຫຼຸບ (summary) + ຊ່ອງເຫດຜົນ (ຕ້ອງປ້ອນ).
+ * onSubmit ຄືນ true = ສຳເລັດ (ປິດກ່ອງ)
+ */
+export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submitLabel, danger = true, summary, onClose, onSubmit }: {
+  title: string;
+  hint?: string;
+  icon?: string;
+  label: string;
+  submitLabel: string;
+  danger?: boolean;
+  summary?: ReactNode;
+  onClose: () => void;
+  onSubmit: (note: string) => Promise<boolean>;
+}) => {
+  const t = useT();
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    if (!note.trim()) return;
+    setSaving(true);
+    const ok = await onSubmit(note.trim()).finally(() => setSaving(false));
+    if (ok) onClose();
+  };
+  return (
+    <SettingModal title={title} hint={hint} icon={icon} saving={saving} onClose={onClose} onSubmit={submit} compact
+      submit={{ label: submitLabel, icon, danger, disabled: !note.trim() }}
+    >
+      {summary}
+      <Form.Group className="is-wide">
+        <Form.ControlLabel>{label}<span className="text-danger">*</span></Form.ControlLabel>
+        <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} autoFocus placeholder={t('reasonPlaceholder')} />
+      </Form.Group>
+    </SettingModal>
   );
 };
 

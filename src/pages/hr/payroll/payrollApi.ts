@@ -5,13 +5,23 @@ import { Notific } from '../../../utils/Notification';
 import type { SubRef } from '../../account/journal/journalKit';
 
 /**
- * ເງິນເດືອນ — api-bansi: /payroll/*. ໃບເງິນເດືອນ 1 ໃບ ຕໍ່ ເດືອນ: ຮ່າງ (ແກ້ / ຄິດໄລ່ໃໝ່ໄດ້) → ຈ່າຍແລ້ວ
- * (ເງິນອອກຈາກບັນຊີເງິນຄັງ + ລົງບັນຊີຄູ່). ສູດຄິດຢູ່ backend (controllers/hr/payrollRules.ts) ບ່ອນດຽວ —
+ * ເງິນເດືອນ — api-bansi: /payroll/*. ໃບເງິນເດືອນ 1 ໃບ ຕໍ່ ເດືອນ: ຮ່າງ (HR ແກ້ / ຄິດໄລ່ໃໝ່ໄດ້) → ສົ່ງໃຫ້ບັນຊີ (ລັອກ, ລໍຖ້າຈ່າຍ)
+ * → ຈ່າຍແລ້ວ (ບັນຊີຢືນຢັນ: ເງິນອອກຈາກບັນຊີເງິນຄັງ + ລົງບັນຊີຄູ່). HR ບໍ່ແຕະເງິນ. ສູດຄິດຢູ່ backend (controllers/hr/payrollRules.ts) ບ່ອນດຽວ —
  * ຟອມແກ້ລາຍຄົນຂໍຜົນຈາກ POST /payroll/line/preview/:id
  */
 
 export const DRAFT = 1;
 export const PAID = 2;
+/** ສົ່ງໃຫ້ບັນຊີແລ້ວ ລໍຖ້າບັນຊີຈ່າຍ */
+export const SUBMITTED = 3;
+
+/** ສະຖານະຂອງໃບເງິນເດືອນ — class (is-draft / is-submitted / is-paid), ສີປ້າຍ, ໄອຄອນ, ຊື່: ໃຊ້ຮ່ວມ ປຶ້ມ, ພາບລວມປີ, ລາຍລະອຽດ */
+const PAYROLL_STATES: Record<number, { key: 'draft' | 'submitted' | 'paid'; tone: string; icon: string; label: string }> = {
+  [DRAFT]: { key: 'draft', tone: 'is-gold', icon: 'fa-pen-ruler', label: 'payStatusDraft' },
+  [SUBMITTED]: { key: 'submitted', tone: 'is-blue', icon: 'fa-paper-plane', label: 'payStatusSubmitted' },
+  [PAID]: { key: 'paid', tone: 'is-green', icon: 'fa-circle-check', label: 'payStatusPaid' },
+};
+export const payrollState = (status: unknown) => PAYROLL_STATES[Number(status)] ?? PAYROLL_STATES[DRAFT];
 
 /**
  * ນະໂຍບາຍສະເພາະຄົນຂອງແຕ່ລະກຸ່ມການຫັກ (deduction_mode, sso_mode, tax_mode) — ກົງກັບ MODE_* ຂອງ backend:
@@ -113,6 +123,11 @@ export type Payroll = {
   account_id: number | null;
   description: string | null;
   account?: PayrollAccount | null;
+  /** ສົ່ງໃຫ້ບັນຊີເມື່ອ */
+  submittedAt?: string | null;
+  /** ບັນຊີສົ່ງຄືນພ້ອມເຫດຜົນ (ລ້າງເມື່ອສົ່ງໃໝ່) */
+  return_note?: string | null;
+  returnedAt?: string | null;
   /** ລາຍຈ່າຍທີ່ບັນທຶກຄູ່ຕອນຈ່າຍ (ຕິກ "ບັນທຶກເປັນລາຍຈ່າຍ") */
   expense?: { _uuid: number; number: string; sub?: SubRef | null } | null;
   /** ເດືອນສິ້ນສຸດແລ້ວ — ຍັງບໍ່ສິ້ນສຸດ ມື້ທີ່ຍັງບໍ່ຮອດບໍ່ນັບເປັນຂາດວຽກ */
@@ -207,7 +222,8 @@ export const usePayrolls = (year: number | null) => {
   return { rows, currentPeriod, loading, reload };
 };
 
-export const usePayroll = (id: number) => {
+/** accounting = ບັນຊີເປີດເບິ່ງ (GET /accounting/payroll/:id — ສະເພາະໃບທີ່ສົ່ງມາ / ຈ່າຍແລ້ວ) */
+export const usePayroll = (id: number, accounting = false) => {
   const [data, setData] = useState<Payroll | null>(null);
   const [settings, setSettings] = useState<PayrollSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -215,7 +231,7 @@ export const usePayroll = (id: number) => {
   const reload = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await getApi(`/payroll/${btoa(String(id))}`);
+      const res = await getApi(`${accounting ? '/accounting/payroll' : '/payroll'}/${btoa(String(id))}`);
       setData(res.data?.data ?? null);
       setSettings(res.data?.settings ?? null);
     } catch (error) {
@@ -224,7 +240,7 @@ export const usePayroll = (id: number) => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, accounting]);
 
   useEffect(() => {
     reload();

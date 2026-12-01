@@ -1042,6 +1042,7 @@
 
   &.is-paid { --book-spine: #12a06c; --book-spine-dark: #0b6e4a; }
   &.is-draft { --book-spine: #e0a12e; --book-spine-dark: #a8620a; }
+  &.is-submitted { --book-spine: #3b8fd4; --book-spine-dark: #1d5f99; }
 
   &:is(button):hover {
     box-shadow:
@@ -1100,6 +1101,7 @@
   transform: rotate(-6deg);
 
   .is-draft & { color: #b26d0c; border-style: dashed; }
+  .is-submitted & { color: #1d6fb8; }
 }
 
 // ແຖວບັນຊີເທິງເສັ້ນບັນທັດ — ຊື່ ……… ຈຳນວນ
@@ -2250,6 +2252,7 @@
   > span { width: 12px; height: 12px; margin-left: 8px; border-radius: 3px; }
   > span.is-paid { background: var(--yr-paid); }
   > span.is-draft { background: repeating-linear-gradient(135deg, var(--yr-draft) 0 4px, #f6d18f 4px 8px); }
+  > span.is-submitted { background: #3b8fd4; }
   small { margin-left: 10px; color: var(--yr-muted); font-size: 11px; }
 }
 
@@ -2291,6 +2294,7 @@
 
   &.is-paid .pay-yr-track > i { background: linear-gradient(180deg, #3fd0a4 0%, var(--yr-paid) 100%); }
   &.is-draft .pay-yr-track > i { background: repeating-linear-gradient(135deg, var(--yr-draft) 0 6px, #f6d18f 6px 12px); }
+  &.is-submitted .pay-yr-track > i { background: linear-gradient(180deg, #7cb8ea 0%, #3b8fd4 100%); }
   &.is-current .pay-yr-track,
   &.is-missed .pay-yr-track { border: 1.5px dashed #9fd9c9; background: #f3fbf8; }
   &.is-current .pay-yr-track > b,
@@ -2361,6 +2365,7 @@
 
   &.is-paid { color: var(--yr-paid-deep); background: #e3f5f1; }
   &.is-draft { color: #9a6408; background: #fff1d6; }
+  &.is-submitted { color: #1d5f99; background: #e6f1fb; }
 }
 
 .pay-yr-muted { color: var(--yr-muted); font-size: 12px; }
@@ -2410,3 +2415,240 @@
 
   &:disabled { cursor: not-allowed; opacity: 0.6; }
 }
+
+// ---- ໂຕະບັນຊີ (journal/AccountingDesk): ວຽກເງິນທີ່ HR ສົ່ງມາ — ບັດເຫຼືອງໃນແຖບເຄື່ອງມືຂອງ ບັນທຶກບັນຊີປະຈຳວັນ ----
+.acc-desk-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acc-desk-card {
+  display: inline-flex;
+  max-width: 300px;
+  height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 6px;
+  color: #6b7f90;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #d5dee6;
+  border-radius: 10px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover { border-color: #b9c6d2; }
+
+  &.is-due {
+    color: #8a4b04;
+    background: #fff7e3;
+    border-color: #f3cf80;
+
+    &:hover { background: #ffefc9; border-color: #e7b450; }
+    .acc-desk-card-icon { color: #fff; background: #e0a43a; }
+    b { color: #6b3a03; }
+  }
+}
+
+.acc-desk-card-icon {
+  position: relative;
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  color: #7b8a97;
+  background: #eef2f6;
+  border-radius: 8px;
+  font-size: 12px;
+
+  em {
+    position: absolute;
+    top: -6px;
+    right: -7px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    color: #fff;
+    background: #e5484d;
+    border: 2px solid #fff;
+    border-radius: 9px;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 13px;
+    text-align: center;
+  }
+}
+
+.acc-desk-card-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.2;
+
+  b { overflow: hidden; color: #3d5266; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  small { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.rs-modal.acc-desk-modal .rs-modal-body { padding: 16px 24px 20px; background: #f7f9fb; }
+
+.acc-desk-tabs {
+  margin-bottom: 12px;
+
+  em { margin-left: 4px; font-style: normal; opacity: 0.7; }
+}
+
+.acc-desk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #e3eaf0;
+    border-radius: 12px;
+  }
+}
+
+.acc-desk-item-icon {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 11px;
+  font-size: 15px;
+
+  &.is-violet { color: #5b3fc4; background: #efeafe; }
+  &.is-gold { color: #a8620a; background: #fff4dc; }
+  &.is-emerald { color: #0e7a52; background: #e3f7ee; }
+}
+
+.acc-desk-item-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+
+  b { color: #14314d; font-size: 13.5px; }
+  small { color: #6b7f90; font-size: 12px; }
+}
+
+.acc-desk-item-text small.acc-desk-by {
+  color: #8a9aa8;
+
+  i { margin-right: 3px; font-size: 10px; }
+}
+
+.acc-desk-amount {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+
+  small { color: #8a9aa8; font-size: 11px; }
+  b { color: #14314d; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
+
+.acc-desk-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+
+  .acc-rp-btn { height: 32px; padding: 0 11px; }
+  .acc-rp-btn.is-danger:hover:not(:disabled) { color: #fff; background: #e5484d; border-color: #e5484d; }
+  .acc-rp-btn.is-primary { color: #fff; background: #0e9f86; border-color: #0e9f86; }
+  .acc-rp-btn.is-primary:hover:not(:disabled) { color: #fff; background: #08735f; border-color: #08735f; }
+}
+
+.acc-desk-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 36px 0;
+  color: #7b8a97;
+  font-size: 13px;
+
+  i { color: #0e9f86; font-size: 18px; }
+}
+
+@media (max-width: 760px) {
+  .acc-desk-list li { flex-wrap: wrap; }
+  .acc-desk-actions { width: 100%; justify-content: flex-end; }
+}
+
+// ລາຍຄົນຂອງໃບເງິນເດືອນ (ບັນຊີເປີດເບິ່ງ) — ເຕັມຈໍ
+.rs-modal.acc-desk-payroll .rs-modal-body { margin-top: 0; padding-bottom: 8px; }
+
+// ໃບເງິນເດືອນທີ່ສົ່ງໃຫ້ບັນຊີແລ້ວ
+.acc-bg-note.pay-submitted-note {
+  margin: 0;
+  padding: 9px 12px;
+  color: #1d5f99;
+  background: #e8f2fb;
+  border: 1px solid #bfd9f1;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+// ເງິນເບີກ: ລໍຖ້າບັນຊີ (ຈ່າຍ / ຢືນຢັນເງິນສົ່ງຄືນ)
+.adv-pending,
+.adv-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  color: #8a4b04;
+  background: #fff4dc;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adv-repayments li.is-pending {
+  background: #fffaf0;
+  border-style: dashed;
+  border-color: #f0d28f;
+
+  > i,
+  em { color: #a8620a; }
+}
+
+// ເລືອກປະເພດ → ລາຍການຍ່ອຍ ຂອງ "ບັນທຶກເປັນລາຍຈ່າຍ" (journal/ExpenseSubPicker)
+// rsuite v6: Form ບໍ່ມີ class .rs-form; .acc-book-modal ຕັ້ງ .rs-form-stack ເປັນ block — ຕ້ອງແຮງກວ່າ
+div.acc-sub-pick > .rs-form-stack.rs-form-stack-fluid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+
+  > .rs-form-group { width: auto; margin-bottom: 0 !important; }
+}
+
+@media (max-width: 640px) {
+  div.acc-sub-pick > .rs-form-stack.rs-form-stack-fluid { grid-template-columns: 1fr; }
+}
+
+.acc-sub-pick-label {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+  color: #3d5266;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+// ນຳສົ່ງ ປກສ: ສ່ວນພະນັກງານ / ສ່ວນບໍລິສັດ
+.acc-tp-split { margin-top: 0; }

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { CONFIG, getApi } from '../../utils/configApi';
 import type { ApprovalKind, MyApprovals, MyNotification, MyNotificationData } from './meApi';
+import { refreshAccountingPending } from '../account/accountingPending';
 
 /**
  * ກ່ອງຂອງຂ້ອຍ — ຄຳຂໍທີ່ລໍຂ້ອຍອະນຸມັດ (GET /approve/me) ແລະ ແຈ້ງເຕືອນ (GET /notification/me).
@@ -65,6 +66,8 @@ const receive = (raw: MyNotification) => {
   state = { ...state, notifications: { data: [n, ...current.data], unread: current.unread + 1 }, arrived: n };
   emit();
   if (n.type === 'approval' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
+  // HR ສົ່ງວຽກມາໃຫ້ບັນຊີ → ຕົວເລກ / ກ່ອງ "ລໍຖ້າບັນຊີ" ອັບເດດທັນທີ
+  if (n.type === 'accounting') refreshAccountingPending();
 };
 
 /** ລືມອັນທີ່ຫາກໍ່ມາ (ຟອງປິດແລ້ວ) */

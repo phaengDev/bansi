@@ -49,6 +49,7 @@ import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded, useMyEmplo
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
 import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
 import { useCompany, useCompanyBranding } from './companyStore';
+import { useMenuBadges } from './menuBadges';
 import {
   langLabels,
   localeByLanguage,
@@ -57,7 +58,6 @@ import {
   shortcuts,
   TRAY_APPS,
   useDesktopLayout,
-  useMenuBadges,
   usePopupWindow,
   useWallpaper,
   type LifeOutletContext,

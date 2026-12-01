@@ -10,7 +10,9 @@ import { canCreate, canDelete } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { InputField } from '../../../utils/inputFields';
 import { amountFormatter } from '../gl/glKit';
-import { FormStep, PickerField, SettingModal } from '../setting/settingKit';
+import { FormStep, PickerField, SettingModal, SwitchRow } from '../setting/settingKit';
+import ExpenseSubPicker, { EMPTY_PICK, type SubPick } from '../journal/ExpenseSubPicker';
+import type { SubRef } from '../journal/journalKit';
 import { runSave } from '../setting/settingApi';
 import { ACCOUNT_POPUP_STYLE, AccountCode, accountOption, renderAccountOption } from '../ledger/accountOption';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
@@ -26,8 +28,17 @@ const KINDS: Record<number, { label: string; icon: string }> = {
   5: { label: 'tpKindProfit', icon: 'fa-percent' },
 };
 const VAT = 1;
+const PIT = 2;
+const SSO = 3;
 
-type Outstanding = { kind: number; account_id: number | null; payable: number; vat_output?: number; vat_input?: number; ready: boolean };
+type Outstanding = {
+  kind: number; account_id: number | null; payable: number; vat_output?: number; vat_input?: number; ready: boolean;
+  /** ປກສ: ຍອດຄ້າງແຍກ ສ່ວນພະນັກງານ (ຫັກຈາກເງິນເດືອນ) / ສ່ວນບໍລິສັດ */
+  split?: { employee: number; employer: number };
+  /** ອາກອນເງິນເດືອນ / ປກສ: ຄ່າຕັ້ງຕົ້ນຂອງ "ບັນທຶກເປັນລາຍຈ່າຍ" ຕາມການນຳສົ່ງເທື່ອກ່ອນ */
+  record?: { on: boolean; employee: SubRef | null; employer: SubRef | null };
+};
+const pickOf = (sub: SubRef | null | undefined): SubPick => (sub ? { category_id: sub.category_id, sub_category_id: sub._uuid } : EMPTY_PICK);
 type TaxPayment = {
   _uuid: number;
   number: string | null;
@@ -112,6 +123,21 @@ const TaxPaymentForm = ({ kinds, preset, onClose, onSaved }: {
   const due = rows?.find((r) => r.kind === inputs.tax_kind) ?? null;
   const payable = Math.max(0, due?.payable ?? 0);
   const amount = inputs.amount === null || inputs.amount === '' ? payable : num(inputs.amount);
+  // ບັນທຶກເປັນລາຍຈ່າຍ (ອາກອນເງິນເດືອນ / ປກສ) — ຄ່າຕັ້ງຕົ້ນຕາມການນຳສົ່ງເທື່ອກ່ອນ ຂອງປະເພດທີ່ເລືອກ
+  const recordable = inputs.tax_kind === PIT || inputs.tax_kind === SSO;
+  const [record, setRecord] = useState<{ kind: number | null; on: boolean; employee: SubPick; employer: SubPick }>({ kind: null, on: false, employee: EMPTY_PICK, employer: EMPTY_PICK });
+  const recordDefault = due?.record;
+  if (recordable && recordDefault && record.kind !== inputs.tax_kind) {
+    setRecord({ kind: inputs.tax_kind, on: recordDefault.on, employee: pickOf(recordDefault.employee), employer: pickOf(recordDefault.employer) });
+  }
+  // ປກສ ແບ່ງຕາມສັດສ່ວນຂອງຍອດຄ້າງ (ນຳສົ່ງບາງສ່ວນ = ແບ່ງຕາມສັດສ່ວນ; backend ຄິດຊ້ຳຕອນບັນທຶກ)
+  const split = inputs.tax_kind === SSO && due?.split && payable > 0
+    ? (() => {
+      const employee = Math.round(amount * (due.split.employee / payable));
+      return { employee, employer: Math.max(0, Math.round(amount) - employee) };
+    })()
+    : null;
+  const recordOn = recordable && record.on;
 
   useEffect(() => {
     // ນຳສົ່ງອາກອນໄດ້ສະເພາະບັນຊີສະກຸນກີບທີ່ໃຊ້ງານ (backend ກວດຊ້ຳ)
@@ -139,6 +165,10 @@ const TaxPaymentForm = ({ kinds, preset, onClose, onSaved }: {
     if (!formRef.current?.check()) return;
     if (!(payable > 0)) return Notific.warning('tpNothing');
     if (!(amount > 0) || amount > payable + 0.004) return Notific.warning('tpOverDue');
+    if (recordOn && inputs.tax_kind === PIT && !record.employee.sub_category_id) return Notific.warning('payPickExpenseSub');
+    if (recordOn && split && ((split.employee > 0 && !record.employee.sub_category_id) || (split.employer > 0 && !record.employer.sub_category_id))) {
+      return Notific.warning('payPickExpenseSub');
+    }
     const ok = await runSave(() => postApi('/tax-payment/create', {
       tax_kind: inputs.tax_kind,
       period_end: day(inputs.period_end),
@@ -147,6 +177,10 @@ const TaxPaymentForm = ({ kinds, preset, onClose, onSaved }: {
       amount,
       reference: inputs.reference,
       note: inputs.note,
+      ...(recordOn ? {
+        expense_sub_id: (split && !(split.employee > 0) ? record.employer : record.employee).sub_category_id,
+        ...(split ? { expense_sub_employer_id: record.employer.sub_category_id } : {}),
+      } : {}),
     }), setSaving);
     if (ok) {
       onSaved();
@@ -206,6 +240,43 @@ const TaxPaymentForm = ({ kinds, preset, onClose, onSaved }: {
           </dl>
         </FormStep>
       </Form>
+
+      {recordable && payable > 0 && (
+        <FormStep no={3} done={recordOn} title={t('payRecordExpense')} hint={t('tpRecordHint')}>
+          <div className="is-wide">
+            <SwitchRow checked={record.on} onChange={(on) => setRecord((prev) => ({ ...prev, on }))}
+              className={`pay-record-toggle${record.on ? ' is-on' : ''}`} label={t('tpRecordToggle')} end
+            >
+              <span className="pay-record-icon"><i className="fa-solid fa-receipt" /></span>
+              <span className="pay-record-text">
+                <b>{t('tpRecordToggle')}</b>
+                <small>{t('tpRecordToggleHint')} {kip(amount)}</small>
+              </span>
+            </SwitchRow>
+          </div>
+          {split && (
+            <dl className="is-wide acc-book-summary acc-tp-split">
+              <div><dt>{t('tpSsoEmployeePart')}</dt><dd>{formatNumber(split.employee)}</dd></div>
+              <div><dt>{t('tpSsoEmployerPart')}</dt><dd>{formatNumber(split.employer)}</dd></div>
+              <div className="is-total"><dt>{t('tpAmount')}</dt><dd>{formatNumber(split.employee + split.employer)}</dd></div>
+            </dl>
+          )}
+          {recordOn && (!split || split.employee > 0) && (
+            <div className="is-wide">
+              <ExpenseSubPicker label={split ? `${t('tpSsoEmployeePart')} · ${kip(split.employee)}` : undefined}
+                value={record.employee} onChange={(employee) => setRecord((prev) => ({ ...prev, employee }))}
+              />
+            </div>
+          )}
+          {recordOn && split && split.employer > 0 && (
+            <div className="is-wide">
+              <ExpenseSubPicker label={`${t('tpSsoEmployerPart')} · ${kip(split.employer)}`}
+                value={record.employer} onChange={(employer) => setRecord((prev) => ({ ...prev, employer }))}
+              />
+            </div>
+          )}
+        </FormStep>
+      )}
     </SettingModal>
   );
 };

@@ -125,6 +125,12 @@ export const useAccountMenus = (): AccountMenu[] => {
  */
 export const useCanSeeSalary = () => useAccountMenus().some((menu) => menu.id === 'payroll');
 
+/**
+ * ຝ່າຍບັນຊີ = ມີສິດເມນູ ບັນທຶກບັນຊີປະຈຳວັນ (ກົງກັບ requireAccounting ຂອງ backend) — ຈ່າຍເງິນເດືອນ / ເງິນເບີກ,
+ * ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນ. HR ພຽງສົ່ງມາ
+ */
+export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id === 'journal');
+
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);
 

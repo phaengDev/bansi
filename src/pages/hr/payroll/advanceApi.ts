@@ -30,7 +30,11 @@ export type AdvanceRepayment = {
   repay_date: string;
   period: string | null;
   note: string | null;
+  /** 1 ຢືນຢັນແລ້ວ, 2 HR ບັນທຶກ ລໍຖ້າບັນຊີຢືນຢັນເງິນເຂົ້າ */
+  status?: number;
 };
+
+export const REPAY_PENDING = 2;
 
 export type SalaryAdvance = {
   _uuid: number;
@@ -75,4 +79,7 @@ export const advanceApi = {
   schedule: (row: SalaryAdvance, body: Record<string, unknown>) => putApi(`/advance/schedule/${idOf(row)}`, body).then(dataOf),
   repay: (row: SalaryAdvance, body: Record<string, unknown>) => postApi(`/advance/repay/${idOf(row)}`, body).then(dataOf),
   deleteRepayment: (repayment: AdvanceRepayment) => deleteApi(`/advance/repayment/${idOf(repayment)}`).then(dataOf),
+  /** ບັນຊີ: ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນເຂົ້າບັນຊີ / ບໍ່ຢືນຢັນ (ສົ່ງຄືນ HR) */
+  confirmRepayment: (repayment: { _uuid: number }, body: Record<string, unknown>) => putApi(`/advance/repayment/confirm/${idOf(repayment)}`, body).then(dataOf),
+  rejectRepayment: (repayment: { _uuid: number }, note: string) => putApi(`/advance/repayment/reject/${idOf(repayment)}`, { note }),
 };

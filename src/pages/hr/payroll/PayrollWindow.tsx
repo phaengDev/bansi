@@ -20,10 +20,10 @@ const PayrollWindow = () => {
   const [openId, setOpenId] = useState<number | null>(null);
   const [listVersion, setListVersion] = useState(0);
   const pending = useHrPending();
-  // ຕົວເລກສີແດງ = ເບີກເງິນທີ່ລໍຖ້າອະນຸມັດ + ອະນຸມັດແລ້ວລໍຖ້າຈ່າຍ
+  // ຕົວເລກສີແດງ = ເບີກເງິນທີ່ລໍຖ້າ HR ອະນຸມັດ (ການຈ່າຍເງິນເປັນວຽກຂອງບັນຊີ)
   const railNav = useMemo(() => toRailNav(PAYROLL_MENU, t).map((item) => ({
     ...item,
-    badge: item.key === 'advances' && pending ? pending.advance + pending.advance_to_pay : undefined,
+    badge: item.key === 'advances' && pending ? pending.advance : undefined,
   })), [t, pending]);
   const active = railNav.find((item) => item.key === activeKey);
   const title = t('accountAppPayroll');
