@@ -11,11 +11,12 @@ import { useCanSeeSalary } from '../../account/accountMenus';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { SearchBox } from '../../account/setting/settingKit';
-import { kip } from '../payroll/payrollApi';
+import { kip, usePayrollCurrentPeriod } from '../payroll/payrollApi';
 import {
   OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_TYPES, dayLabel, hoursText, periodLabel, toPeriod, usePostData, weekdayKey, type Overtime, type OvertimeData,
 } from './attendanceApi';
 import OvertimeForm from './OvertimeForm';
+import { CycleChip } from './attendanceKit';
 
 const KindPill = ({ kind }: { kind: number }) => {
   const t = useT();
@@ -46,8 +47,10 @@ const OvertimePage = () => {
   const t = useT();
   /** ເງິນ OT ໂດຍປະມານ ຄິດຈາກເງິນເດືອນ — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ (backend ສົ່ງ null ໃຫ້ຄົນອື່ນ) */
   const canSeeSalary = useCanSeeSalary();
-  const current = toPeriod(new Date());
-  const [period, setPeriod] = useState(current);
+  // ເດືອນ = ຮອບເງິນເດືອນ (OT ຈ່າຍໃນເງິນເດືອນເດືອນນັ້ນ) — ຍັງບໍ່ເລືອກເອງ = ເດືອນເງິນເດືອນປັດຈຸບັນ
+  const current = usePayrollCurrentPeriod();
+  const [picked, setPeriod] = useState<string | null>(null);
+  const period = picked ?? current;
   const [view, setView] = useState<'daily' | 'summary'>('daily');
   const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<Overtime | 'new' | null>(null);
@@ -98,10 +101,11 @@ const OvertimePage = () => {
           <div className="att-nav">
             <button type="button" className="acc-rp-btn" aria-label={t('previous')} onClick={() => shift(-1)}><i className="fa-solid fa-chevron-left" /></button>
             <DatePicker value={moment(`${period}-01`).toDate()} format="MM/yyyy" cleanable={false} oneTap className="att-nav-picker"
-              shouldDisableDate={(d) => moment(d).isAfter(moment(), 'month')} onChange={(d) => d && setPeriod(toPeriod(d))}
+              shouldDisableDate={(d) => toPeriod(d) > current} onChange={(d) => d && setPeriod(toPeriod(d))}
             />
             <button type="button" className="acc-rp-btn" aria-label={t('next')} disabled={period >= current} onClick={() => shift(1)}><i className="fa-solid fa-chevron-right" /></button>
             {period !== current && <button type="button" className="acc-rp-btn" onClick={() => setPeriod(current)}>{t('attThisMonth')}</button>}
+            <CycleChip start={data?.start} end={data?.end} />
           </div>
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
           <div className="acc-rp-actions">

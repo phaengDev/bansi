@@ -9,8 +9,8 @@ import { useT } from '../../../context/LanguageContext';
 import { useFinanceCategories } from '../../../utils/selectOption';
 import { FormStep } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
-import { kip, kipFormatter, type PayrollSettings, type TaxBracket } from './payrollApi';
-import { OT_KINDS } from '../attendance/attendanceApi';
+import { cycleOfPeriod, cycleText, kip, kipFormatter, refreshPayrollCycle, type PayrollSettings, type TaxBracket } from './payrollApi';
+import { OT_KINDS, periodLabel } from '../attendance/attendanceApi';
 
 /** ຖັນອັດຕາ OT ໃນຕັ້ງຄ່າ ↔ ປະເພດ OT (tbl_overtime.kind) */
 const OT_RATE_FIELDS = [
@@ -89,6 +89,8 @@ const PayrollSettingPage = () => {
 
   const set = <K extends keyof PayrollSettings>(key: K, value: PayrollSettings[K]) => setValues({ ...values, [key]: value });
   const num = (v: unknown) => Number(v) || 0;
+  /** ຕົວຢ່າງຮອບ: ເດືອນໜ້າ (ຮອບເຕັມຕາມວັນຕັດຮອບທີ່ເລືອກ) */
+  const examplePeriod = moment().add(1, 'month').format('YYYY-MM');
   const updateBracket = (key: number, patch: Partial<TaxBracket>) =>
     setBrackets((list) => list.map((b) => (b.key === key ? { ...b, ...patch } : b)));
   const addBracket = () => setBrackets((list) => {
@@ -106,6 +108,8 @@ const PayrollSettingPage = () => {
     const ok = await runSave(async () => {
       const res = await putApi('/payroll/setting', { ...values, tax_brackets: list });
       load(res.data.data);
+      // ວັນຕັດຮອບອາດປ່ຽນ — "ເດືອນນີ້" ຂອງໜ້າການເຂົ້າວຽກ / OT
+      refreshPayrollCycle();
     }, setSaving);
     return ok;
   };
@@ -126,7 +130,25 @@ const PayrollSettingPage = () => {
         {/* ຈໍກວ້າງ 2 ຖັນ: ຊ້າຍ ປກສ + ຫັກຕາມການເຂົ້າວຽກ, ຂວາ ຂັ້ນອາກອນ (ຍາວສຸດ) */}
         <div className="pay-settings-grid">
           <div className="pay-settings-col">
-            <FormStep no={1} done={values.sso_enabled} title={t('paySso')} hint={t('paySsoSettingHint')}
+            <FormStep no={1} done title={t('payCycleTitle')} hint={t('payCycleHint')}>
+              <div className="is-wide">
+                <Field label={t('payCutoffDay')} hint={t('payCutoffDayHint')}>
+                  <SelectPicker block cleanable={false} searchable={false} disabled={!canEdit} popupClassName="acc-book-menu"
+                    data={[{ value: 0, label: t('payCutoffMonthEnd') }, ...Array.from({ length: 30 }, (_, i) => ({ value: i + 1, label: `${t('payCutoffDayN')} ${i + 1}` }))]}
+                    value={values.cutoff_day ?? 0} onChange={(v) => set('cutoff_day', Number(v) || 0)}
+                  />
+                </Field>
+              </div>
+              <p className="is-wide pay-cycle-example">
+                <i className="fa-regular fa-calendar" />
+                <span>
+                  {t('payCycleExample')} <b>{periodLabel(examplePeriod)}</b> = <b>{cycleText(cycleOfPeriod(examplePeriod, values.cutoff_day ?? 0))}</b>
+                  <small>{t('payCycleNextMonth')}</small>
+                </span>
+              </p>
+            </FormStep>
+
+            <FormStep no={2} done={values.sso_enabled} title={t('paySso')} hint={t('paySsoSettingHint')}
               note={<PolicySwitch on={values.sso_enabled} onChange={(on) => set('sso_enabled', on)} />}
             >
               {!values.sso_enabled && offNote(t('paySsoOffNote'))}
@@ -135,7 +157,7 @@ const PayrollSettingPage = () => {
               <Field label={t('paySsoCap')} hint={t('paySsoCapHint')}>{money('sso_salary_cap', !values.sso_enabled)}</Field>
             </FormStep>
 
-            <FormStep no={2} done={values.deduct_absent || values.deduct_late} title={t('payAttendanceDeduction')} hint={t('payAttendanceSettingHint')}>
+            <FormStep no={3} done={values.deduct_absent || values.deduct_late} title={t('payAttendanceDeduction')} hint={t('payAttendanceSettingHint')}>
               <PolicyRow on={values.deduct_absent} onChange={(on) => set('deduct_absent', on)} title={t('payDeductAbsent')} hint={t('payDeductAbsentHint')} />
               <PolicyRow on={values.deduct_late} onChange={(on) => set('deduct_late', on)} title={t('payDeductLate')} hint={t('payDeductLateHint')} />
               <Field label={t('payGrace')} hint={t('payGraceHint')}>
@@ -145,7 +167,7 @@ const PayrollSettingPage = () => {
               </Field>
             </FormStep>
 
-            <FormStep no={3} done title={t('payOtSetting')} hint={t('payOtSettingHint')}>
+            <FormStep no={4} done title={t('payOtSetting')} hint={t('payOtSettingHint')}>
               <Field label={t('payOtHoursPerDay')} hint={t('payOtHoursPerDayHint')}>
                 <NumberInput value={values.ot_hours_per_day} onChange={(v) => set('ot_hours_per_day', num(v))}
                   postfix={t('attHour')} min={1} max={24} step={0.5} disabled={!canEdit}
@@ -162,7 +184,7 @@ const PayrollSettingPage = () => {
             </FormStep>
           </div>
           <div className="pay-settings-col">
-            <FormStep no={4} done={values.tax_enabled && !taxLocked} title={t('payTaxBrackets')} hint={t('payTaxBracketsHint')}
+            <FormStep no={5} done={values.tax_enabled && !taxLocked} title={t('payTaxBrackets')} hint={t('payTaxBracketsHint')}
               note={!taxLocked && <PolicySwitch on={values.tax_enabled} onChange={(on) => set('tax_enabled', on)} />}
             >
               {taxLocked ? offNote(t('payTaxLockedNote')) : !values.tax_enabled && offNote(t('payTaxOffNote'))}
@@ -203,7 +225,7 @@ const PayrollSettingPage = () => {
               <Field label={t('payOtTaxFree')} hint={t('payOtTaxFreeHint')}>{money('ot_tax_free_salary', !taxActive)}</Field>
             </FormStep>
 
-            <FormStep no={5} done={values.advance_enabled} title={t('advMenu')} hint={t('advSettingHint')}
+            <FormStep no={6} done={values.advance_enabled} title={t('advMenu')} hint={t('advSettingHint')}
               note={<PolicySwitch on={values.advance_enabled} onChange={(on) => set('advance_enabled', on)} />}
             >
               {!values.advance_enabled && offNote(t('advOffNote'))}
@@ -219,7 +241,7 @@ const PayrollSettingPage = () => {
               </Field>
             </FormStep>
 
-            <FormStep no={6} done={!!values.budget_category_id} title={t('payBudgetLink')} hint={t('payBudgetLinkHint')}>
+            <FormStep no={7} done={!!values.budget_category_id} title={t('payBudgetLink')} hint={t('payBudgetLinkHint')}>
               <div className="is-wide">
                 <Field label={t('payBudgetCategory')} hint={t('payBudgetCategoryHint')}>
                   <SelectPicker block data={expenseCategories} value={values.budget_category_id} onChange={(v) => set('budget_category_id', v ?? null)}

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import moment from 'moment';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { formatNumber, getApi, postApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
@@ -105,6 +106,9 @@ export type PayrollAccount = {
 export type Payroll = {
   _uuid: number;
   period: string;
+  /** ຮອບຂອງໃບ (ວັນຕັດຮອບ) — null = ໃບເກົ່າ = ເດືອນປະຕິທິນ */
+  start_date?: string | null;
+  end_date?: string | null;
   workdays: number;
   status: number;
   employees: number;
@@ -162,6 +166,8 @@ export type PayrollSettings = {
   advance_max_installments: number;
   /** ໝວດລາຍຈ່າຍທີ່ເງິນເດືອນນັບເຂົ້າງົບປະມານ (null = ບໍ່ນັບ) */
   budget_category_id: number | null;
+  /** ວັນຕັດຮອບເງິນເດືອນ 1–30, 0 = ທ້າຍເດືອນ */
+  cutoff_day: number;
   updatedAt: string | null;
 };
 
@@ -199,6 +205,7 @@ export const lineDeductions = (l: Pick<PayrollLine, 'sso_employee' | 'tax' | 'ot
 export const usePayrolls = (year: number | null) => {
   const [rows, setRows] = useState<Payroll[]>([]);
   const [currentPeriod, setCurrentPeriod] = useState<string | null>(null);
+  const [cutoffDay, setCutoffDay] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
@@ -207,6 +214,7 @@ export const usePayrolls = (year: number | null) => {
       const res = await postApi('/payroll/fetch', year ? { year } : {});
       setRows(res.data?.data ?? []);
       setCurrentPeriod(res.data?.current_period ?? null);
+      setCutoffDay(Number(res.data?.cutoff_day) || 0);
     } catch (error) {
       console.error(error);
       Notific.error(getErrorMessage(error));
@@ -219,8 +227,75 @@ export const usePayrolls = (year: number | null) => {
     reload();
   }, [reload]);
 
-  return { rows, currentPeriod, loading, reload };
+  return { rows, currentPeriod, cutoffDay, loading, reload };
 };
+
+// ---- ຮອບເງິນເດືອນ (ສູດດຽວກັບ api hr/payCycle): ເງິນເດືອນເດືອນ M = ມື້ຖັດຈາກວັນຕັດຮອບຂອງ M-1 ຫາ ວັນຕັດຮອບຂອງ M ----
+const DAY = 'YYYY-MM-DD';
+
+/** ວັນສິ້ນຮອບຂອງເດືອນ — ວັນຕັດຮອບ 0 ຫຼື ເກີນຈຳນວນມື້ຂອງເດືອນ = ທ້າຍເດືອນ */
+export const cycleEndOf = (period: string, cutoff: number) => {
+  const first = moment(`${period}-01`, DAY);
+  const days = first.daysInMonth();
+  return first.date(cutoff > 0 && cutoff < days ? cutoff : days).format(DAY);
+};
+
+/**
+ * ຮອບຂອງເດືອນ: ໃບທີ່ມີແລ້ວ = ວັນທີຂອງມັນ (ໃບເກົ່າບໍ່ມີ = ເດືອນປະຕິທິນ); ຍັງບໍ່ສ້າງ = ສູດ ແຕ່ເລີ່ມຖັດຈາກວັນສິ້ນຮອບຂອງໃບເດືອນກ່ອນ (ຖ້າມີ)
+ */
+export const cycleOfPeriod = (period: string, cutoff: number, run?: Pick<Payroll, 'start_date' | 'end_date'> | null, previous?: Pick<Payroll, 'period' | 'end_date'> | null) => {
+  if (run) {
+    return {
+      start: run.start_date ?? `${period}-01`,
+      end: run.end_date ?? moment(`${period}-01`, DAY).endOf('month').format(DAY),
+    };
+  }
+  const before = moment(`${period}-01`, DAY).subtract(1, 'month').format('YYYY-MM');
+  const previousEnd = previous ? previous.end_date ?? moment(`${previous.period}-01`, DAY).endOf('month').format(DAY) : cycleEndOf(before, cutoff);
+  return { start: moment(previousEnd, DAY).add(1, 'day').format(DAY), end: cycleEndOf(period, cutoff) };
+};
+
+/** ຮອບເປັນເດືອນປະຕິທິນ (1 – ທ້າຍເດືອນ) ບໍ່ — ບໍ່ຕ້ອງບອກວັນທີ */
+export const isCalendarCycle = ({ start, end }: { start: string; end: string }) =>
+  start.endsWith('-01') && end === moment(start, DAY).endOf('month').format(DAY);
+
+/** ເດືອນເງິນເດືອນປັດຈຸບັນ + ຮອບ (GET /payroll/cycle) — store ກາງ ໂຫຼດເທື່ອດຽວ; ປ່ຽນວັນຕັດຮອບ = refreshPayrollCycle() */
+type CycleInfo = { current_period: string; cutoff_day: number; start: string; end: string };
+let cycleInfo: CycleInfo | null = null;
+let cycleRequest: Promise<void> | null = null;
+const cycleListeners = new Set<() => void>();
+const loadCycleInfo = () => {
+  cycleRequest ??= getApi('/payroll/cycle')
+    .then((res) => {
+      cycleInfo = res.data ?? null;
+      cycleListeners.forEach((notify) => notify());
+    })
+    .catch(() => {
+      cycleRequest = null;
+    });
+  return cycleRequest;
+};
+const subscribeCycle = (notify: () => void) => {
+  cycleListeners.add(notify);
+  if (!cycleInfo) void loadCycleInfo();
+  return () => {
+    cycleListeners.delete(notify);
+  };
+};
+export const usePayrollCycleInfo = () => useSyncExternalStore(subscribeCycle, () => cycleInfo);
+export const refreshPayrollCycle = () => {
+  cycleRequest = null;
+  void loadCycleInfo();
+};
+/**
+ * "ເດືອນນີ້" ຂອງໜ້າການເຂົ້າວຽກ / OT = ເງິນເດືອນເດືອນປັດຈຸບັນ (ຫຼັງວັນຕັດຮອບ = ເດືອນຖັດໄປ ເພາະມື້ນີ້ຢູ່ໃນຮອບນັ້ນ);
+ * ກ່ອນໂຫຼດ = ເດືອນປະຕິທິນ
+ */
+export const usePayrollCurrentPeriod = () => usePayrollCycleInfo()?.current_period ?? moment().format('YYYY-MM');
+
+/** "26/11 – 25/12/2026" (ຂ້າມປີ = ໃສ່ປີທັງສອງ) */
+export const cycleText = ({ start, end }: { start: string; end: string }) =>
+  `${moment(start, DAY).format(start.slice(0, 4) === end.slice(0, 4) ? 'DD/MM' : 'DD/MM/YYYY')} – ${moment(end, DAY).format('DD/MM/YYYY')}`;
 
 /** accounting = ບັນຊີເປີດເບິ່ງ (GET /accounting/payroll/:id — ສະເພາະໃບທີ່ສົ່ງມາ / ຈ່າຍແລ້ວ) */
 export const usePayroll = (id: number, accounting = false) => {

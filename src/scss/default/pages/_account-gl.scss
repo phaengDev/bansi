@@ -522,7 +522,29 @@
   .acc-gl-range { width: 230px; }
 }
 
-.acc-gl-source-filter { margin-bottom: 12px; }
+// ກັ່ນຕາມປະເພດເອກະສານ (ສະເພາະປະເພດທີ່ມີໃນຊ່ວງ + ຈຳນວນ) — ຂຶ້ນແຖວໃໝ່ແທນການບີບຕົວອັກສອນ
+.acc-type-chips.acc-gl-source-filter {
+  flex-wrap: wrap;
+  gap: 6px 6px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  overflow: visible;
+  background: #f6f9fb;
+  border: 1px solid #e3eaf0;
+  border-radius: 12px;
+
+  .acc-type-chip {
+    padding: 5px 10px 5px 9px;
+
+    i { font-size: 11px; color: var(--tone-b); opacity: 0.9; }
+    &.is-violet { --tone-a: #7c5cf0; --tone-b: #5b3fc4; --tone-soft: #efeafe; }
+    &.is-emerald { --tone-a: #12a06c; --tone-b: #0b7a52; --tone-soft: #e3f7ee; }
+    &.is-coral { --tone-a: #e5484d; --tone-b: #c4343a; --tone-soft: #fdecec; }
+    &.is-sky { --tone-a: #1d8fd6; --tone-b: #1d7fc4; --tone-soft: #e6f2fb; }
+    &.is-gold { --tone-a: #e0a43a; --tone-b: #a8620a; --tone-soft: #fff4dc; }
+    &.is-slate { --tone-a: #64748b; --tone-b: #475569; --tone-soft: #eef2f6; }
+  }
+}
 
 .acc-gl-entries {
   display: grid;

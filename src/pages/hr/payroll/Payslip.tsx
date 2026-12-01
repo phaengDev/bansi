@@ -5,10 +5,10 @@ import { useT } from '../../../context/LanguageContext';
 import { hoursText, minutesText, periodLabel } from '../attendance/attendanceApi';
 import type { Company } from '../hrApi';
 import { printElementByFrame } from '../../../utils/Print';
-import { kip, lineDeductions, segmentsText, type Payroll, type PayrollLine } from './payrollApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, kip, lineDeductions, segmentsText, type Payroll, type PayrollLine } from './payrollApi';
 
 /** ສິ່ງທີ່ສະລິບໃຊ້ຈາກໃບເງິນເດືອນ — ເດືອນ ແລະ ວັນຈ່າຍ (ສະລິບຂອງຕົນເອງ / ຄາດຄະເນ ບໍ່ມີໃບເຕັມ) */
-type SlipPayroll = Pick<Payroll, 'period' | 'pay_date'>;
+type SlipPayroll = Pick<Payroll, 'period' | 'pay_date' | 'start_date' | 'end_date'>;
 /** ບໍລິສັດຫົວສະລິບ — ຊື່ + ໂລໂກ້ */
 type SlipCompany = Pick<Company, 'name_la' | 'name_en' | 'logo_url'>;
 
@@ -43,7 +43,11 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
           </span>
           <em>
             <b>{t('paySlip')}</b>
-            <small>{periodLabel(payroll.period)}{payroll.pay_date ? ` · ${t('payPaidOn')} ${moment(payroll.pay_date).format('DD/MM/YYYY')}` : ''}</small>
+            <small>
+              {periodLabel(payroll.period)}
+              {!isCalendarCycle(cycleOfPeriod(payroll.period, 0, payroll)) && ` (${cycleText(cycleOfPeriod(payroll.period, 0, payroll))})`}
+              {payroll.pay_date ? ` · ${t('payPaidOn')} ${moment(payroll.pay_date).format('DD/MM/YYYY')}` : ''}
+            </small>
           </em>
         </header>
         <section className="pay-slip-person">

@@ -35,7 +35,8 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
       const res = await postApi('/journal-entry/fetch', {
         start_date: moment(dates[0]).format('YYYY-MM-DD'),
         end_date: moment(dates[1]).format('YYYY-MM-DD'),
-        source_type: source || undefined,
+        // ທັງຊ່ວງວັນທີ ແລ້ວກັ່ນຕາມປະເພດຢູ່ໜ້າເວັບ — ນັບຈຳນວນແຕ່ລະປະເພດໄດ້ ແລະ ປ່ຽນປະເພດບໍ່ຕ້ອງໂຫຼດໃໝ່
+        source_type: manualOnly ? 'MANUAL' : undefined,
         keyword: keyword.trim() || undefined,
       });
       setEntries(res.data?.data ?? []);
@@ -46,7 +47,7 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
     } finally {
       setLoading(false);
     }
-  }, [dates, source, keyword]);
+  }, [dates, manualOnly, keyword]);
 
   useEffect(() => {
     const timer = window.setTimeout(load, keyword ? 300 : 0);
@@ -67,7 +68,7 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
 
   const exportRows = () => {
     const col = { date: t('date'), no: t('glEntryNumber'), src: t('glSource'), code: t('glAccountCode'), acc: t('glAccount'), desc: t('detail'), dr: t('glDebit'), cr: t('glCredit') };
-    exportExcel(entries.flatMap((e) => e.lines.map((l) => ({
+    exportExcel(shown.flatMap((e) => e.lines.map((l) => ({
       [col.date]: moment(e.entry_date).format('DD/MM/YYYY'),
       [col.no]: e.entry_number,
       [col.src]: t(SOURCES[e.source_type]?.label ?? e.source_type),
@@ -81,21 +82,27 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
 
   if (notReady) return <GlNotReady />;
 
-  const total = entries.reduce((n, e) => n + (Number(e.total_debit) || 0), 0);
-  const sourceKeys = manualOnly ? [] : ['', ...Object.keys(SOURCES).filter((k) => k !== 'CLOSING')];
+  const shown = source ? entries.filter((e) => e.source_type === source) : entries;
+  const total = shown.reduce((n, e) => n + (Number(e.total_debit) || 0), 0);
+  // ກັ່ນຕາມປະເພດ: ສະເພາະປະເພດທີ່ມີໃນຊ່ວງນີ້ (ລຽງຕາມລາຍການປະເພດ) + ຈຳນວນ; ປະເພດທີ່ເລືອກໄວ້ຢູ່ສະເໝີ (ກົດອອກໄດ້)
+  const counts = entries.reduce((map, e) => map.set(e.source_type, (map.get(e.source_type) ?? 0) + 1), new Map<string, number>());
+  const sourceKeys = manualOnly ? [] : [
+    ...Object.keys(SOURCES).filter((k) => counts.has(k) || k === source),
+    ...[...counts.keys()].filter((k) => !SOURCES[k]),
+  ];
 
   return (
     <div className="acs-page acc-gl">
       <div className="acc-gl-journal-bar">
         <div className="acs-stats">
-          <span><b>{entries.length}</b> {t('glEntries')}</span>
+          <span><b>{shown.length}</b> {t('glEntries')}</span>
           <span className="is-green"><b>{money(total)}</b> LAK</span>
         </div>
         <DateRangePicker className="acc-gl-range" format="dd/MM/yyyy" character=" – " cleanable={false} value={dates}
           onChange={(value) => value && setDates(value as [Date, Date])} placement="bottomEnd"
         />
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('glSearchEntry')} />
-        <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!entries.length}>
+        <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!shown.length}>
           <i className="fa-solid fa-file-excel" /> Excel
         </button>
         <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setAdding(true)}>
@@ -103,13 +110,16 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
         </button>
       </div>
 
-      {sourceKeys.length > 0 && (
-        <div className="acc-type-segment acc-gl-source-filter" role="tablist">
+      {(sourceKeys.length > 1 || !!source) && (
+        <div className="acc-type-chips acc-gl-source-filter" role="tablist" aria-label={t('glSource')}>
+          <button type="button" role="tab" aria-selected={!source} className={`acc-type-chip${!source ? ' is-active' : ''}`} onClick={() => setSource('')}>
+            <i className="fa-solid fa-layer-group" /> {t('all')} <em>{entries.length}</em>
+          </button>
           {sourceKeys.map((k) => (
-            <button key={k || 'all'} type="button" role="tab" aria-selected={source === k} className={source === k ? 'is-active' : ''}
-              onClick={() => setSource(k)}
+            <button key={k} type="button" role="tab" aria-selected={source === k} className={`acc-type-chip ${SOURCES[k]?.tone ?? ''}${source === k ? ' is-active' : ''}`}
+              onClick={() => setSource(source === k ? '' : k)}
             >
-              {k ? t(SOURCES[k].label) : t('all')}
+              <i className={`fa-solid ${SOURCES[k]?.icon ?? 'fa-circle-dot'}`} /> {SOURCES[k] ? t(SOURCES[k].label) : k} <em>{counts.get(k) ?? 0}</em>
             </button>
           ))}
         </div>
@@ -117,14 +127,14 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
 
       {loading && !entries.length ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
-      ) : !entries.length ? (
+      ) : !shown.length ? (
         <div className="acc-class-empty">
           <i className="fa-solid fa-book-open" />
           <p>{t('rpEmpty')}</p>
         </div>
       ) : (
         <div className={`acc-gl-entries${loading ? ' is-refreshing' : ''}`}>
-          {entries.map((e) => {
+          {shown.map((e) => {
             const reversed = !!e.reversed_by;
             const isReversal = !!e.reversal_of;
             return (

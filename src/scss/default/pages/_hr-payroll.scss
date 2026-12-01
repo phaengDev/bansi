@@ -2700,3 +2700,50 @@ div.acc-sub-pick > .rs-form-stack.rs-form-stack-fluid {
 
   i { margin-top: 3px; }
 }
+
+// ---- ຮອບເງິນເດືອນ (ວັນຕັດຮອບ) ----
+.pay-cycle-example {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  color: #3d5266;
+  background: #f4f8fb;
+  border: 1px dashed #c9d8e4;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  > i { margin-top: 3px; color: #1d7fc4; }
+  b { color: #14314d; }
+  small { display: block; color: #7b8a97; font-size: 11.5px; }
+}
+
+.pay-book-head .pay-book-cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #1d5f99;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.acc-desk-cycle { color: #6b7f90; font-size: 12px; font-weight: 600; }
+
+// ຮອບເງິນເດືອນຂອງເດືອນທີ່ເບິ່ງ (ໜ້າການເຂົ້າວຽກ / OT) — ສະເພາະເມື່ອບໍ່ແມ່ນເດືອນປະຕິທິນ
+.att-cycle-chip {
+  display: inline-flex;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  color: #1d5f99;
+  background: #e8f2fb;
+  border: 1px solid #bfd9f1;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}

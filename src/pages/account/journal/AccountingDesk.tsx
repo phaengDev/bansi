@@ -11,7 +11,7 @@ import {
   type DeskTab, type PendingAdvance, type PendingPayroll, type PendingRepayment,
 } from '../accountingPending';
 import { periodLabel } from '../../hr/attendance/attendanceApi';
-import { kip } from '../../hr/payroll/payrollApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, kip } from '../../hr/payroll/payrollApi';
 import { advanceApi } from '../../hr/payroll/advanceApi';
 import { AdvancePayModal, ConfirmRepaymentModal } from '../../hr/payroll/advanceKit';
 import PayrollPayModal from '../../hr/payroll/PayrollPayModal';
@@ -140,7 +140,7 @@ const AccountingDesk = () => {
                   <li key={p._uuid}>
                     <span className="acc-desk-item-icon is-violet"><i className="fa-solid fa-money-check-dollar" /></span>
                     <span className="acc-desk-item-text">
-                      <b>{t('accountAppPayroll')} {periodLabel(p.period)}</b>
+                      <b>{t('accountAppPayroll')} {periodLabel(p.period)}{!isCalendarCycle(cycleOfPeriod(p.period, 0, p)) && <small className="acc-desk-cycle"> · {cycleText(cycleOfPeriod(p.period, 0, p))}</small>}</b>
                       <small>
                         {p.employees} {t('hrPeople')} · {t('payGross')} {kip(p.total_gross)} · {t('payTax')} {kip(p.total_tax)} · {t('paySso')} {kip(p.total_sso_employee + p.total_sso_employer)}
                         {p.total_advance_deduction > 0 && <> · {t('payAdvanceShort')} {kip(p.total_advance_deduction)}</>}

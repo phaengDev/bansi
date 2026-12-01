@@ -8,6 +8,7 @@ import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { dayLabel, editableState, periodLabel, usePostData, type AttendanceEmployee, type EmployeeMonthData } from './attendanceApi';
+import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import { AttendanceDayTable, AttendanceSummary, planFormProps } from './attendanceKit';
 import AttendanceForm from './AttendanceForm';
 
@@ -51,6 +52,8 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
 
   const s = data?.summary;
   const canChange = !!data && !data.locked && canEdit;
+  /** ມື້ທີ່ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ ແກ້ບໍ່ໄດ້ (ຮອບບໍ່ກົງກັບເດືອນທີ່ເບິ່ງ — ປ່ຽນວັນຕັດຮອບ) */
+  const dayOpen = (day: { locked?: boolean }) => canChange && !day.locked;
 
   return (
     <Drawer open onClose={onClose} size="md" placement="right" className="acc-stmt-drawer att-drawer">
@@ -59,7 +62,10 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
           <HrAvatar url={employee.profile_url} name={employee.first_name} />
           <span className="acc-stmt-title">
             <Drawer.Title>{fullName(employee)}</Drawer.Title>
-            <small>{employee.emp_code}{employee.department ? ` · ${employee.department.depart_name}` : ''} · {periodLabel(period)}</small>
+            <small>
+              {employee.emp_code}{employee.department ? ` · ${employee.department.depart_name}` : ''} · {periodLabel(period)}
+              {data?.start && data.end && !isCalendarCycle({ start: data.start, end: data.end }) && ` (${cycleText({ start: data.start, end: data.end })})`}
+            </small>
           </span>
         </div>
       </Drawer.Header>
@@ -69,15 +75,16 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
         ) : (
           <div className={`att-drawer-body${loading ? ' is-refreshing' : ''}`}>
             {data.locked && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLocked')}</p>}
+            {!data.locked && data.days.some((d) => d.locked) && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLockedPartial')}</p>}
             <AttendanceSummary summary={s} />
             <AttendanceDayTable days={data.days} grace={data.grace} focusDate={focusDate} focusRef={focusRef}
-              onRowClick={(day) => (canChange && editableState(day.state) ? () => setEditing(day) : null)}
+              onRowClick={(day) => (dayOpen(day) && editableState(day.state) ? () => setEditing(day) : null)}
               actions={(day) => (
                 <>
-                  <button type="button" className="acc-gl-act" disabled={!(canChange && editableState(day.state))} title={t(day.record ? 'edit' : 'attAdd')} onClick={() => setEditing(day)}>
+                  <button type="button" className="acc-gl-act" disabled={!(dayOpen(day) && editableState(day.state))} title={t(day.record ? 'edit' : 'attAdd')} onClick={() => setEditing(day)}>
                     <i className={`fa-solid ${day.record ? 'fa-pen' : 'fa-plus'}`} />
                   </button>
-                  <button type="button" className="acc-gl-act is-danger" disabled={!day.record || !canDelete || data.locked} title={t('delete')} onClick={() => remove(day)}>
+                  <button type="button" className="acc-gl-act is-danger" disabled={!day.record || !canDelete || data.locked || !!day.locked} title={t('delete')} onClick={() => remove(day)}>
                     <i className="fa-solid fa-trash" />
                   </button>
                 </>

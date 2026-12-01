@@ -10,7 +10,7 @@ import ExpenseSubPicker, { EMPTY_PICK, type SubPick } from '../../account/journa
 import { runSave } from '../../account/setting/settingApi';
 import { periodLabel } from '../attendance/attendanceApi';
 import { LakAccountSelect, useLakAccounts } from './LakAccountSelect';
-import { kip, type Payroll } from './payrollApi';
+import { cycleOfPeriod, kip, type Payroll } from './payrollApi';
 
 /**
  * ຈ່າຍເງິນເດືອນ — ເລືອກບັນຊີເງິນຄັງສະກຸນກີບ (ຍອດໃຊ້ໄດ້ຕ້ອງພໍ) ແລະ ວັນທີຈ່າຍ. ບັນທຶກແລ້ວ: ເງິນອອກຈາກບັນຊີ +
@@ -18,7 +18,7 @@ import { kip, type Payroll } from './payrollApi';
  * ໃຫ້ເຫັນໃນໜ້າລາຍຈ່າຍ / ລາຍງານ — ບໍ່ຫັກເງິນ ຫຼື ລົງບັນຊີຊ້ຳ. ຄ່າຕັ້ງຕົ້ນ = ຕາມການຈ່າຍເທື່ອກ່ອນ
  */
 /** ຍອດລວມທີ່ຟອມຈ່າຍໃຊ້ — ໃບເງິນເດືອນເຕັມ ຫຼື ລາຍການໃນກ່ອງ "ລໍຖ້າບັນຊີ" */
-export type PayrollTotals = Pick<Payroll, '_uuid' | 'period' | 'employees' | 'total_net' | 'total_gross' | 'total_tax'
+export type PayrollTotals = Pick<Payroll, '_uuid' | 'period' | 'start_date' | 'end_date' | 'employees' | 'total_net' | 'total_gross' | 'total_tax'
   | 'total_sso_employee' | 'total_sso_employer' | 'total_other_deduction' | 'total_advance_deduction'>;
 
 const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals; onClose: () => void; onPaid: (payroll: Payroll) => void }) => {
@@ -26,8 +26,10 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
   const [saving, setSaving] = useState(false);
   const accounts = useLakAccounts();
   const [accountId, setAccountId] = useState<number | null>(null);
-  const periodStart = moment(`${payroll.period}-01`);
-  const periodEnd = periodStart.clone().endOf('month');
+  // ຮອບຂອງໃບ (ວັນຕັດຮອບ) — ໃບເກົ່າບໍ່ມີວັນທີ = ເດືອນປະຕິທິນ
+  const cycle = cycleOfPeriod(payroll.period, 0, payroll);
+  const periodStart = moment(cycle.start);
+  const periodEnd = moment(cycle.end);
   const [date, setDate] = useState<Date>(() => (moment().isBefore(periodStart) ? periodStart.toDate() : new Date()));
   const [description, setDescription] = useState(`${t('payPaySalary')} ${periodLabel(payroll.period)}`);
   const [record, setRecord] = useState(false);
@@ -57,8 +59,8 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
 
   const account = accounts.find((a) => a._uuid === accountId);
   const after = account ? account.balance_treasury - payroll.total_net : null;
-  /** ຈ່າຍຫຼັງສິ້ນເດືອນ → ລາຍຈ່າຍລົງວັນສິ້ນເດືອນ (ເງິນເດືອນຄ້າງຈ່າຍ) ແລ້ວຈ່າຍລ້າງໃນວັນທີຈ່າຍ */
-  const accrued = moment(date).isAfter(periodEnd, 'day') && payroll.total_net > 0;
+  /** ຈ່າຍໃນເດືອນຫຼັງວັນສິ້ນຮອບ → ລາຍຈ່າຍລົງວັນສິ້ນຮອບ (ເງິນເດືອນຄ້າງຈ່າຍ) ແລ້ວຈ່າຍລ້າງໃນວັນທີຈ່າຍ (api glPosting.postPayroll) */
+  const accrued = moment(date).format('YYYY-MM') > periodEnd.format('YYYY-MM') && payroll.total_net > 0;
 
   const submit = async () => {
     if (!accountId) return Notific.warning('payPickAccount');

@@ -5,11 +5,12 @@ import { exportExcel } from '../../../utils/exportHelpers';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
+import { usePayrollCurrentPeriod } from '../payroll/payrollApi';
 import {
-  DAY_STATES, minutesText, periodLabel, toPeriod, usePostData,
+  DAY_STATES, minutesText, periodLabel, usePostData,
   type AttendanceEmployee, type DayState, type MonthlyData,
 } from './attendanceApi';
-import { MonthStepper, StateLegend } from './attendanceKit';
+import { CycleChip, MonthStepper, StateLegend } from './attendanceKit';
 import AttendanceEmployeeDrawer from './AttendanceEmployeeDrawer';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
@@ -22,8 +23,10 @@ const LEGEND: DayState[] = ['present', 'late', 'absent', 'leave', 'unpaid', 'off
  */
 const AttendanceMonthly = () => {
   const t = useT();
-  const current = toPeriod(new Date());
-  const [period, setPeriod] = useState(current);
+  // ເດືອນ = ຮອບເງິນເດືອນ: ຫຼັງວັນຕັດຮອບ ມື້ນີ້ຢູ່ເດືອນຖັດໄປ — ຍັງບໍ່ເລືອກເອງ = ເດືອນເງິນເດືອນປັດຈຸບັນ
+  const current = usePayrollCurrentPeriod();
+  const [picked, setPeriod] = useState<string | null>(null);
+  const period = picked ?? current;
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [viewing, setViewing] = useState<{ employee: AttendanceEmployee; date?: string } | null>(null);
@@ -66,7 +69,8 @@ const AttendanceMonthly = () => {
     <div className="acc-rp att-page">
       <div className="acc-rp-filters">
         <div className="acc-rp-filter-row">
-          <MonthStepper period={period} onChange={setPeriod} />
+          <MonthStepper period={period} onChange={setPeriod} current={current} />
+          <CycleChip start={data?.start} end={data?.end} />
           <BranchFilter value={branch} onChange={setBranch} />
           <DepartmentFilter departments={departments} value={department} onChange={setDepartment} width={260} />
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
@@ -78,6 +82,7 @@ const AttendanceMonthly = () => {
       </div>
 
       {data?.locked && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLocked')}</p>}
+      {!data?.locked && !!data?.locked_dates?.length && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLockedPartial')}</p>}
 
       {!data ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>

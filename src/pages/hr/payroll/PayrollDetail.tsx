@@ -11,7 +11,7 @@ import { useT } from '../../../context/LanguageContext';
 import { minutesText, periodLabel } from '../attendance/attendanceApi';
 import {
   lineAdditions,
-  DRAFT, MODE_POLICY, SUBMITTED, accountText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
+  DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
 } from './payrollApi';
 import { useIsAccounting } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
@@ -276,6 +276,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
           <h3>{title} <PayrollStatusPill status={data.status} /></h3>
           <small>
             {data.employees} {t('hrPeople')} · {data.workdays} {t('attWorkdays')}
+            {` · ${t('payCycle')} ${cycleText(cycleOfPeriod(data.period, 0, data))}`}
             {data.number && ` · ${data.number}`}
           </small>
         </span>

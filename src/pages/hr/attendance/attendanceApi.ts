@@ -127,6 +127,11 @@ export type DailyData = ScheduleLookups & {
 export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[] };
 export type MonthlyData = ScheduleLookups & {
   period: string;
+  /** ຮອບເງິນເດືອນຂອງເດືອນ (ວັນຕັດຮອບ) — ມື້ຫຼັງວັນຕັດຮອບຢູ່ເດືອນຖັດໄປ */
+  start?: string;
+  end?: string;
+  /** ມື້ທີ່ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ (ແກ້ບໍ່ໄດ້) */
+  locked_dates?: string[];
   today: string;
   work_start: string;
   work_end: string;
@@ -140,6 +145,9 @@ export type MonthlyData = ScheduleLookups & {
 
 export type EmployeeMonthData = ScheduleLookups & {
   period: string;
+  start?: string;
+  end?: string;
+  /** ທຸກມື້ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */
   locked: boolean;
   employee: AttendanceEmployee;
   work_start: string;
@@ -147,7 +155,8 @@ export type EmployeeMonthData = ScheduleLookups & {
   break_start: string | null;
   break_end: string | null;
   grace: number;
-  days: (DayInfo & { state: DayState; record: AttendanceRecord | null; plan?: DayPlanRef })[];
+  /** locked = ມື້ນີ້ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */
+  days: (DayInfo & { state: DayState; record: AttendanceRecord | null; plan?: DayPlanRef; locked?: boolean })[];
   summary: MonthStats;
 };
 
@@ -256,6 +265,9 @@ export type OvertimeSummary = {
 
 export type OvertimeData = {
   period: string;
+  /** ຮອບເງິນເດືອນຂອງເດືອນ (ວັນຕັດຮອບ) */
+  start?: string;
+  end?: string;
   /** ເດືອນນີ້ຈ່າຍເງິນເດືອນແລ້ວ — ບັນທຶກ/ແກ້ບໍ່ໄດ້ */
   paid: boolean;
   data: Overtime[];

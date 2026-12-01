@@ -7,7 +7,9 @@ import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { ListState } from '../../account/setting/settingKit';
 import { periodLabel } from '../attendance/attendanceApi';
-import { PAID, SUBMITTED, accountText, employeeDeductions, kip, payrollState, usePayrolls, type Payroll } from './payrollApi';
+import {
+  PAID, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, kip, payrollState, usePayrolls, type Payroll,
+} from './payrollApi';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { useDateNames } from '../../../utils/dateNames';
 
@@ -26,6 +28,7 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const { monthName } = useDateNames();
   const state = payrollState(run.status);
   const paid = state.key === 'paid';
+  const cycle = cycleOfPeriod(run.period, 0, run);
   const deductions = employeeDeductions(run);
   return (
     <button type="button" className={`pay-book is-${state.key}`} onClick={onOpen}
@@ -38,6 +41,7 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
         <small>{t('payBook')}</small>
         <b>{monthName(run.period)}</b>
         <em>{run.employees} {t('hrPeople')} · {run.workdays} {t('attWorkdays')}</em>
+        {!isCalendarCycle(cycle) && <em className="pay-book-cycle"><i className="fa-regular fa-calendar" /> {cycleText(cycle)}</em>}
       </span>
       <span className="pay-book-lines">
         <BookLine label={t('payGross')} amount={kip(run.total_gross)} />
@@ -77,12 +81,14 @@ type MonthCell = { period: string; run?: Payroll; kind?: PageKind };
  * ພາບລວມປີ — ຕົວເລກລວມຂອງປີ, ກຣາບແທ່ງສຸດທິ 12 ເດືອນ (ຈ່າຍແລ້ວ = ຂຽວ, ຮ່າງ = ສົ້ມລາຍ, ຍັງບໍ່ສ້າງ = ເສັ້ນປະ)
  * ແລະ ຕາຕະລາງລາຍເດືອນ + ລວມ. ກົດເດືອນທີ່ມີ = ເປີດລາຍລະອຽດ; ເດືອນທີ່ສ້າງໄດ້ = ປຸ່ມສ້າງ
  */
-const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
+const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: {
   year: number;
   months: MonthCell[];
   creating: string | null;
   onOpen: (id: number) => void;
   onCreate: (period: string) => void;
+  /** ຮອບຂອງເດືອນ (ວັນຕັດຮອບ) */
+  cycleOf: (period: string) => { start: string; end: string };
 }) => {
   const t = useT();
   const { monthName } = useDateNames();
@@ -95,7 +101,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
 
   /** ປຸ່ມ/ສະຖານະຂອງເດືອນທີ່ບໍ່ມີເງິນເດືອນ */
   const emptyAction = (cell: MonthCell) => {
-    if (cell.kind === 'upcoming') return <span className="pay-yr-muted"><i className="fa-solid fa-lock" /> {t('payOpensOn')} {moment(`${cell.period}-01`).format('DD/MM')}</span>;
+    if (cell.kind === 'upcoming') return <span className="pay-yr-muted"><i className="fa-solid fa-lock" /> {t('payOpensOn')} {moment(cycleOf(cell.period).start).format('DD/MM')}</span>;
     if (cell.kind) {
       return (
         <button type="button" className="acc-rp-btn is-primary" disabled={!canCreate || creating === cell.period} onClick={() => onCreate(cell.period)}>
@@ -205,7 +211,10 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
                 const deductions = employeeDeductions(run);
                 return (
                   <tr key={cell.period} className="is-click" onClick={() => onOpen(run._uuid)}>
-                    <td><b>{monthName(cell.period)}</b><small>{run.workdays} {t('attWorkdays')}</small></td>
+                    <td>
+                      <b>{monthName(cell.period)}</b>
+                      <small>{run.workdays} {t('attWorkdays')}{!isCalendarCycle(cycleOf(cell.period)) && <> · {cycleText(cycleOf(cell.period))}</>}</small>
+                    </td>
                     <td>
                       <span className={`pay-yr-pill is-${state.key}`}>
                         <i className={`fa-solid ${state.icon}`} /> {t(state.label)}
@@ -248,9 +257,15 @@ const PAGE_LABEL: Record<PageKind, string> = { upcoming: 'payUpcomingMonth', cur
 
 /**
  * ໜ້າເປົ່າຂອງເດືອນທີ່ຍັງບໍ່ໄດ້ສ້າງ — ກົດສ້າງ = ຄິດເງິນເດືອນຂອງເດືອນນັ້ນ ແລ້ວເປີດລາຍລະອຽດ.
- * upcoming = ເດືອນໜ້າ: ສະແດງລໍຖ້າໄວ້ ແຕ່ສ້າງບໍ່ໄດ້ຈົນຮອດວັນທີ 1 ຂອງເດືອນນັ້ນ
+ * upcoming = ເດືອນໜ້າ: ສະແດງລໍຖ້າໄວ້ ແຕ່ສ້າງບໍ່ໄດ້ຈົນຮອດມື້ທຳອິດຂອງຮອບ (ຫຼັງວັນຕັດຮອບ)
  */
-const NewMonthPage = ({ period, kind, busy, onCreate }: { period: string; kind: PageKind; busy: boolean; onCreate: () => void }) => {
+const NewMonthPage = ({ period, cycle, kind, busy, onCreate }: {
+  period: string;
+  cycle: { start: string; end: string };
+  kind: PageKind;
+  busy: boolean;
+  onCreate: () => void;
+}) => {
   const t = useT();
   const { monthName } = useDateNames();
   const upcoming = kind === 'upcoming';
@@ -259,11 +274,11 @@ const NewMonthPage = ({ period, kind, busy, onCreate }: { period: string; kind: 
       <span className="pay-book-head">
         <small>{t(PAGE_LABEL[kind])}</small>
         <b>{monthName(period)}</b>
-        <em>{periodLabel(period)}</em>
+        <em>{isCalendarCycle(cycle) ? periodLabel(period) : cycleText(cycle)}</em>
       </span>
       <span className="pay-book-new">
         <span className="pay-book-plus"><i className={`fa-solid ${upcoming ? 'fa-hourglass-half' : 'fa-plus'}`} /></span>
-        <small>{upcoming ? `${t('payOpensOn')} ${moment(`${period}-01`).format('DD/MM/YYYY')}` : t('payNewMonthHint')}</small>
+        <small>{upcoming ? `${t('payOpensOn')} ${moment(cycle.start).format('DD/MM/YYYY')}` : t('payNewMonthHint')}</small>
         <button type="button" className="acc-rp-btn is-primary" disabled={upcoming || !canCreate || busy} onClick={onCreate}>
           <i className={`fa-solid ${busy ? 'fa-spinner fa-spin' : upcoming ? 'fa-lock' : 'fa-money-check-dollar'}`} /> {t('payCreate')}
         </button>
@@ -282,7 +297,10 @@ const PayrollList = ({ onOpen }: { onOpen: (id: number) => void }) => {
   const [year, setYear] = useState(thisYear);
   const [creating, setCreating] = useState<string | null>(null);
   const [view, setView] = useSavedView('payrollView', VIEWS, 'book');
-  const { rows, currentPeriod, loading } = usePayrolls(year);
+  const { rows, currentPeriod, cutoffDay, loading } = usePayrolls(year);
+  /** ຮອບຂອງເດືອນ (ວັນຕັດຮອບ) — ໃບທີ່ມີ = ວັນທີຂອງມັນ, ເດືອນທີ່ຍັງບໍ່ສ້າງ = ສູດ ຕໍ່ຈາກໃບເດືອນກ່ອນ */
+  const cycleOf = (period: string) => cycleOfPeriod(period, cutoffDay, rows.find((r) => r.period === period),
+    rows.find((r) => r.period === moment(`${period}-01`).subtract(1, 'month').format('YYYY-MM')));
   const current = currentPeriod ?? moment().format('YYYY-MM');
   const previous = moment(`${current}-01`).subtract(1, 'month').format('YYYY-MM');
   const next = moment(`${current}-01`).add(1, 'month').format('YYYY-MM');
@@ -333,7 +351,7 @@ const PayrollList = ({ onOpen }: { onOpen: (id: number) => void }) => {
 
       <ListState loading={loading && !rows.length} empty={!rows.length && !pages.length} icon="fa-book">
         {view === 'year' ? (
-          <PayrollYearView year={year} creating={creating} onOpen={onOpen} onCreate={create}
+          <PayrollYearView year={year} creating={creating} onOpen={onOpen} onCreate={create} cycleOf={cycleOf}
             months={Array.from({ length: 12 }, (_, i) => {
               const period = `${year}-${String(i + 1).padStart(2, '0')}`;
               return timeline.find((c) => c.period === period) ?? { period };
@@ -343,7 +361,7 @@ const PayrollList = ({ onOpen }: { onOpen: (id: number) => void }) => {
         <div className="pay-books">
           {timeline.map((item) => (item.run
             ? <PayrollBook key={item.period} run={item.run} onOpen={() => onOpen(item.run!._uuid)} />
-            : <NewMonthPage key={item.period} period={item.period} kind={item.kind!} busy={creating === item.period} onCreate={() => create(item.period)} />
+            : <NewMonthPage key={item.period} period={item.period} cycle={cycleOf(item.period)} kind={item.kind!} busy={creating === item.period} onCreate={() => create(item.period)} />
           ))}
         </div>
         )}

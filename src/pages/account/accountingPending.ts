@@ -6,6 +6,9 @@ import { useIsAccounting } from './accountMenus';
 export type PendingPayroll = {
   _uuid: number;
   period: string;
+  /** ຮອບຂອງໃບ (ວັນຕັດຮອບ) — null = ເດືອນປະຕິທິນ */
+  start_date: string | null;
+  end_date: string | null;
   employees: number;
   total_net: number;
   total_gross: number;

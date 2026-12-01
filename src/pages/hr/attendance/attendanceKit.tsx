@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { DatePicker, TimePicker } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
+import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import {
   DAY_STATES, minutesText, toPeriod, weekdayKey,
   type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type MonthStats,
@@ -67,16 +68,37 @@ export const StateLegend = ({ states }: { states: DayState[] }) => {
 /**
  * ເລືອກເດືອນ: ກ່ອນ / ປະຕິທິນເດືອນ / ຖັດໄປ + "ເດືອນນີ້" — ໃຊ້ຮ່ວມກັນທຸກໜ້າທີ່ເບິ່ງເປັນເດືອນ (ບໍ່ເລືອກເດືອນອະນາຄົດ)
  */
-/** ເລືອກເດືອນ ◀ MM/YYYY ▶ — future = ເລືອກເດືອນທີ່ຍັງບໍ່ຮອດໄດ້ (ຕາຕະລາງກະ ຈັດລ່ວງໜ້າ) */
-export const MonthStepper = ({ period, onChange, future = false }: { period: string; onChange: (period: string) => void; future?: boolean }) => {
+/**
+ * ຮອບເງິນເດືອນຂອງເດືອນທີ່ເບິ່ງ (ວັນຕັດຮອບ) — ສະແດງສະເພາະເມື່ອບໍ່ແມ່ນເດືອນປະຕິທິນ: ມື້ຫຼັງວັນຕັດຮອບຢູ່ເດືອນຖັດໄປ
+ * (ຂາດວຽກ / ມາຊ້າ / ລາພັກ / OT ຫັກ-ຈ່າຍໃນເງິນເດືອນເດືອນນັ້ນ)
+ */
+export const CycleChip = ({ start, end }: { start?: string; end?: string }) => {
   const t = useT();
-  const current = toPeriod(new Date());
+  if (!start || !end || isCalendarCycle({ start, end })) return null;
+  return (
+    <span className="att-cycle-chip" title={t('payCycleNextMonth')}>
+      <i className="fa-regular fa-calendar" /> {t('payCycle')} {cycleText({ start, end })}
+    </span>
+  );
+};
+
+/**
+ * ເລືອກເດືອນ ◀ MM/YYYY ▶ — future = ເລືອກເດືອນທີ່ຍັງບໍ່ຮອດໄດ້ (ຕາຕະລາງກະ ຈັດລ່ວງໜ້າ);
+ * current = "ເດືອນນີ້" ແລະ ເດືອນສຸດທ້າຍທີ່ເລືອກໄດ້ (ໜ້າທີ່ເບິ່ງຕາມຮອບເງິນເດືອນ ສົ່ງເດືອນເງິນເດືອນປັດຈຸບັນ — ຫຼັງວັນຕັດຮອບ = ເດືອນຖັດໄປ)
+ */
+export const MonthStepper = ({ period, onChange, future = false, current = toPeriod(new Date()) }: {
+  period: string;
+  onChange: (period: string) => void;
+  future?: boolean;
+  current?: string;
+}) => {
+  const t = useT();
   const shift = (months: number) => onChange(moment(`${period}-01`).add(months, 'month').format('YYYY-MM'));
   return (
     <div className="att-nav">
       <button type="button" className="acc-rp-btn" aria-label={t('previous')} onClick={() => shift(-1)}><i className="fa-solid fa-chevron-left" /></button>
       <DatePicker value={moment(`${period}-01`).toDate()} format="MM/yyyy" cleanable={false} oneTap className="att-nav-picker"
-        shouldDisableDate={(d) => !future && moment(d).isAfter(moment(), 'month')} onChange={(d) => d && onChange(toPeriod(d))}
+        shouldDisableDate={(d) => !future && toPeriod(d) > current} onChange={(d) => d && onChange(toPeriod(d))}
       />
       <button type="button" className="acc-rp-btn" aria-label={t('next')} disabled={!future && period >= current} onClick={() => shift(1)}><i className="fa-solid fa-chevron-right" /></button>
       {period !== current && <button type="button" className="acc-rp-btn" onClick={() => onChange(current)}>{t('attThisMonth')}</button>}
@@ -99,7 +121,7 @@ export const AttendanceSummary = ({ summary }: { summary: MonthStats }) => {
   );
 };
 
-export type AttendanceDay = DayInfo & { state: DayState; record: AttendanceRecord | null };
+export type AttendanceDay = DayInfo & { state: DayState; record: AttendanceRecord | null; /** ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */ locked?: boolean };
 
 /**
  * ທຸກມື້ຂອງເດືອນ: ວັນທີ (+ ວັນພັກ / ມື້ຂອງອາທິດ), ສະຖານະ (+ ໝາຍເຫດ), ເຂົ້າ, ອອກ, ມາຊ້າ/ອອກກ່ອນ.
