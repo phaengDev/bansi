@@ -478,6 +478,15 @@
   border-bottom: 1px solid #f3f5f8;
 
   &:last-child { border-bottom: 0; }
+
+  // ລາຍຮັບ-ລາຍຈ່າຍ: ແຖວຫົວຂອງປະເພດ (ບັນຊີຂອງທັງກຸ່ມ) ແລ້ວລາຍການຍ່ອຍຂອງມັນຢູ່ກ້ອງ (ເຍື້ອງເຂົ້າ)
+  &.is-group { margin-top: 6px; background: #f6f9fc; border-top: 1px solid #e8eef3; }
+  &.is-group:first-of-type { margin-top: 0; border-top: 0; }
+  &.is-group .acc-gl-map-text b { font-weight: 800; }
+  &.is-sub { padding-left: 44px; }
+  &.is-sub .acc-gl-map-icon { height: 26px; color: #8a9aa8; background: transparent; font-size: 12px; }
+  &.is-sub .acc-gl-map-text b { font-weight: 600; }
+
   &.is-dirty { background: #fffbea; }
 }
 
@@ -683,6 +692,7 @@
 
 @container (max-width: 860px) {
   .acc-gl-map-row { grid-template-columns: 36px minmax(0, 1fr); }
+  .acc-gl-map-row.is-sub { padding-left: 28px; }
   .acc-gl-map-arrow { display: none; }
   .acc-gl-map-picker { grid-column: 1 / -1; }
 }

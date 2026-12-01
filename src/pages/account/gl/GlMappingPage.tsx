@@ -10,6 +10,7 @@ import { GlNotReady, accountOptionLabel, useAccountOptions, useChartAccounts } f
 
 type Mapping = { source_type: string; source_key: string; account_id: number };
 type Category = { _uuid: number; type_code: string; type_name: string; typestatus: number; status: number };
+type SubCategory = { _uuid: number; category_id: number; name: string; sort: number; status: number };
 type Treasury = {
   _uuid: number;
   account_code?: string | null;
@@ -25,8 +26,9 @@ const keyOf = (type: string, key: string | number) => `${type}:${key}`;
 
 /**
  * ຜູກບັນຊີ — ບອກລະບົບວ່າເອກະສານແຕ່ລະແບບລົງບັນຊີໃດ:
- * ບົດບາດຂອງລະບົບ (ອາກອນ, ທຶນຍອດຍົກມາ, ບັນຊີເລີ່ມຕົ້ນ …), ປະເພດລາຍຮັບ-ລາຍຈ່າຍ ແລະ ບັນຊີເງິນຄັງ.
- * ອັນທີ່ບໍ່ຜູກ ໃຊ້ບັນຊີຂອງບົດບາດເລີ່ມຕົ້ນ (DEFAULT_*). ບັນທຶກເທື່ອດຽວທຸກອັນທີ່ປ່ຽນ
+ * ບົດບາດຂອງລະບົບ (ອາກອນ, ທຶນຍອດຍົກມາ, ບັນຊີເລີ່ມຕົ້ນ …), ລາຍການຍ່ອຍຂອງລາຍຮັບ-ລາຍຈ່າຍ ແລະ ບັນຊີເງິນຄັງ.
+ * ລາຍຮັບ-ລາຍຈ່າຍ: ຜູກທີ່ລາຍການຍ່ອຍ (ຕົວທີ່ເລືອກຕອນບັນທຶກ); ແຖວຫົວຂອງປະເພດ = ບັນຊີຂອງທັງກຸ່ມ — ລາຍການຍ່ອຍທີ່ບໍ່ເລືອກ
+ * (ລວມທັງອັນທີ່ເພີ່ມໃໝ່ພາຍຫຼັງ) ໃຊ້ບັນຊີນັ້ນ, ປະເພດທີ່ບໍ່ເລືອກ ໃຊ້ບັນຊີເລີ່ມຕົ້ນ (DEFAULT_*). ບັນທຶກເທື່ອດຽວທຸກອັນທີ່ປ່ຽນ
  */
 const GlMappingPage = () => {
   const t = useT();
@@ -34,6 +36,7 @@ const GlMappingPage = () => {
   const { rows: accounts, notReady: chartNotReady } = useChartAccounts();
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [treasuries, setTreasuries] = useState<Treasury[]>([]);
   const [draft, setDraft] = useState<Record<string, number | null>>({});
   const [loading, setLoading] = useState(true);
@@ -46,6 +49,7 @@ const GlMappingPage = () => {
       const res = await getApi('/gl-mapping/fetch');
       setMappings(res.data?.mappings ?? []);
       setCategories(res.data?.categories ?? []);
+      setSubCategories(res.data?.sub_categories ?? []);
       setTreasuries(res.data?.treasuries ?? []);
       setDraft({});
     } catch (error) {
@@ -104,7 +108,7 @@ const GlMappingPage = () => {
   if (loading && !mappings.length) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 
   // ຟັງຊັນ render (ບໍ່ແມ່ນ component ຊ້ອນ) — ບໍ່ດັ່ງນັ້ນ SelectPicker ຈະ mount ໃໝ່ທຸກເທື່ອທີ່ປ່ຽນຄ່າ
-  const renderRow = ({ type, k, icon, title, sub, options, fallback, required }: {
+  const renderRow = ({ type, k, icon, title, sub, options, fallback, fallbackLabel, required, variant }: {
     type: string;
     k: string | number;
     icon: ReactNode;
@@ -112,12 +116,16 @@ const GlMappingPage = () => {
     sub?: ReactNode;
     options: ReturnType<typeof useAccountOptions>;
     fallback?: number | null;
+    /** ຂໍ້ຄວາມນຳໜ້າບັນຊີທີ່ໃຊ້ແທນ (ຄ່າເລີ່ມຕົ້ນ: … / ຕາມປະເພດ: …) */
+    fallbackLabel?: string;
     required?: boolean;
+    /** group = ແຖວຫົວຂອງປະເພດ, sub = ລາຍການຍ່ອຍພາຍໃຕ້ມັນ */
+    variant?: 'group' | 'sub';
   }) => {
     const value = valueOf(type, k);
     const dirty = keyOf(type, k) in draft && (saved.get(keyOf(type, k)) ?? null) !== (value ?? null);
     return (
-      <div key={keyOf(type, k)} className={`acc-gl-map-row${dirty ? ' is-dirty' : ''}`}>
+      <div key={keyOf(type, k)} className={`acc-gl-map-row${variant ? ` is-${variant}` : ''}${dirty ? ' is-dirty' : ''}`}>
         <span className="acc-gl-map-icon">{icon}</span>
         <span className="acc-gl-map-text">
           <b>{title}</b>
@@ -131,7 +139,7 @@ const GlMappingPage = () => {
           groupBy="groupLabel"
           cleanable={!required}
           disabled={!canEdit}
-          placeholder={fallback ? `${t('glUseDefault')}: ${accountName(fallback)}` : t('glChooseAccount')}
+          placeholder={fallback ? `${fallbackLabel ?? t('glUseDefault')}: ${accountName(fallback)}` : t('glChooseAccount')}
           renderOption={accountOptionLabel}
           renderValue={(_, item) => accountOptionLabel(_, item)}
           onChange={(v) => setValue(type, k, (v as number) ?? null)}
@@ -144,6 +152,30 @@ const GlMappingPage = () => {
 
   const incomeCats = categories.filter((c) => Number(c.typestatus) === 1);
   const expenseCats = categories.filter((c) => Number(c.typestatus) === 2);
+
+  /**
+   * ປະເພດໜຶ່ງ: ແຖວຫົວ (ບັນຊີຂອງທັງກຸ່ມ) + ລາຍການຍ່ອຍ. ລາຍການຍ່ອຍທີ່ປິດໃຊ້ ແລະ ບໍ່ໄດ້ຜູກ ບໍ່ສະແດງ (ບັນທຶກໃໝ່ບໍ່ໄດ້ແລ້ວ)
+   */
+  const renderCategory = (c: Category, options: ReturnType<typeof useAccountOptions>, defaultRole: string) => {
+    const groupAccount = valueOf('FINANCE_CATEGORY', c._uuid);
+    const subs = subCategories.filter((s) => Number(s.category_id) === c._uuid
+      && (Number(s.status) === 1 || valueOf('FINANCE_SUBCATEGORY', s._uuid)));
+    return [
+      renderRow({
+        type: 'FINANCE_CATEGORY', k: c._uuid, variant: 'group', icon: <b>{c.type_code}</b>, title: c.type_name,
+        sub: [t('glMapGroupAccount'), subs.length ? t('glMapSubCount').replace('{n}', String(subs.length)) : t('glMapNoSubs'), Number(c.status) === 1 ? null : t('inactive')]
+          .filter(Boolean).join(' · '),
+        options, fallback: roleAccount(defaultRole),
+      }),
+      ...subs.map((s) => renderRow({
+        type: 'FINANCE_SUBCATEGORY', k: s._uuid, variant: 'sub', icon: <i className="fa-solid fa-turn-up fa-rotate-90" />, title: s.name,
+        sub: Number(s.status) === 1 ? undefined : t('inactive'),
+        options,
+        fallback: groupAccount ?? roleAccount(defaultRole),
+        fallbackLabel: groupAccount ? t('glFollowCategory') : t('glUseDefault'),
+      })),
+    ];
+  };
 
   return (
     <div className="acs-page acc-gl">
@@ -179,21 +211,13 @@ const GlMappingPage = () => {
 
       <section className="acc-gl-map">
         <header><i className="fa-solid fa-arrow-trend-up" /> {t('glMapIncome')}<small>{t('glMapIncomeHint')}</small></header>
-        {incomeCats.map((c) => renderRow({
-          type: 'FINANCE_CATEGORY', k: c._uuid,
-          icon: <b>{c.type_code}</b>, title: c.type_name, sub: Number(c.status) === 1 ? undefined : t('inactive'),
-          options: incomeOptions, fallback: roleAccount('DEFAULT_REVENUE'),
-        }))}
+        {incomeCats.flatMap((c) => renderCategory(c, incomeOptions, 'DEFAULT_REVENUE'))}
         {!incomeCats.length && <p className="acc-gl-map-empty">{t('noData')}</p>}
       </section>
 
       <section className="acc-gl-map">
         <header><i className="fa-solid fa-arrow-trend-down" /> {t('glMapExpense')}<small>{t('glMapExpenseHint')}</small></header>
-        {expenseCats.map((c) => renderRow({
-          type: 'FINANCE_CATEGORY', k: c._uuid,
-          icon: <b>{c.type_code}</b>, title: c.type_name, sub: Number(c.status) === 1 ? undefined : t('inactive'),
-          options: expenseOptions, fallback: roleAccount('DEFAULT_EXPENSE'),
-        }))}
+        {expenseCats.flatMap((c) => renderCategory(c, expenseOptions, 'DEFAULT_EXPENSE'))}
         {!expenseCats.length && <p className="acc-gl-map-empty">{t('noData')}</p>}
       </section>
     </div>
