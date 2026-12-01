@@ -43,6 +43,7 @@ import MenuUnlockModal from './MenuUnlockModal';
 import PlatformWindow from '../platform/PlatformWindow';
 import { PlanBadge } from './PlanSummary';
 import MenuContextMenu from './MenuContextMenu';
+import ClosedGroupsTray from './ClosedGroupsTray';
 import { MenuLockForm, type MenuLockMode } from './setting/MenuLockPage';
 import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded, useMyEmployee } from './accountMenus';
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
@@ -56,6 +57,7 @@ import {
   shortcuts,
   TRAY_APPS,
   useDesktopLayout,
+  useMenuBadges,
   usePopupWindow,
   useWallpaper,
   type LifeOutletContext,
@@ -165,6 +167,8 @@ const AccountShell: React.FC = () => {
    * (ເປີດຈາກປຸ່ມໃນ taskbar ທາງຂວາ: ປະຕິທິນ / ກ່ອງ "ຂອງຂ້ອຍ" — ຫຼື Start menu)
    */
   const desktopLayout = useDesktopLayout(menus.filter((menu) => !TRAY_APPS.includes(menu.id) && !MY_WINDOW_IDS.includes(menu.id)).map((menu) => menu.id));
+  /** ຕົວເລກລໍຖ້າຂອງເມນູ — ໄອຄອນ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar */
+  const badgeOf = useMenuBadges();
   const myMenus = MY_WINDOW_IDS.flatMap((id) => menus.find((menu) => menu.id === id) ?? []);
   const menuOf = (id: ShortcutId) => menus.find((menu) => menu.id === id);
   const menuName = (id: ShortcutId) => menuOf(id)?.name ?? t(shortcutNameKeys[id]);
@@ -490,7 +494,7 @@ const AccountShell: React.FC = () => {
     `${phaseLabel(lunar.phase)} ${lunar.phaseDay} ${t('lunarNightUnit')} · ${t('lunarMonthShort')} ${lunarMonthLabel(lunar)}`;
 
   const openWindows = Object.values(popupWindows).filter((popup) => popup?.open).length;
-  const outletContext: LifeOutletContext = { openShortcut, desktopLayout, menus, openWindows };
+  const outletContext: LifeOutletContext = { openShortcut, desktopLayout, menus, openWindows, badgeOf };
 
   return (
     <main
@@ -698,6 +702,13 @@ const AccountShell: React.FC = () => {
             </div>
           )}
           </div>
+          {/* ກອບກຸ່ມທີ່ປິດໄວ້ (ຄລິກຂວາກອບ → ປິດກຸ່ມ) ລວມຢູ່ປຸ່ມດຽວ ລະຫວ່າງປຸ່ມຕັ້ງຄ່າ ແລະ ປຸ່ມຫຍໍ້ໜ້າຕ່າງ — ກົດແລ້ວກອບກັບມາບ່ອນເກົ່າ */}
+          <ClosedGroupsTray
+            closed={desktopLayout.closed}
+            badgeOf={badgeOf}
+            onOpen={desktopLayout.openSection}
+            onOpenAll={desktopLayout.openAllSections}
+          />
           <button
             type="button"
             className="life-taskbar-desktop-btn"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountMenu } from './accountMenus';
+import { useHrPending } from '../hr/hrPending';
 import { useIsTablet } from '../../utils/hook/useMediaQuery';
 import { type LangCode } from '../../context/LanguageContext';
 import type { AppWindowHandle } from '../../components/Elements/AppWindow';
@@ -274,20 +275,22 @@ const isLoanPath = (path: string) => path === '/account/loans' || path.startsWit
 
 /**
  * ກຸ່ມຂອງເມນູ (ຕາມ path) — ໃຊ້ຮ່ວມກັນທັງກອບເທິງ desktop ແລະ ຟອມສິດເຂົ້າເມນູ (ຕິກທັງກຸ່ມ, UserPage).
- * ລຳດັບໃນນີ້ = ລຳດັບຂອງກອບຈາກຊ້າຍໄປຂວາ
+ * ລຳດັບໃນນີ້ = ລຳດັບຂອງກອບຈາກຊ້າຍໄປຂວາ. tone = ສີຂອງໄອຄອນກຸ່ມ (ເມນູຄລິກຂວາ, ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar)
  */
 export const MENU_GROUPS = [
-  { key: 'account', label: 'hrMenuGroupAccount', icon: 'fa-calculator', match: (path: string) => path.startsWith('/account/') && !isLoanPath(path) },
-  { key: 'hr', label: 'hrMenuGroupHr', icon: 'fa-people-group', match: (path: string) => path === '/hr' || path.startsWith('/hr/') },
+  { key: 'account', label: 'hrMenuGroupAccount', icon: 'fa-calculator', tone: 'cyan', match: (path: string) => path.startsWith('/account/') && !isLoanPath(path) },
+  { key: 'hr', label: 'hrMenuGroupHr', icon: 'fa-people-group', tone: 'violet', match: (path: string) => path === '/hr' || path.startsWith('/hr/') },
   // ສິນເຊື່ອ / ເງິນກູ້ — ກຸ່ມ (ກອບ) ຂອງຕົນເອງ ແຍກຈາກບັນຊີ
-  { key: 'loans', label: 'lnMenuGroup', icon: 'fa-sack-dollar', match: isLoanPath },
-  { key: 'me', label: 'myMenuGroup', icon: 'fa-house-user', match: (path: string) => path === '/me' || path.startsWith('/me/') },
+  { key: 'loans', label: 'lnMenuGroup', icon: 'fa-sack-dollar', tone: 'gold', match: isLoanPath },
+  { key: 'me', label: 'myMenuGroup', icon: 'fa-house-user', tone: 'emerald', match: (path: string) => path === '/me' || path.startsWith('/me/') },
   // ຈັດການບໍລິສັດ — ກອບຂອງຕົນເອງ (ຂຶ້ນສະເພາະເຈົ້າຂອງລະບົບ)
-  { key: 'platform', label: 'platGroup', icon: 'fa-building-shield', match: (path: string) => path === '/platform' || path.startsWith('/platform/') },
-  { key: 'other', label: 'hrMenuGroupOther', icon: 'fa-shapes', match: () => true },
+  { key: 'platform', label: 'platGroup', icon: 'fa-building-shield', tone: 'slate', match: (path: string) => path === '/platform' || path.startsWith('/platform/') },
+  { key: 'other', label: 'hrMenuGroupOther', icon: 'fa-shapes', tone: 'slate', match: () => true },
 ] as const;
 export type MenuGroupKey = (typeof MENU_GROUPS)[number]['key'];
+export type MenuGroup = (typeof MENU_GROUPS)[number];
 export const menuGroupOf = (path: string): MenuGroupKey => MENU_GROUPS.find((group) => group.match(path))!.key;
+export const menuGroupByKey = (key: MenuGroupKey): MenuGroup => MENU_GROUPS.find((group) => group.key === key)!;
 const groupOfShortcut = (id: ShortcutId) => menuGroupOf(shortcuts.find((shortcut) => shortcut.id === id)?.path ?? '');
 const isGroupKey = (value: unknown): value is MenuGroupKey => MENU_GROUPS.some((group) => group.key === value);
 
@@ -316,6 +319,8 @@ const CELLS_STORAGE_KEY = 'accountDesktopSectionCells';
 /** ຕຳແໜ່ງ px ແບບເກົ່າ (ກ່ອນມີກອບ) — ບໍ່ໃຊ້ແລ້ວ, ລຶບອອກຕອນເປີດໜ້າ */
 const LEGACY_POSITIONS_STORAGE_KEY = 'accountDesktopIconPositions';
 const FOLDERS_STORAGE_KEY = 'accountDesktopFolders';
+/** ກອບກຸ່ມທີ່ຜູ້ໃຊ້ປິດໄວ້ (ຄລິກຂວາ → ປິດກຸ່ມ) — ໄປຢູ່ເປັນປຸ່ມໃນ taskbar ທາງຊ້າຍ ກົດແລ້ວກັບມາ */
+const CLOSED_SECTIONS_STORAGE_KEY = 'accountDesktopClosedSections';
 const FOLDER_ID_PREFIX = 'folder-';
 
 export const isFolderId = (id: string) => id.startsWith(FOLDER_ID_PREFIX);
@@ -385,7 +390,10 @@ const findFreeCell = (wanted: Cell, taken: Cell[], maxColumn: number, maxRow: nu
 /** ຊ່ອງທີ່ປັກໄວ້ແລ້ວ ຕາມ id (ປຸ່ມລັດ ຫຼື ກຸ່ມ) — ອັນທີ່ບໍ່ມີໃນນີ້ ລຽງຕາມລຳດັບເມນູ */
 type Cells = Record<string, Cell>;
 
-/** ຊ່ອງ ແລະ ກຸ່ມຢູ່ state ດຽວກັນ — ສ້າງ/ຍຸບກຸ່ມຈຶ່ງປ່ຽນທັງສອງພ້ອມກັນ. drag = ໄອຄອນທີ່ກຳລັງລາກ (ບໍ່ບັນທຶກ) */
+/**
+ * ຊ່ອງ ແລະ ກຸ່ມຢູ່ state ດຽວກັນ — ສ້າງ/ຍຸບກຸ່ມຈຶ່ງປ່ຽນທັງສອງພ້ອມກັນ. drag = ໄອຄອນທີ່ກຳລັງລາກ (ບໍ່ບັນທຶກ).
+ * ຊ່ອງຂອງໄອຄອນໃນກອບທີ່ປິດໄວ້ຍັງເກັບຢູ່ໃນ cells — ເປີດກອບຄືນ ໄອຄອນຢູ່ບ່ອນເກົ່າ
+ */
 type DesktopLayout = { cells: Cells; folders: DesktopFolder[]; drag: { id: string; position: ShortcutPosition } | null };
 
 const readStoredCells = (): Cells => {
@@ -411,6 +419,15 @@ const readStoredFolders = (): DesktopFolder[] => {
       items.forEach((id) => used.add(id));
       return [{ id: folder.id, name: String(folder.name ?? ''), items, ...(isGroupKey(folder.section) ? { section: folder.section } : {}) }];
     });
+  } catch {
+    return [];
+  }
+};
+
+const readClosedSections = (): MenuGroupKey[] => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CLOSED_SECTIONS_STORAGE_KEY) ?? '[]') as unknown[];
+    return Array.isArray(stored) ? MENU_GROUPS.map((group) => group.key).filter((key) => stored.includes(key)) : [];
   } catch {
     return [];
   }
@@ -546,6 +563,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
     folders: readStoredFolders(),
     drag: null,
   }));
+  const [closedSections, setClosedSections] = useState<MenuGroupKey[]>(readClosedSections);
   /** ພື້ນທີ່ວາງໄອຄອນ — ຄາດຄະເນໄວ້ກ່ອນ ແລ້ວ <DesktopMenu> ວັດແທ້ສົ່ງມາທັບຕອນ mount/ປ່ຽນຂະໜາດ */
   const [area, setArea] = useState<DesktopArea>(estimateArea);
   const grid = useIsTablet() ? COMPACT_GRID : WIDE_GRID;
@@ -558,7 +576,15 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
     localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(layout.folders));
   }, [layout.folders]);
 
-  const place = (current: DesktopLayout) => placeLayout(listItems(menuIds, current.folders), current.cells, area, grid);
+  useEffect(() => {
+    localStorage.setItem(CLOSED_SECTIONS_STORAGE_KEY, JSON.stringify(closedSections));
+  }, [closedSections]);
+
+  /** ກອບທີ່ປິດໄວ້ບໍ່ຖືກຈັດວາງ — ກອບອື່ນເລື່ອນມາແທນບ່ອນ */
+  const place = (current: DesktopLayout) =>
+    placeLayout(listItems(menuIds, current.folders).filter((item) => !closedSections.includes(item.section)), current.cells, area, grid);
+  /** ປັກຊ່ອງຂອງທຸກອັນທີ່ເຫັນຢູ່ — ບວກຊ່ອງທີ່ເກັບໄວ້ຂອງອັນທີ່ບໍ່ເຫັນ (ກອບທີ່ປິດ) ບໍ່ໃຫ້ຫາຍ */
+  const pinnedCells = (current: DesktopLayout, placement: Placement): Cells => ({ ...current.cells, ...placement.cellOf });
 
   /**
    * ຊ່ອງໃນກອບ `section` ທີ່ໃກ້ກັບ px `position` ທີ່ສຸດ ແລະ ຍັງຫວ່າງ. ປ່ອຍຊິດຂອບກອບ (ເກີນໄປບໍ່ເກີນ 1 ຊ່ອງ)
@@ -605,11 +631,11 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
         const dropped = placement.items.find((item) => item.id === id);
         if (!dropped || current.drag?.id !== id) return released;
         const cell = cellNear(placement, dropped.section, current.drag.position, id);
-        return { ...released, cells: { ...placement.cellOf, [id]: cell } };
+        return { ...released, cells: { ...pinnedCells(current, placement), [id]: cell } };
       }
 
       // ອັນທີ່ລາກລົງໄປຢູ່ໃນກຸ່ມແລ້ວ ບໍ່ມີຊ່ອງເທິງ desktop ອີກ
-      const cells = withoutCells(placement.cellOf, id);
+      const cells = withoutCells(pinnedCells(current, placement), id);
       const dropped = id as ShortcutId;
 
       if (target.folder) {
@@ -638,7 +664,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       const folder = current.folders.find((item) => item.id === folderId);
       if (!folder) return current;
       const placement = place(current);
-      const cells: Cells = { ...placement.cellOf, [id]: cellNear(placement, groupOfShortcut(id), position, id) };
+      const cells: Cells = { ...pinnedCells(current, placement), [id]: cellNear(placement, groupOfShortcut(id), position, id) };
       const remaining = folder.items.filter((member) => member !== id);
       const drag = { id, position };
 
@@ -683,11 +709,32 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   /** "Arrange icons" — every icon and folder back in menu order inside its frame (folders are kept). */
   const resetPositions = () => setLayout((current) => ({ ...current, cells: {} }));
 
+  const closeSection = (key: MenuGroupKey) =>
+    setClosedSections((current) => (current.includes(key) ? current : [...current, key]));
+  const openSection = (key: MenuGroupKey) => setClosedSections((current) => current.filter((item) => item !== key));
+  const openAllSections = () => setClosedSections([]);
+
   const placement = place(layout);
   const { drag } = layout;
+  /**
+   * ກອບທີ່ປິດໄວ້ ຕາມລຳດັບທີ່ປິດ (ອັນສຸດທ້າຍ = ຫາກໍ່ປິດ) ແລະ ເມນູທີ່ຢູ່ໃນມັນ (ລວມສະມາຊິກຂອງກຸ່ມໄອຄອນ) —
+   * ກອບທີ່ບໍ່ມີເມນູໃຫ້ເຫັນ ບໍ່ນັບ
+   */
+  const allItems = listItems(menuIds, layout.folders);
+  const closed = closedSections.flatMap((key) => {
+    const group = menuGroupByKey(key);
+    const ids = allItems
+      .filter((item) => item.section === group.key)
+      .flatMap((item) => (item.folder ? item.folder.items : [item.id as ShortcutId]));
+    return ids.length ? [{ group, ids }] : [];
+  });
   return {
     items: drag ? placement.items.map((item) => (item.id === drag.id ? { ...item, position: drag.position } : item)) : placement.items,
     sections: placement.sections,
+    closed,
+    closeSection,
+    openSection,
+    openAllSections,
     dragTo,
     dropItem,
     pullFromFolder,
@@ -729,6 +776,22 @@ export const usePopupWindow = () => {
   return { windowRef, open, setOpen, minimized, setMinimized, show, toggleFromTaskbar };
 };
 
+/**
+ * ຕົວເລກສີແດງຂອງເມນູ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ / ຈ່າຍ;
+ * ການເຄື່ອນໄຫວ). ໂຫຼດຢູ່ <AccountShell> ບ່ອນດຽວ — ໄອຄອນເທິງ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar ໃຊ້ຮ່ວມກັນ.
+ * ຂອງຂ້ອຍ (ລໍອະນຸມັດ / ແຈ້ງເຕືອນ) ບອກຢູ່ປຸ່ມ "ຂອງຂ້ອຍ" ໃນ taskbar (MySpaceTray)
+ */
+export const useMenuBadges = () => {
+  const pending = useHrPending();
+  return (id: ShortcutId) => {
+    if (!pending) return 0;
+    if (id === 'attendance') return pending.leave + pending.correction;
+    if (id === 'payroll') return pending.advance + pending.advance_to_pay;
+    if (id === 'movements') return pending.movement ?? 0;
+    return 0;
+  };
+};
+
 /** What DesktopMenu (and any other `life/*` page) reads via useOutletContext() from <LifeShell>. */
 export type LifeOutletContext = {
   /** Launch a shortcut by id — opens its popup, or navigates to its page, whichever it's configured for. */
@@ -739,4 +802,6 @@ export type LifeOutletContext = {
   menus: AccountMenu[];
   /** ຈຳນວນໜ້າຕ່າງທີ່ເປີດຢູ່ — ຫຼຸດລົງ (ປິດໜ້າຕ່າງ) = ພາບລວມໃນ desktop ໂຫຼດໃໝ່ */
   openWindows: number;
+  /** ຕົວເລກສີແດງຂອງເມນູ (useMenuBadges) */
+  badgeOf: (id: ShortcutId) => number;
 };

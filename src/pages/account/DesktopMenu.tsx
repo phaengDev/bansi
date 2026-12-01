@@ -1,10 +1,10 @@
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useT } from '../../context/LanguageContext';
-import { isFolderId, type DesktopFolder, type LifeOutletContext, type ShortcutId } from './DesktopShared';
+import { isFolderId, menuGroupByKey, type DesktopFolder, type LifeOutletContext, type MenuGroupKey, type ShortcutId } from './DesktopShared';
 import type { AccountMenu } from './accountMenus';
 import DesktopGlance, { useGlanceHidden } from './DesktopGlance';
-import { useHrPending } from '../hr/hrPending';
+import ContextMenu from './ContextMenu';
 
 type DragState = {
   id: string;
@@ -45,15 +45,14 @@ const dropTargetAt = (x: number, y: number, draggedId: string, attribute: 'dropI
  * heard on window so a drag carries on after its icon leaves the folder popup and remounts on the desktop.
  */
 const AccountDesktopMenu: React.FC = () => {
-  const { openShortcut, desktopLayout, menus, openWindows } = useOutletContext<LifeOutletContext>();
+  const { openShortcut, desktopLayout, menus, openWindows, badgeOf } = useOutletContext<LifeOutletContext>();
   const [glanceHidden, setGlanceHidden] = useGlanceHidden();
-  const { items, sections, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid } = desktopLayout;
+  const { items, sections, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection } = desktopLayout;
   const t = useT();
   const containerRef = useRef<HTMLElement>(null);
   const folderPanelRef = useRef<HTMLElement>(null);
   const dragStateRef = useRef<DragState | null>(null);
   const wasDraggingRef = useRef(false);
-  const pending = useHrPending();
   const [draggedId, setDraggedId] = useState<string | null>(null);
   /** ໄອຄອນທີ່ກຳລັງຖືກທັບ — ປ່ອຍຕອນນີ້ = ລວມເປັນກຸ່ມ (ຫຼື ສະລັບລຳດັບ ຖ້າລາກຢູ່ໃນກຸ່ມ) */
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -62,6 +61,8 @@ const AccountDesktopMenu: React.FC = () => {
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   /** ໄອຄອນເຂົ້າມາຄົບແລ້ວ — ອັນທີ່ເກີດໃໝ່ພາຍຫຼັງ (ກຸ່ມໃໝ່, ອອກຈາກກຸ່ມ) ຂຶ້ນທັນທີ ບໍ່ລໍຖ້າຕາມລຳດັບ */
   const [settled, setSettled] = useState(false);
+  /** ເມນູຄລິກຂວາຂອງກອບກຸ່ມ (ບັນຊີ / ບຸກຄະລາກອນ / …) — ປິດກອບໄປໄວ້ທີ່ taskbar */
+  const [groupMenu, setGroupMenu] = useState<{ key: MenuGroupKey; x: number; y: number } | null>(null);
 
   const menuById = new Map(menus.map((menu) => [menu.id, menu]));
   const membersOf = (folder: DesktopFolder) => folder.items.flatMap((id) => menuById.get(id) ?? []);
@@ -231,17 +232,24 @@ const AccountDesktopMenu: React.FC = () => {
     return true;
   };
 
-  /**
-   * ຕົວເລກສີແດງຂອງໄອຄອນ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ / ຈ່າຍ).
-   * ຂອງຂ້ອຍ (ລໍອະນຸມັດ / ແຈ້ງເຕືອນ) ບອກຢູ່ປຸ່ມ "ຂອງຂ້ອຍ" ໃນ taskbar (MySpaceTray)
-   */
-  const badgeOf = (id: string) => {
-    if (!pending) return 0;
-    if (id === 'attendance') return pending.leave + pending.correction;
-    if (id === 'payroll') return pending.advance + pending.advance_to_pay;
-    if (id === 'movements') return pending.movement ?? 0;
-    return 0;
+  /** ຄລິກຂວາໃນກອບໃດ (ພື້ນກອບ ຫຼື ໄອຄອນໃນມັນ) = ເມນູຂອງກອບນັ້ນ; ນອກກອບ = ເມນູປົກກະຕິຂອງ browser */
+  const openGroupMenu = (event: React.MouseEvent<HTMLElement>) => {
+    const container = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - container.left + event.currentTarget.scrollLeft;
+    const y = event.clientY - container.top + event.currentTarget.scrollTop;
+    const section = sections.find((frame) =>
+      x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height);
+    if (!section) return;
+    event.preventDefault();
+    setGroupMenu({ key: section.key, x: event.clientX, y: event.clientY });
   };
+  const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
+  const menuGroup = groupMenu && menuGroupByKey(groupMenu.key);
+  /** ຈຳນວນເມນູໃນກອບ (ນັບສະມາຊິກຂອງກຸ່ມໄອຄອນນຳ) */
+  const groupMenuCount = items
+    .filter((item) => item.section === groupMenu?.key)
+    .reduce((sum, item) => sum + (item.folder ? membersOf(item.folder).length : 1), 0);
+
   const badge = (count: number) => !!count && <em className="life-desktop-shortcut-badge">{count > 99 ? '99+' : count}</em>;
 
   const renderIcon = (menu: AccountMenu, dropId?: string) => (
@@ -270,12 +278,13 @@ const AccountDesktopMenu: React.FC = () => {
         ref={containerRef}
         className={`life-desktop-shortcuts${glanceHidden ? '' : ' has-glance'}${settled ? ' is-settled' : ''}`}
         aria-label={t('lifeShortcutsAriaLabel')}
+        onContextMenu={openGroupMenu}
       >
         {/* ກອບຂອງແຕ່ລະກຸ່ມເມນູ — ຢູ່ຫຼັງໄອຄອນ, ບໍ່ຮັບການຄລິກ (ລາກ/ຄລິກໄອຄອນຄືເກົ່າ) */}
         {sections.map((section, index) => (
           <div
             key={section.key}
-            className={`life-desktop-section is-${section.key}`}
+            className={`life-desktop-section is-${section.key}${groupMenu?.key === section.key ? ' is-context' : ''}`}
             style={{
               left: section.x,
               top: section.y,
@@ -336,6 +345,32 @@ const AccountDesktopMenu: React.FC = () => {
           );
         })}
       </nav>
+
+      {groupMenu && (
+        <ContextMenu x={groupMenu.x} y={groupMenu.y} ariaLabel={t(menuGroup!.label)} onClose={closeGroupMenu}>
+          <div className="life-context-menu-head">
+            <span className={`life-desktop-shortcut-icon is-${menuGroup!.tone}`}>
+              <i className={`fa-solid ${menuGroup!.icon}`} aria-hidden="true" />
+            </span>
+            <b>{t(menuGroup!.label)}</b>
+            <small>{t('desktopGroupApps').replace('{n}', String(groupMenuCount))}</small>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            autoFocus
+            onClick={() => {
+              setGroupMenu(null);
+              closeSection(groupMenu.key);
+            }}
+          >
+            <i className="fa-solid fa-down-left-and-up-right-to-center" aria-hidden="true" /> {t('desktopGroupClose')}
+          </button>
+          <span className="life-context-menu-note">
+            <i className="fa-solid fa-circle-info" aria-hidden="true" /> {t('desktopGroupCloseHint')}
+          </span>
+        </ContextMenu>
+      )}
 
       {openFolder && (
         <div

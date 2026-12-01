@@ -249,7 +249,15 @@ $account-themes: (
   backdrop-filter: blur(10px) saturate(130%);
   pointer-events: none;
   animation: life-desktop-enter 520ms calc(30ms + var(--section-order) * 90ms) both;
-  transition: left 260ms ease, top 260ms ease, width 260ms ease, height 260ms ease;
+  transition: left 260ms ease, top 260ms ease, width 260ms ease, height 260ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+// ກອບທີ່ເປີດເມນູຄລິກຂວາຢູ່ (DesktopMenu → ປິດກຸ່ມ) — ຂອບສະຫວ່າງ ໃຫ້ຮູ້ວ່າຈະປິດກອບໃດ
+.life-desktop-section.is-context {
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 0 0 2px rgba(126, 230, 255, 0.32),
+    0 16px 40px rgba(0, 18, 66, 0.18);
 }
 
 .life-desktop-shortcut {
@@ -945,6 +953,15 @@ $account-themes: (
     text-overflow: ellipsis;
   }
 
+  // ຈຳນວນເມນູໃນກອບກຸ່ມ (ເມນູຄລິກຂວາຂອງກອບ)
+  small {
+    flex: none;
+    margin-left: auto;
+    color: rgba(234, 246, 255, 0.6);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
   em {
     display: inline-flex;
     flex: none;
@@ -960,6 +977,57 @@ $account-themes: (
     font-weight: 700;
 
     i { font-size: 9px; }
+  }
+}
+
+// ແຖວກຸ່ມໃນປ໊ອບອັບ "ກຸ່ມທີ່ປິດໄວ້" (ClosedGroupsTray) — ໄອຄອນກຸ່ມ + ຊື່ + ຈຳນວນເມນູ + ຕົວເລກລໍຖ້າ
+.life-context-menu > button.life-context-menu-group {
+  gap: 11px;
+  padding: 7px 10px 7px 8px;
+
+  .life-desktop-shortcut-icon {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 9px;
+    box-shadow: none;
+
+    i { width: auto; color: #fff; font-size: 14px; }
+  }
+
+  em {
+    display: inline-grid;
+    min-width: 22px;
+    height: 20px;
+    place-items: center;
+    margin-left: auto;
+    padding: 0 6px;
+    color: #fff;
+    background: #ef4444;
+    border-radius: 10px;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+  }
+}
+
+.life-context-menu-group-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.3;
+
+  strong {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: rgba(234, 246, 255, 0.6);
+    font-size: 11.5px;
   }
 }
 
@@ -1117,6 +1185,119 @@ $account-themes: (
   cursor: default;
   opacity: 0.45;
   box-shadow: none;
+}
+
+// ກອບກຸ່ມທີ່ປິດໄວ້ (ລະຫວ່າງປຸ່ມຕັ້ງຄ່າ ແລະ ປຸ່ມຫຍໍ້ໜ້າຕ່າງ, account/ClosedGroupsTray) — ປຸ່ມດຽວ ກອບແກ້ວມີໄອຄອນຂອງກຸ່ມ ຄືກອບເທິງ
+// desktop ທີ່ຫົດລົງມາ; ຫຼາຍກຸ່ມ = ໄອຄອນຊ້ອນກັນ + ຈຳນວນ, ກົດແລ້ວປ໊ອບອັບໃຫ້ເລືອກ
+.life-taskbar-group-btn {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 11px;
+  background: rgba(4, 24, 61, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 5px 14px rgba(0, 24, 70, 0.24);
+  backdrop-filter: blur(10px) saturate(130%);
+  animation: life-taskbar-group-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+
+  .life-desktop-shortcut-badge {
+    top: -7px;
+    right: -8px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(255, 255, 255, 0.9);
+    outline: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 8px 18px rgba(0, 24, 70, 0.36);
+    transform: translateY(-2px);
+  }
+
+  // ປ໊ອບອັບເລືອກກຸ່ມເປີດຢູ່ — ວົງແສງຄືປຸ່ມຕັ້ງຄ່າ
+  &.is-active {
+    border-color: rgba(126, 230, 255, 0.9);
+    box-shadow:
+      0 0 0 2px rgba(94, 219, 255, 0.38),
+      0 8px 18px rgba(0, 24, 70, 0.42);
+    transform: translateY(-2px);
+  }
+}
+
+.life-taskbar-group-stack {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+
+  .life-taskbar-app-icon {
+    position: absolute;
+    inset: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  // ສອງກຸ່ມຂຶ້ນໄປ: ກຸ່ມທີ່ປິດກ່ອນໜ້າຊ້ອນຢູ່ຫຼັງ ເຫັນແຈຂວາເທິງ
+  &.is-stacked .life-taskbar-app-icon {
+    width: 24px;
+    height: 24px;
+    inset: auto;
+    left: 0;
+    bottom: 0;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+
+  &.is-stacked .life-taskbar-app-icon.is-back {
+    left: 6px;
+    bottom: 6px;
+    box-shadow: none;
+    filter: brightness(0.85);
+  }
+}
+
+// ຈຳນວນກຸ່ມທີ່ປິດໄວ້ (2 ຂຶ້ນໄປ) — ສີເຂັ້ມ ບໍ່ສັບສົນກັບຕົວເລກລໍຖ້າສີແດງ
+.life-taskbar-group-count {
+  position: absolute;
+  z-index: 1;
+  right: -9px;
+  bottom: -8px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: 9px;
+  background: var(--app-chrome-base, rgba(8, 46, 91, 0.95));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+// ລົງມາຈາກ desktop ເທິງ — ໃຫ້ເຫັນວ່າກອບທີ່ຫາກໍ່ປິດມາຢູ່ນີ້
+@keyframes life-taskbar-group-in {
+  from { opacity: 0; transform: translateY(-16px) scale(0.7); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-taskbar-group-btn { animation: none; }
 }
 
 // Flyout list of settings — opens upward from the corner icon, same glass style as the other menus.
