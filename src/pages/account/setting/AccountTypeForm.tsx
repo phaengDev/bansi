@@ -12,13 +12,17 @@ import { createModel, requiredField } from '../../../utils/validate';
 import { canDelete } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import type { AccountClass } from './AccountClassForm';
+import type { TreasuryCategory } from './TreasuryCategoryForm';
 import { toneOf } from './accountTone';
-import { AutoCodeField, FormStep, PickerField, StatusPill, codeLabel } from './settingKit';
+import { AutoCodeField, FormStep, StatusPill } from './settingKit';
 import { nextChildCode } from './settingApi';
 
+/** ຊັ້ນສະກຸນເງິນຂອງປະເພດ (tbl_type_treasury) — ເຊັ່ນ 10221 ເງິນຝາກທະນາຄານເປັນເງິນຕາຕ່າງປະເທດ ໂດລາ; ບັນຊີແທ້ຢູ່ພາຍໃຕ້ມັນ */
 export type AccountType = {
   _uuid: number;
   typeId: number;
+  /** ປະເພດ — null = ຂໍ້ມູນເກົ່າທີ່ຍັງບໍ່ໄດ້ຈັດເຂົ້າປະເພດ */
+  categoryId?: number | null;
   currencyId: number;
   treasury_code: string;
   treasury_name: string;
@@ -26,89 +30,75 @@ export type AccountType = {
   status: number;
   currency?: { _id: number; name: string; laos?: string; icon?: string; genus?: string };
   types?: AccountClass;
+  category?: TreasuryCategory | null;
 };
 
 type Props = {
-  /** null = ເພີ່ມໃໝ່ */
+  /** null = ເພີ່ມສະກຸນເງິນໃໝ່ໃຫ້ `category` */
   data: AccountType | null;
-  /** ໝວດບັນຊີທັງໝົດ — ລະຫັດປະເພດໃໝ່ຂຶ້ນຕົ້ນດ້ວຍລະຫັດໝວດທີ່ເລືອກ */
-  classes: AccountClass[];
-  /** ລະຫັດປະເພດທີ່ມີແລ້ວ — ໃຊ້ເດົາລະຫັດທີ່ຈະໄດ້ ໃຫ້ກົງກັບ codeType ຂອງ backend */
+  /** ປະເພດທີ່ສະກຸນເງິນນີ້ຢູ່ (ເພີ່ມໃໝ່ = ຕ້ອງມີ) */
+  category: TreasuryCategory | null;
+  /** ລະຫັດສະກຸນເງິນທີ່ມີແລ້ວ — ເດົາລະຫັດທີ່ຈະໄດ້ ໃຫ້ກົງກັບ codeType ຂອງ backend */
   usedCodes: string[];
+  /** ສະກຸນເງິນທີ່ປະເພດນີ້ມີແລ້ວ (ບໍ່ລວມອັນທີ່ກຳລັງແກ້) — ເລືອກຊ້ຳບໍ່ໄດ້ */
+  takenCurrencies: number[];
+  /** ຈຳນວນບັນຊີເງິນຄັງທີ່ໃຊ້ສະກຸນເງິນນີ້ — ມີແລ້ວ ປ່ຽນສະກຸນເງິນບໍ່ໄດ້ */
+  accountCount: number;
   onClose: () => void;
   onSaved: () => void;
-  /** ມີເມື່ອແກ້ໄຂ — ໜ້າລາຍການຖາມຢືນຢັນ, ລຶບ ແລ້ວປິດຟອມເອງ */
   onDelete?: () => void;
 };
 
 /**
- * ຟອມເພີ່ມ/ແກ້ໄຂປະເພດບັນຊີ — POST /type-treasury/create, PUT /type-treasury/:id (id ເປັນ base64).
- * ຕອນເພີ່ມ ສົ່ງລະຫັດໝວດໄປເປັນ `treasury_code` ແລ້ວ backend (codeType) ຕໍ່ເລກລຳດັບໃຫ້ເອງ ເຊັ່ນ 101 → 1011, 1012.
- * ຊ້າຍ: ບັດຕົວຢ່າງແບບດຽວກັບໃນລາຍການ (AccountTypePage) ທີ່ອັບເດດຕາມທີ່ປ້ອນ + ສະຖານະ. ຂວາ: ຊ່ອງປ້ອນເປັນຂັ້ນຕອນ.
+ * ຟອມເພີ່ມ/ແກ້ໄຂ ສະກຸນເງິນຂອງປະເພດ — POST /type-treasury/create, PUT /type-treasury/:id.
+ * ລະຫັດ = ລະຫັດປະເພດ + ເລກລຳດັບ (1022 → 10221, 10222), ອອກໃຫ້ເອງ. ຊື່ຕັ້ງໃຫ້ເອງເປັນ "ຊື່ປະເພດ + ສະກຸນເງິນ" ແກ້ໄດ້
  */
-const AccountTypeForm = ({ data, classes, usedCodes, onClose, onSaved, onDelete }: Props) => {
+const AccountTypeForm = ({ data, category, usedCodes, takenCurrencies, accountCount, onClose, onSaved, onDelete }: Props) => {
   const t = useT();
   const currencies = useCurrency();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const [inputs, setInputs] = useState<any>({
-    typeId: data?.typeId ?? null,
     currencyId: data?.currencyId ?? null,
     treasury_name: data?.treasury_name ?? '',
     description: data?.description ?? '',
   });
+  /** ຊື່ຍັງຕັ້ງໃຫ້ເອງຢູ່ (ຜູ້ໃຊ້ຍັງບໍ່ໄດ້ພິມເອງ) — ປ່ຽນສະກຸນເງິນ ຊື່ກໍ່ປ່ຽນຕາມ */
+  const [autoName, setAutoName] = useState(!data);
   const [active, setActive] = useState(data ? Number(data.status) === 1 : true);
+  const cat = data?.category ?? category;
 
   const model = createModel<any>({
-    typeId: requiredField(t('selectRequired'), 'number'),
     currencyId: requiredField(t('selectRequired'), 'number'),
     treasury_name: requiredField(t('inputRequired'), 'string'),
   });
 
-  // label ເປັນຂໍ້ຄວາມໃຫ້ຊ່ອງຄົ້ນຫາ — ສ່ວນທີ່ສະແດງແທ້ແມ່ນ codeLabel
-  const classOptions = classes.map((c) => ({
-    label: `${c.type_code} ${c.type_name}`,
-    value: c._uuid,
-    code: c.type_code,
-    name: c.type_name,
-    tone: toneOf(c.type_code),
-  }));
-  const cls = classes.find((c) => c._uuid === inputs.typeId) ?? data?.types;
-  const classCode = cls?.type_code;
-  const tone = toneOf(classCode ?? '');
+  const tone = toneOf(cat?.types?.type_code ?? data?.types?.type_code ?? '');
   const currency = currencies.find((c) => Number(c.value) === Number(inputs.currencyId));
   const name = String(inputs.treasury_name ?? '').trim();
+  const code = data ? data.treasury_code : nextChildCode(cat?.category_code, usedCodes);
+  const defaultName = (currencyId: number | null) => {
+    const c = currencies.find((x) => Number(x.value) === Number(currencyId));
+    return cat && c ? `${cat.category_name} ${c.laos || c.label}` : '';
+  };
 
-  const code = data ? data.treasury_code : nextChildCode(classCode, usedCodes);
+  const onChange = (next: any) => {
+    if (next.treasury_name !== inputs.treasury_name) setAutoName(false);
+    if (autoName && next.currencyId !== inputs.currencyId) next = { ...next, treasury_name: defaultName(next.currencyId) };
+    setInputs(next);
+  };
 
   const handleSubmit = async () => {
     if (!formRef.current?.check()) return;
-    if (!data && !classCode) {
-      Notific.warning('selectRequired');
-      return;
-    }
     try {
       setSaving(true);
-      if (data) {
-        // ລະຫັດ ແລະ ໝວດ ບໍ່ປ່ຽນຕອນແກ້ໄຂ — ລະຫັດຜູກກັບໝວດຕັ້ງແຕ່ສ້າງ
-        await putApi(`/type-treasury/${btoa(String(data._uuid))}`, {
-          currencyId: inputs.currencyId,
-          treasury_name: inputs.treasury_name,
-          description: inputs.description,
-          status: active ? 1 : 0,
-        });
-      } else {
-        await postApi('/type-treasury/create', {
-          ...inputs,
-          treasury_code: classCode,
-          status: active ? 1 : 0,
-        });
-      }
+      const body = { currencyId: inputs.currencyId, treasury_name: inputs.treasury_name, description: inputs.description, status: active ? 1 : 0 };
+      if (data) await putApi(`/type-treasury/${btoa(String(data._uuid))}`, body);
+      else await postApi('/type-treasury/create', { ...body, categoryId: cat?._uuid });
       Notific.success('saveSuccessDone');
       onSaved();
       onClose();
     } catch (error) {
-      console.error(error);
       Notific.error(getErrorMessage(error));
     } finally {
       setSaving(false);
@@ -119,33 +109,30 @@ const AccountTypeForm = ({ data, classes, usedCodes, onClose, onSaved, onDelete 
     <Modal open onClose={onClose} size="lg" className="acc-book-modal is-steps is-type">
       <Modal.Header>
         <div className="acc-book-modal-head">
-          <span className="acc-book-modal-icon">
-            <i className={`fa-solid ${data ? 'fa-pen-to-square' : 'fa-layer-group'}`} />
-          </span>
+          <span className="acc-book-modal-icon"><i className={`fa-solid ${data ? 'fa-pen-to-square' : 'fa-coins'}`} /></span>
           <span>
-            <Modal.Title>{data ? t('accountTypeEdit') : t('accountTypeAdd')}</Modal.Title>
-            <small>{t('accountTypeFormHint')}</small>
+            <Modal.Title>{data ? t('trCurEdit') : t('trCurAdd')}</Modal.Title>
+            <small>{t('trCurFormHint')}</small>
           </span>
         </div>
       </Modal.Header>
 
       <Modal.Body>
         <div className="acc-book-layout">
-          {/* ---- ຊ້າຍ: ບັດຕົວຢ່າງ (ໜ້າຕາດຽວກັບໃນລາຍການ) + ສະຖານະ ---- */}
           <aside className="acc-book-aside">
             <span className="acc-book-aside-label">{t('accountTypePreview')}</span>
             <div className={`acc-tone ${tone}`}>
-              <article className={`acc-type-card is-preview${active ? '' : ' is-off'}${cls ? '' : ' is-blank'}`}>
+              <article className={`acc-type-card is-preview${active ? '' : ' is-off'}`}>
                 <div className="acc-type-card-top">
                   <span className="acc-type-card-code">{code || '····'}</span>
                   <StatusPill active={active} />
                 </div>
-                <h4 className={name ? '' : 'is-placeholder'}>{name || t('accountTypeNamePlaceholder')}</h4>
+                <h4 className={name ? '' : 'is-placeholder'}>{name || t('trCurNamePlaceholder')}</h4>
                 <p className="acc-type-card-desc">{inputs.description || '—'}</p>
                 <div className="acc-type-card-info">
                   <div>
-                    <small><i className="fa-solid fa-sitemap" /> {t('accountSetAccountClass')}</small>
-                    {cls ? <b title={cls.type_name}>{cls.type_code} · {cls.type_name}</b> : <em>{t('notSpecified')}</em>}
+                    <small><i className="fa-solid fa-folder-tree" /> {t('trCatLabel')}</small>
+                    {cat ? <b title={cat.category_name}>{cat.category_code} · {cat.category_name}</b> : <em>{t('notSpecified')}</em>}
                   </div>
                   <div>
                     <small><i className="fa-solid fa-coins" /> {t('accountTypeCurrency')}</small>
@@ -154,34 +141,30 @@ const AccountTypeForm = ({ data, classes, usedCodes, onClose, onSaved, onDelete 
                 </div>
               </article>
             </div>
-
             <label className={`acc-book-status${active ? ' is-on' : ''}`}>
-              <span>
-                <b>{active ? t('active') : t('inactive')}</b>
-                <small>{t('status')}</small>
-              </span>
+              <span><b>{active ? t('active') : t('inactive')}</b><small>{t('status')}</small></span>
               <Toggle checked={active} onChange={setActive} />
             </label>
           </aside>
 
-          {/* ---- ຂວາ: ຊ່ອງປ້ອນ ---- */}
-          <Form fluid ref={formRef} model={model} formValue={inputs} onChange={setInputs} className="acc-book-main">
-            <FormStep no={1} done={!!classCode} title={t('accountTypeStepClass')} hint={t('accountTypeCodeAuto')}>
-              <PickerField name="typeId" label={t('accountSetAccountClass')} data={classOptions}
-                disabled={!!data} cleanable={false} placeholder={t('select')}
-                renderOption={codeLabel} renderValue={codeLabel}
-              />
-              {/* ລະຫັດອ່ານຢ່າງດຽວ — ຕອນເພີ່ມ backend ຕໍ່ເລກໃຫ້, ຕອນແກ້ໄຂລັອກໄວ້ */}
-              <AutoCodeField label={t('accountTypeCode')} code={code} locked={!!data} tone={tone}
+          <Form fluid ref={formRef} model={model} formValue={inputs} onChange={onChange} className="acc-book-main">
+            <FormStep no={1} done={!!cat} title={t('trCurStepCategory')} hint={t('trCurCodeAuto')}>
+              <div className="acc-trc-parent">
+                <small>{t('trCatLabel')}</small>
+                {cat ? <b><span className="acc-type-card-code">{cat.category_code}</span> {cat.category_name}</b> : <em>{t('notSpecified')}</em>}
+              </div>
+              <AutoCodeField label={t('trCurCode')} code={code} locked={!!data} tone={tone}
                 autoText={t('accountTypeCodeAutoShort')} lockedText={t('accountTypeCodeLocked')}
               />
             </FormStep>
-
             <FormStep no={2} done={!!inputs.currencyId && !!name} title={t('accountTypeStepInfo')} hint={t('accountTypeStepInfoHint')}>
-              <CurrencyField name="currencyId" label={t('accountTypeCurrency')} cleanable={false} />
-              <InputField name="treasury_name" label={t('name')} placeholder={t('accountTypeNamePlaceholder')}
-                icon={<i className="fa-solid fa-tag" />}
+              <CurrencyField name="currencyId" label={t('accountTypeCurrency')} cleanable={false}
+                exclude={takenCurrencies} disabled={!!data && accountCount > 0}
               />
+              <InputField name="treasury_name" label={t('name')} placeholder={t('trCurNamePlaceholder')} icon={<i className="fa-solid fa-tag" />} />
+              {!!data && accountCount > 0 && (
+                <p className="acc-trc-note is-wide"><i className="fa-solid fa-lock" /> {t('trCurLocked').replace('{n}', String(accountCount))}</p>
+              )}
               <div className="is-wide">
                 <InputField name="description" label={t('detail')} accepter={Textarea} rows={3} required={false} />
               </div>

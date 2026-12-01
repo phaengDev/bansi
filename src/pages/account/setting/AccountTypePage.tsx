@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import CurrencyFlag from '../../../components/Elements/CurrencyFlag';
 import { Loader } from 'rsuite';
-import { deleteApi, postApi } from '../../../utils/configApi';
+import { deleteApi, getApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
@@ -9,46 +9,43 @@ import { useAccountClasses, useCurrency } from '../../../utils/selectOption';
 import { useT } from '../../../context/LanguageContext';
 import type { AccountClass } from './AccountClassForm';
 import AccountTypeForm, { type AccountType } from './AccountTypeForm';
+import TreasuryCategoryForm, { type TreasuryCategory } from './TreasuryCategoryForm';
 import { toneOf } from './accountTone';
 import { SearchBox } from './settingKit';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
+type Data = { categories: TreasuryCategory[]; currencies: AccountType[]; accounts: Record<number, number> };
+/** ຟອມທີ່ເປີດຢູ່: ປະເພດ (data null = ເພີ່ມ) ຫຼື ສະກຸນເງິນຂອງປະເພດ */
+type Editing =
+  | { kind: 'category'; data: TreasuryCategory | null }
+  | { kind: 'currency'; data: AccountType | null; category: TreasuryCategory | null };
 
-const isActive = (r: AccountType) => Number(r.status) === 1;
-
-const countBy = (list: AccountType[], key: 'typeId' | 'currencyId') =>
-  list.reduce<Record<number, number>>((m, r) => {
-    const k = Number(r[key]);
-    m[k] = (m[k] ?? 0) + 1;
-    return m;
-  }, {});
+const isActive = (r: { status: number }) => Number(r.status) === 1;
 
 /**
- * ປະເພດບັນຊີ — ດຶງທັງໝົດເທື່ອດຽວຈາກ POST /type-treasury/fetch (typeTreasuryController.getTypeTreasury)
- * ແລ້ວກັ່ນຕອງຢູ່ໜ້າ (ໝວດ / ສະກຸນເງິນ / ສະຖານະ / ຄຳຄົ້ນ) ເພື່ອໃຫ້ນັບຈຳນວນໃນແຕ່ລະ chip ໄດ້ທັນທີ.
- * ບັດຈັດກຸ່ມຕາມໝວດບັນຊີ ແລະ ພັບກຸ່ມໄດ້.
+ * ປະເພດບັນຊີ (ເງິນຄັງ) — 4 ຊັ້ນ: ໝວດ (101/102) → ປະເພດ ຕາມຜັງທາງການ (1022, ບໍ່ຜູກສະກຸນເງິນ) → ສະກຸນເງິນ (10221 USD,
+ * 10222 THB) → ບັນຊີແທ້ (102211 BCEL USD — ໜ້າ ເງິນສົດ ແລະ ທະນາຄານ). ດຶງເທື່ອດຽວຈາກ GET /treasury-category/fetch ແລ້ວ
+ * ກັ່ນຢູ່ໜ້າ: ໝວດ / ສະກຸນເງິນ / ສະຖານະ / ຄຳຄົ້ນ. ສະກຸນເງິນທີ່ບໍ່ມີປະເພດ (ຂໍ້ມູນເກົ່າ) ຂຶ້ນຢູ່ບັດ "ຍັງບໍ່ໄດ້ຈັດເຂົ້າປະເພດ" ຂອງໝວດມັນ
  */
 const AccountTypePage = () => {
   const t = useT();
-  const currencies = useCurrency();
-  const [rows, setRows] = useState<AccountType[]>([]);
+  const currencyOptions = useCurrency();
   const classes = useAccountClasses();
+  const [data, setData] = useState<Data>({ categories: [], currencies: [], accounts: {} });
   const [isLoading, setIsLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [typeId, setTypeId] = useState<number | null>(null);
   const [currencyId, setCurrencyId] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  /** undefined = ປິດຟອມ, null = ເພີ່ມໃໝ່, ມີແຖວ = ແກ້ໄຂແຖວນັ້ນ */
-  const [editing, setEditing] = useState<AccountType | null | undefined>(undefined);
+  const [editing, setEditing] = useState<Editing | null>(null);
 
   const fetchData = async () => {
     try {
       setIsLoading(true);
-      const res = await postApi('/type-treasury/fetch', {}, { params: { limit: 1000 } });
-      setRows(res.data?.data || []);
+      const res = await getApi('/treasury-category/fetch');
+      setData({ categories: res.data?.categories ?? [], currencies: res.data?.currencies ?? [], accounts: res.data?.accounts ?? {} });
     } catch (error) {
-      console.error(error);
       Notific.error(getErrorMessage(error));
     } finally {
       setIsLoading(false);
@@ -59,32 +56,43 @@ const AccountTypePage = () => {
     fetchData();
   }, []);
 
-  /** ສະກຸນເງິນຂອງແຖວ — ໃຊ້ຂອງທີ່ backend include ມາ, ບໍ່ມີກໍ່ຊອກຈາກລາຍການສະກຸນເງິນຕາມ currencyId */
+  const { categories, currencies, accounts } = data;
   const currencyOf = (item: AccountType) => {
     if (item.currency) return item.currency;
-    const opt = currencies.find((c) => c.value === Number(item.currencyId));
+    const opt = currencyOptions.find((c) => c.value === Number(item.currencyId));
     return opt ? { name: opt.label, icon: opt.icon ?? undefined, laos: opt.laos ?? undefined } : null;
   };
-  const classOf = (item: AccountType) => item.types ?? classes.find((c) => c._uuid === item.typeId);
+  const leavesOf = (catId: number | null, groupId?: number) => currencies
+    .filter((c) => (catId == null ? !c.categoryId && Number(c.typeId) === groupId : Number(c.categoryId) === catId))
+    .sort((a, b) => String(a.treasury_code).localeCompare(String(b.treasury_code)));
 
-  // ---- ກັ່ນຕອງ: ຄຳຄົ້ນ + ສະຖານະ ເປັນພື້ນ, ແລ້ວນັບ chip ຂອງແຕ່ລະມິຕິໂດຍບໍ່ນັບຕົວກັ່ນຕອງຂອງມິຕິນັ້ນເອງ ----
+  /** ບັດໜຶ່ງ = ປະເພດ + ສະກຸນເງິນຂອງມັນ; ບັດ "ຍັງບໍ່ໄດ້ຈັດ" = ສະກຸນເງິນເກົ່າທີ່ບໍ່ມີປະເພດ (ຕໍ່ໝວດ) */
+  type Card = { key: string; groupId: number; category: TreasuryCategory | null; leaves: AccountType[] };
+  const allCards: Card[] = [
+    ...categories.map((c) => ({ key: `c${c._uuid}`, groupId: Number(c.typeId), category: c, leaves: leavesOf(c._uuid) })),
+    ...[...new Set(currencies.filter((c) => !c.categoryId).map((c) => Number(c.typeId)))]
+      .map((groupId) => ({ key: `u${groupId}`, groupId, category: null, leaves: leavesOf(null, groupId) })),
+  ];
+
+  // ---- ກັ່ນ: ຄຳຄົ້ນ + ສະຖານະ ເປັນພື້ນ; chip ແຕ່ລະມິຕິນັບໂດຍບໍ່ນັບຕົວກັ່ນຂອງມິຕິນັ້ນເອງ ----
   const q = keyword.trim().toLowerCase();
-  const base = rows.filter((r) =>
-    (status === 'all' || (status === 'active') === isActive(r))
-    && (!q || `${r.treasury_code ?? ''} ${r.treasury_name ?? ''} ${r.description ?? ''}`.toLowerCase().includes(q))
-  );
-  const byCurrency = base.filter((r) => currencyId == null || Number(r.currencyId) === currencyId);
-  const byClass = base.filter((r) => typeId == null || r.typeId === typeId);
-  const shown = byCurrency.filter((r) => typeId == null || r.typeId === typeId);
+  const matches = (card: Card) => {
+    const words = [card.category?.category_code, card.category?.category_name, card.category?.description,
+      ...card.leaves.flatMap((l) => [l.treasury_code, l.treasury_name, currencyOf(l)?.name])];
+    const statusOk = status === 'all' || (card.category ? isActive(card.category) : card.leaves.some(isActive)) === (status === 'active');
+    return statusOk && (!q || words.join(' ').toLowerCase().includes(q));
+  };
+  const hasCurrency = (card: Card, id: number | null) => id == null || card.leaves.some((l) => Number(l.currencyId) === id);
+  const base = allCards.filter(matches);
+  const byCurrency = base.filter((c) => hasCurrency(c, currencyId));
+  const byClass = base.filter((c) => typeId == null || c.groupId === typeId);
+  const shown = byCurrency.filter((c) => typeId == null || c.groupId === typeId);
 
-  const classCounts = countBy(byCurrency, 'typeId');
-  const currencyCounts = countBy(byClass, 'currencyId');
-  const allCurrencyCounts = countBy(rows, 'currencyId');
-  /** ສະແດງສະເພາະສະກຸນເງິນທີ່ມີປະເພດບັນຊີໃຊ້ຢູ່ (ແລະ ອັນທີ່ກຳລັງເລືອກ) — ບໍ່ໃຫ້ chip ຫວ່າງລົ້ນແຖວ */
-  const currencyChips = currencies.filter((c) => allCurrencyCounts[c.value] || c.value === currencyId);
+  const classCount = (id: number) => byCurrency.filter((c) => c.groupId === id).length;
+  const currencyCount = (id: number) => byClass.filter((c) => hasCurrency(c, id)).length;
+  const usedCurrencyIds = new Set(currencies.map((c) => Number(c.currencyId)));
+  const currencyChips = currencyOptions.filter((c) => usedCurrencyIds.has(Number(c.value)) || c.value === currencyId);
 
-  const activeCount = rows.filter(isActive).length;
-  const usedClassCount = Object.keys(countBy(rows, 'typeId')).length;
   const hasFilter = !!q || typeId != null || currencyId != null || status !== 'all';
   const clearFilters = () => {
     setKeyword('');
@@ -93,29 +101,37 @@ const AccountTypePage = () => {
     setStatus('all');
   };
 
-  /** ຈັດກຸ່ມຕາມໝວດ — ລຽງຕາມລະຫັດໝວດ */
-  const groups = useMemo(() => {
-    const map = new Map<number, { cls?: AccountClass; items: AccountType[] }>();
-    shown.forEach((r) => {
-      const g = map.get(r.typeId) ?? { cls: classOf(r), items: [] };
-      g.items.push(r);
-      map.set(r.typeId, g);
-    });
-    return [...map.entries()]
-      .map(([id, g]) => ({ id, ...g }))
-      .sort((a, b) => String(a.cls?.type_code ?? '').localeCompare(String(b.cls?.type_code ?? '')));
-  }, [shown, classes]);
+  const groupMap = new Map<number, { cls?: AccountClass; cards: Card[] }>();
+  shown.forEach((card) => {
+    const g = groupMap.get(card.groupId) ?? { cls: classes.find((c) => c._uuid === card.groupId) ?? card.category?.types, cards: [] };
+    g.cards.push(card);
+    groupMap.set(card.groupId, g);
+  });
+  const groups = [...groupMap.entries()]
+    .map(([id, g]) => ({ id, ...g }))
+    .sort((a, b) => String(a.cls?.type_code ?? '').localeCompare(String(b.cls?.type_code ?? '')));
 
-  /** ລຶບປະເພດບັນຊີ — backend ປະຕິເສດ (400) ຖ້າຍັງມີບັນຊີເງິນຄັງໃຊ້ປະເພດນີ້ຢູ່ ແລະ ສົ່ງເຫດຜົນມາສະແດງ */
-  const remove = (item: AccountType) =>
+  const removeCategory = (item: TreasuryCategory) =>
+    Notific.confirm(`${t('trCatDeleteConfirm')} (${item.category_code} · ${item.category_name})`, async () => {
+      try {
+        await deleteApi(`/treasury-category/${btoa(String(item._uuid))}`);
+        Notific.success('acsDeleted');
+        setEditing(null);
+        fetchData();
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+
+  /** ລຶບສະກຸນເງິນ — backend ປະຕິເສດ (400) ຖ້າຍັງມີບັນຊີເງິນຄັງໃຊ້ຢູ່ */
+  const removeCurrency = (item: AccountType) =>
     Notific.confirm(`${t('accountTypeDeleteConfirm')} (${item.treasury_code} · ${item.treasury_name})`, async () => {
       try {
         await deleteApi(`/type-treasury/${btoa(String(item._uuid))}`);
         Notific.success('acsDeleted');
-        setEditing(undefined);
+        setEditing(null);
         fetchData();
       } catch (error) {
-        console.error(error);
         Notific.error(getErrorMessage(error));
       }
     });
@@ -128,36 +144,105 @@ const AccountTypePage = () => {
       return next;
     });
 
+  const activeCategories = categories.filter(isActive).length;
+  const totalAccounts = Object.values(accounts).reduce((n, v) => n + v, 0);
   const statusTabs: { key: StatusFilter; label: string; count: number }[] = [
-    { key: 'all', label: t('all'), count: rows.length },
-    { key: 'active', label: t('active'), count: activeCount },
-    { key: 'inactive', label: t('inactive'), count: rows.length - activeCount },
+    { key: 'all', label: t('all'), count: allCards.length },
+    { key: 'active', label: t('active'), count: activeCategories },
+    { key: 'inactive', label: t('inactive'), count: categories.length - activeCategories },
   ];
+
+  const renderCard = (card: Card, tone: string) => {
+    const cat = card.category;
+    const active = cat ? isActive(cat) : true;
+    return (
+      <article key={card.key} className={`acc-type-card acc-trc-card${active ? '' : ' is-off'}${cat ? '' : ' is-loose'}`}>
+        <div className="acc-type-card-top">
+          <span className="acc-type-card-code">{cat?.category_code ?? '—'}</span>
+          {cat && (
+            <span className={`acc-class-status${active ? ' is-active' : ''}`}>
+              <i className="fa-solid fa-circle" /> {active ? t('active') : t('inactive')}
+            </span>
+          )}
+          {cat && (
+            <>
+              <button type="button" className="acc-type-card-edit" disabled={!canEdit} aria-label={t('edit')} title={t('edit')}
+                onClick={() => setEditing({ kind: 'category', data: cat })}
+              >
+                <i className="fa-solid fa-pen" />
+              </button>
+              <button type="button" className="acc-type-card-edit is-danger" disabled={!canDelete} aria-label={t('delete')} title={t('delete')}
+                onClick={() => removeCategory(cat)}
+              >
+                <i className="fa-solid fa-trash" />
+              </button>
+            </>
+          )}
+        </div>
+        <h4 title={cat?.category_name}>{cat?.category_name ?? t('trCatLoose')}</h4>
+        <p className="acc-type-card-desc" title={cat?.description ?? ''}>{cat ? cat.description || '—' : t('trCatLooseHint')}</p>
+
+        <ul className="acc-trc-list">
+          {card.leaves.map((leaf) => {
+            const cur = currencyOf(leaf);
+            const count = accounts[leaf._uuid] ?? 0;
+            return (
+              <li key={leaf._uuid} className={isActive(leaf) ? '' : 'is-off'}>
+                <span className={`acc-trc-code acc-tone ${tone}`}>{leaf.treasury_code}</span>
+                <span className="acc-trc-cur">
+                  <b>{cur ? <><CurrencyFlag icon={cur.icon} currency={cur.name} /> {cur.name}</> : t('notSpecified')}</b>
+                  <small title={leaf.treasury_name}>{leaf.treasury_name}</small>
+                </span>
+                <span className={`acc-trc-count${count ? '' : ' is-zero'}`}>{t('trCurAccounts').replace('{n}', String(count))}</span>
+                <button type="button" className="acc-trc-btn" disabled={!canEdit} aria-label={t('edit')} title={t('edit')}
+                  onClick={() => setEditing({ kind: 'currency', data: leaf, category: cat })}
+                >
+                  <i className="fa-solid fa-pen" />
+                </button>
+                <button type="button" className="acc-trc-btn is-danger" disabled={!canDelete || count > 0} aria-label={t('delete')}
+                  title={count > 0 ? t('trCurInUse') : t('delete')} onClick={() => removeCurrency(leaf)}
+                >
+                  <i className="fa-solid fa-trash" />
+                </button>
+              </li>
+            );
+          })}
+          {!card.leaves.length && <li className="acc-trc-none"><i className="fa-solid fa-circle-info" /> {t('trCatNoCurrency')}</li>}
+        </ul>
+
+        {cat && (
+          <button type="button" className="acc-trc-add" disabled={!canCreate} onClick={() => setEditing({ kind: 'currency', data: null, category: cat })}>
+            <i className="fa-solid fa-plus" /> {t('trCurAdd')}
+          </button>
+        )}
+      </article>
+    );
+  };
+
+  const editingCategory = editing?.kind === 'currency' ? editing.category : null;
 
   return (
     <div className="acc-type">
-      {/* ---- ຫົວໜ້າ: ສະຫຼຸບ + ປຸ່ມເພີ່ມ ---- */}
       <div className="acc-type-head">
         <div className="acc-type-kpis">
           <div className="acc-type-kpi">
-            <i className="fa-solid fa-layer-group" />
-            <span><small>{t('total')}</small><b>{rows.length}</b></span>
+            <i className="fa-solid fa-folder-tree" />
+            <span><small>{t('trCatPlural')}</small><b>{categories.length}</b></span>
           </div>
           <div className="acc-type-kpi is-green">
-            <i className="fa-solid fa-circle-check" />
-            <span><small>{t('active')}</small><b>{activeCount}</b></span>
+            <i className="fa-solid fa-coins" />
+            <span><small>{t('trCurPlural')}</small><b>{currencies.length}</b></span>
           </div>
           <div className="acc-type-kpi is-violet">
-            <i className="fa-solid fa-sitemap" />
-            <span><small>{t('accountSetAccountClass')}</small><b>{usedClassCount}</b></span>
+            <i className="fa-solid fa-building-columns" />
+            <span><small>{t('trAccountsPlural')}</small><b>{totalAccounts}</b></span>
           </div>
         </div>
-        <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setEditing(null)}>
-          <i className="fa-solid fa-plus" /> {t('accountTypeAdd')}
+        <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setEditing({ kind: 'category', data: null })}>
+          <i className="fa-solid fa-plus" /> {t('trCatAdd')}
         </button>
       </div>
 
-      {/* ---- ແຜງກັ່ນຕອງ ---- */}
       <div className="acc-type-filters">
         <div className="acc-type-filter-top">
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('accountTypeSearch')} grow />
@@ -185,11 +270,10 @@ const AccountTypePage = () => {
             </button>
             {classes.map((c) => (
               <button key={c._uuid} type="button"
-                className={`acc-type-chip acc-tone ${toneOf(c.type_code)}${typeId === c._uuid ? ' is-active' : ''}${classCounts[c._uuid] ? '' : ' is-empty'}`}
-                onClick={() => setTypeId(typeId === c._uuid ? null : c._uuid)}
-                title={`${c.type_code} · ${c.type_name}`}
+                className={`acc-type-chip acc-tone ${toneOf(c.type_code)}${typeId === c._uuid ? ' is-active' : ''}${classCount(c._uuid) ? '' : ' is-empty'}`}
+                onClick={() => setTypeId(typeId === c._uuid ? null : c._uuid)} title={`${c.type_code} · ${c.type_name}`}
               >
-                <i className="acc-type-dot" /> <b>{c.type_code}</b> {c.type_name} <em>{classCounts[c._uuid] ?? 0}</em>
+                <i className="acc-type-dot" /> <b>{c.type_code}</b> {c.type_name} <em>{classCount(c._uuid)}</em>
               </button>
             ))}
           </div>
@@ -205,10 +289,10 @@ const AccountTypePage = () => {
               const id = Number(c.value);
               return (
                 <button key={id} type="button"
-                  className={`acc-type-chip${currencyId === id ? ' is-active' : ''}${currencyCounts[id] ? '' : ' is-empty'}`}
+                  className={`acc-type-chip${currencyId === id ? ' is-active' : ''}${currencyCount(id) ? '' : ' is-empty'}`}
                   onClick={() => setCurrencyId(currencyId === id ? null : id)}
                 >
-                  <CurrencyFlag icon={c.icon} currency={c.label} /> {c.label} <em>{currencyCounts[id] ?? 0}</em>
+                  <CurrencyFlag icon={c.icon} currency={c.label} /> {c.label} <em>{currencyCount(id)}</em>
                 </button>
               );
             })}
@@ -216,88 +300,54 @@ const AccountTypePage = () => {
         </div>
       </div>
 
-      {/* ---- ລາຍການ ---- */}
-      {isLoading ? (
+      {isLoading && !allCards.length ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
       ) : groups.length ? (
-        groups.map(({ id, cls, items }) => {
+        groups.map(({ id, cls, cards }) => {
           const open = !collapsed.has(id);
+          const tone = toneOf(cls?.type_code ?? '');
           return (
-            <section key={id} className={`acc-type-group acc-tone ${toneOf(cls?.type_code ?? '')}`}>
+            <section key={id} className={`acc-type-group acc-tone ${tone}`}>
               <button type="button" className="acc-type-group-head" aria-expanded={open} onClick={() => toggleGroup(id)}>
                 <span className="acc-type-group-code">{cls?.type_code ?? '—'}</span>
                 <span className="acc-type-group-name">{cls?.type_name ?? t('notSpecified')}</span>
-                <span className="acc-type-group-count">{items.length}</span>
+                <span className="acc-type-group-count">{cards.length}</span>
                 <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'} ms-auto`} />
               </button>
-
-              {open && (
-                <div className="acc-type-grid">
-                  {items.map((item) => {
-                    const active = isActive(item);
-                    const cur = currencyOf(item);
-                    return (
-                      <article key={item._uuid} className={`acc-type-card${active ? '' : ' is-off'}`}>
-                        <div className="acc-type-card-top">
-                          <span className="acc-type-card-code">{item.treasury_code}</span>
-                          <span className={`acc-class-status${active ? ' is-active' : ''}`}>
-                            <i className="fa-solid fa-circle" /> {active ? t('active') : t('inactive')}
-                          </span>
-                          <button type="button" className="acc-type-card-edit" disabled={!canEdit}
-                            aria-label={t('edit')} title={t('edit')}
-                            onClick={() => setEditing(item)}
-                          >
-                            <i className="fa-solid fa-pen" />
-                          </button>
-                          <button type="button" className="acc-type-card-edit is-danger" disabled={!canDelete}
-                            aria-label={t('delete')} title={t('delete')}
-                            onClick={() => remove(item)}
-                          >
-                            <i className="fa-solid fa-trash" />
-                          </button>
-                        </div>
-
-                        <h4 title={item.treasury_name}>{item.treasury_name}</h4>
-                        <p className="acc-type-card-desc" title={item.description}>{item.description || '—'}</p>
-
-                        <div className="acc-type-card-info">
-                          <div>
-                            <small><i className="fa-solid fa-sitemap" /> {t('accountSetAccountClass')}</small>
-                            {cls ? <b title={cls.type_name}>{cls.type_code} · {cls.type_name}</b> : <em>{t('notSpecified')}</em>}
-                          </div>
-                          <div>
-                            <small><i className="fa-solid fa-coins" /> {t('accountTypeCurrency')}</small>
-                            {cur ? <b><CurrencyFlag icon={cur.icon} currency={cur.name} /> {cur.name}{cur.laos ? ` · ${cur.laos}` : ''}</b> : <em>{t('notSpecified')}</em>}
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
+              {open && <div className="acc-type-grid acc-trc-grid">{cards.map((card) => renderCard(card, tone))}</div>}
             </section>
           );
         })
       ) : (
         <div className="acc-class-empty">
-          <i className={`fa-solid ${hasFilter ? 'fa-filter-circle-xmark' : 'fa-layer-group'}`} />
+          <i className={`fa-solid ${hasFilter ? 'fa-filter-circle-xmark' : 'fa-folder-tree'}`} />
           <p>{hasFilter ? t('accountTypeNoMatch') : t('noData')}</p>
-          {hasFilter && (
-            <button type="button" className="acc-type-clear mt-2" onClick={clearFilters}>
-              {t('accountTypeClearFilter')}
-            </button>
-          )}
+          {hasFilter && <button type="button" className="acc-type-clear mt-2" onClick={clearFilters}>{t('accountTypeClearFilter')}</button>}
         </div>
       )}
 
-      {editing !== undefined && (
-        <AccountTypeForm
-          data={editing}
+      {editing?.kind === 'category' && (
+        <TreasuryCategoryForm
+          data={editing.data}
           classes={classes}
-          usedCodes={rows.map((r) => String(r.treasury_code))}
-          onClose={() => setEditing(undefined)}
+          usedCodes={categories.map((c) => String(c.category_code))}
+          onClose={() => setEditing(null)}
           onSaved={fetchData}
-          onDelete={editing ? () => remove(editing) : undefined}
+          onDelete={editing.data ? () => removeCategory(editing.data!) : undefined}
+        />
+      )}
+      {editing?.kind === 'currency' && (
+        <AccountTypeForm
+          data={editing.data}
+          category={editingCategory}
+          usedCodes={currencies.map((c) => String(c.treasury_code))}
+          takenCurrencies={editingCategory
+            ? leavesOf(editingCategory._uuid).filter((l) => l._uuid !== editing.data?._uuid).map((l) => Number(l.currencyId))
+            : []}
+          accountCount={editing.data ? accounts[editing.data._uuid] ?? 0 : 0}
+          onClose={() => setEditing(null)}
+          onSaved={fetchData}
+          onDelete={editing.data && !(accounts[editing.data._uuid] ?? 0) ? () => removeCurrency(editing.data!) : undefined}
         />
       )}
     </div>
