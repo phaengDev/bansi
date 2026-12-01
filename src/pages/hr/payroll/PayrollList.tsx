@@ -9,17 +9,7 @@ import { ListState } from '../../account/setting/settingKit';
 import { periodLabel } from '../attendance/attendanceApi';
 import { PAID, accountText, employeeDeductions, kip, usePayrolls, type Payroll } from './payrollApi';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
-
-const MONTH_KEYS = [
-  'january', 'february', 'march', 'april', 'may', 'june',
-  'july', 'august', 'september', 'october', 'november', 'december',
-];
-
-/** "ຕຸລາ 2026" */
-const useMonthName = () => {
-  const t = useT();
-  return (period: string) => `${t(MONTH_KEYS[Number(period.slice(5, 7)) - 1])} ${period.slice(0, 4)}`;
-};
+import { useDateNames } from '../../../utils/dateNames';
 
 /** ແຖວໃນປຶ້ມ — ຊື່ ……… ຈຳນວນ */
 const BookLine = ({ label, amount, tone }: { label: string; amount: string; tone?: 'minus' | 'total' }) => (
@@ -33,7 +23,7 @@ const BookLine = ({ label, amount, tone }: { label: string; amount: string; tone
 /** ໜ້າຂອງປຶ້ມເງິນເດືອນ 1 ເດືອນ — ກົດ = ເປີດລາຍລະອຽດ; ສະຖານະເປັນກາປະທັບ (ຈ່າຍແລ້ວ / ຮ່າງ) */
 const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const t = useT();
-  const monthName = useMonthName();
+  const { monthName } = useDateNames();
   const paid = Number(run.status) === PAID;
   const deductions = employeeDeductions(run);
   return (
@@ -92,7 +82,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate }: {
   onCreate: (period: string) => void;
 }) => {
   const t = useT();
-  const monthName = useMonthName();
+  const { monthName } = useDateNames();
   const runs = months.filter((m) => m.run).map((m) => m.run!);
   const paid = runs.filter((r) => Number(r.status) === PAID);
   const drafts = runs.filter((r) => Number(r.status) !== PAID);
@@ -256,7 +246,7 @@ const PAGE_LABEL: Record<PageKind, string> = { upcoming: 'payUpcomingMonth', cur
  */
 const NewMonthPage = ({ period, kind, busy, onCreate }: { period: string; kind: PageKind; busy: boolean; onCreate: () => void }) => {
   const t = useT();
-  const monthName = useMonthName();
+  const { monthName } = useDateNames();
   const upcoming = kind === 'upcoming';
   return (
     <article className={`pay-book is-new${upcoming ? ' is-upcoming' : ''}`}>

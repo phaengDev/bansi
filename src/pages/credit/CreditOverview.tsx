@@ -9,9 +9,12 @@ import ContractDetail from './ContractDetail';
 import { AGING_BUCKETS } from './creditApi';
 import { DaysLateChip } from './collectKit';
 import { AgingBars, MeterList, MonthColumns, SegmentBar, compact } from './creditCharts';
+import DueCalendar from './DueCalendar';
 
 /** ສີຂອງຊຸດຂໍ້ມູນ (ກວດດ້ວຍ validate_palette ແລ້ວ) */
 const SERIES = ['#257de0', '#f47230', '#00b894'];
+/** ຕັດເປັນໜີ້ສູນ — ສີເທົາ (ຈົບແລ້ວ ບໍ່ເດັ່ນ) */
+const MUTED = '#8a9aa8';
 
 type Money = number;
 type CurrencyDash = {
@@ -26,6 +29,11 @@ type CurrencyDash = {
     waived: Money;
   };
   months: { month: string; disbursed: Money; collected: Money; income: Money }[];
+  /** ທັງໝົດຕັ້ງແຕ່ເລີ່ມ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  lifetime?: {
+    contracts: number; customers: number; lent: Money; collected: Money; outstanding: Money; overdue_outstanding: Money;
+    written_off: Money; interest: Money; fees: Money; penalty: Money; interest_ahead: Money;
+  };
   products: { name: string; contracts: number; outstanding: Money; overdue: Money }[];
   top_overdue: { _uuid: number; loan_code: string; customer: { name: string; phone: string | null } | null; days_overdue: number; overdue_amount: Money; outstanding: Money; penalty_due: Money }[];
 };
@@ -41,6 +49,56 @@ const rangeOf = (p: Preset): [string, string] => {
 };
 
 /**
+ * ສະຫຼຸບເງິນກູ້ທັງໝົດຕັ້ງແຕ່ເລີ່ມ — ປ່ອຍກູ້ / ເກັບຄືນ / ຍັງຄ້າງ / ດອກເບ້ຍໄດ້ຮັບ / ດອກເບ້ຍທີ່ຈະໄດ້ອີກ
+ * ແລະ ແທ່ງວ່າເງິນຕົ້ນທີ່ປ່ອຍໄປຕອນນີ້ຢູ່ໃສ (ເກັບແລ້ວ / ຄ້າງປົກກະຕິ / ຄ້າງກາຍກຳນົດ / ຕັດໜີ້ສູນ)
+ */
+const LifetimeSummary = ({ life, currency }: { life: NonNullable<CurrencyDash['lifetime']>; currency: LoanCurrency }) => {
+  const t = useT();
+  const pool = life.collected + life.outstanding + life.written_off;
+  const share = pool > 0 ? Math.round((life.collected / pool) * 100) : 0;
+  return (
+    <section className="cr-card cr-life">
+      <header><b>{t('crLifeTitle')}</b><small>{t('crLifeHint')}</small></header>
+      <div className="cr-life-stats">
+        <div>
+          <small><i className="fa-solid fa-money-bill-transfer" /> {t('crLifeLent')}</small>
+          <b>{money(life.lent, currency)}</b>
+          <em>{t('crPortfolioSub').replace('{c}', String(life.contracts)).replace('{u}', String(life.customers))}</em>
+        </div>
+        <div className="is-collected">
+          <small><i className="fa-solid fa-rotate-left" /> {t('crLifeCollected')}</small>
+          <b>{money(life.collected, currency)}</b>
+          <em>{t('crLifeCollectedSub').replace('{p}', String(share))}</em>
+        </div>
+        <div className={life.overdue_outstanding > 0 ? 'is-owed is-late' : 'is-owed'}>
+          <small><i className="fa-solid fa-hourglass-half" /> {t('crLifeOwed')}</small>
+          <b>{money(life.outstanding, currency)}</b>
+          <em>{life.overdue_outstanding > 0 ? t('crLifeOverdueSub').replace('{a}', compact(life.overdue_outstanding)) : t('crNoOverdue')}</em>
+        </div>
+        <div className="is-income">
+          <small><i className="fa-solid fa-coins" /> {t('crLifeInterest')}</small>
+          <b>{money(life.interest, currency)}</b>
+          <em>{t('crLifeIncomeSub').replace('{a}', compact(life.interest + life.fees + life.penalty))}</em>
+        </div>
+        <div>
+          <small><i className="fa-solid fa-calendar-plus" /> {t('crLifeAhead')}</small>
+          <b>{money(life.interest_ahead, currency)}</b>
+          <em>{t('crLifeAheadSub')}</em>
+        </div>
+      </div>
+      <header className="is-sub"><b>{t('crLifeSplit')}</b></header>
+      <SegmentBar parts={[
+        { key: 'collected', label: t('crLifeSegCollected'), value: life.collected, color: SERIES[2] },
+        { key: 'current', label: t('crLifeSegCurrent'), value: Math.max(0, life.outstanding - life.overdue_outstanding), color: SERIES[0] },
+        { key: 'overdue', label: t('crLifeSegOverdue'), value: life.overdue_outstanding, color: SERIES[1] },
+        ...(life.written_off > 0 ? [{ key: 'written', label: t('crLifeSegWrittenOff'), value: life.written_off, color: MUTED }] : []),
+      ]} empty={t('crNoContractsHint')}
+      />
+    </section>
+  );
+};
+
+/**
  * ພາບລວມສິນເຊື່ອ — ຍອດຄ້າງ, ປ່ອຍກູ້ / ຮັບຄືນ / ລາຍຮັບ ໃນຊ່ວງ, ກຳໄລຂອງບໍລິສັດ (ຈາກບັນຊີ), ຄຸນນະພາບໜີ້ (PAR 1/30/90),
  * ອາຍຸໜີ້, 12 ເດືອນ, ລາຍຮັບແຍກປະເພດ, ຕາມຜະລິດຕະພັນ ແລະ ສັນຍາທີ່ກາຍກຳນົດດົນສຸດ
  */
@@ -53,6 +111,8 @@ const CreditOverview = () => {
   const [error, setError] = useState('');
   const [currencyKey, setCurrencyKey] = useState<string | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
+  /** ປ່ຽນທຸກເທື່ອທີ່ສັນຍາຖືກແກ້ (ຮັບຊຳລະ …) — ປະຕິທິນໂຫຼດໃໝ່ນຳ */
+  const [version, setVersion] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -139,6 +199,10 @@ const CreditOverview = () => {
             </div>
           </div>
 
+          {d.lifetime && <LifetimeSummary life={d.lifetime} currency={d.currency} />}
+
+          <DueCalendar currency={d.currency} version={version} onOpen={setViewing} />
+
           <div className="cr-grid">
             <section className="cr-card">
               <header><b>{t('crQuality')}</b><small>{t('crQualityHint')}</small></header>
@@ -216,7 +280,7 @@ const CreditOverview = () => {
           </div>
         </>
       )}
-      {viewing && <ContractDetail id={viewing} onClose={() => setViewing(null)} onChanged={load} />}
+      {viewing && <ContractDetail id={viewing} onClose={() => setViewing(null)} onChanged={() => { load(); setVersion((v) => v + 1); }} />}
     </div>
   );
 };

@@ -2,7 +2,14 @@ import type { ReactNode } from 'react';
 import { formatNumber } from '../../../utils/configApi';
 import { canDelete } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
-import { STATE_CHIPS, money, showDate, type Installment, type LoanCurrency, type LoanPayment } from './loanApi';
+import { STATE_CHIPS, money, showDate, type Installment, type InstallmentState, type LoanCurrency, type LoanPayment } from './loanApi';
+
+/** ປ້າຍສະຖານະຂອງງວດ (ຈ່າຍແລ້ວ / ກາຍກຳນົດ / ຍັງບໍ່ຮອດ …) — ຕາຕະລາງຜ່ອນ, ປະຕິທິນນັດຊຳລະ */
+export const InstallmentStateChip = ({ state }: { state: InstallmentState }) => {
+  const t = useT();
+  const chip = STATE_CHIPS[state];
+  return <span className={`acc-ln-state is-${state}`}><i className={`fa-solid ${chip.icon}`} /> {t(chip.label)}</span>;
+};
 
 /**
  * ຕາຕະລາງຜ່ອນ — ສະຖານະແຕ່ລະງວດ (ຈ່າຍແລ້ວ / ກາຍກຳນົດ / ງວດຕໍ່ໄປ …) ແລະ ຍອດຄົງເຫຼືອຫຼັງງວດ.
@@ -34,7 +41,6 @@ export const ScheduleTable = ({ rows, principal, nextNo, preview }: {
         <tbody>
           {rows.map((r) => {
             running = Math.max(0, Math.round((running - r.principal) * 100) / 100);
-            const chip = r.state ? STATE_CHIPS[r.state] : null;
             const paid = (r.paid_principal ?? 0) + (r.paid_interest ?? 0);
             return (
               <tr key={r.no} className={`is-line${r.state ? ` is-${r.state}` : ''}${nextNo === r.no ? ' is-next' : ''}`}>
@@ -46,7 +52,7 @@ export const ScheduleTable = ({ rows, principal, nextNo, preview }: {
                 <td>{formatNumber(running)}</td>
                 {!preview && <td>{paid ? formatNumber(paid) : '—'}</td>}
                 {!preview && (
-                  <td>{chip && <span className={`acc-ln-state is-${r.state}`}><i className={`fa-solid ${chip.icon}`} /> {t(chip.label)}</span>}</td>
+                  <td>{r.state && <InstallmentStateChip state={r.state} />}</td>
                 )}
               </tr>
             );
