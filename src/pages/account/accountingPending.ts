@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getApi } from '../../utils/configApi';
 import { useIsAccounting } from './accountMenus';
-import { openWindowPage } from './windowMemory';
 
 /** ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ (GET /accounting/pending) */
 export type PendingPayroll = {
@@ -117,12 +116,11 @@ const deskSubscribe = (listener: () => void) => {
   };
 };
 
-/** ກົດແຈ້ງເຕືອນຂອງບັນຊີ (ref acct:*) → ເປີດໜ້າຕ່າງ ບັນທຶກບັນຊີປະຈຳວັນ ທີ່ພາບລວມ ແລ້ວເປີດກ່ອງ "ລໍຖ້າບັນຊີ" ແທັບນັ້ນ */
+/** ກ່ອງເຫຼືອງໃນ desktop / ກົດແຈ້ງເຕືອນຂອງບັນຊີ (ref acct:*) → ເປີດໜ້າຕ່າງ "ລໍຖ້າບັນຊີ" (<AccountingDesk> ໃນ AccountShell) ທີ່ແທັບນັ້ນ */
 export const openAccountingDesk = (tab: DeskTab) => {
   deskRequest = { tab };
   deskListeners.forEach((listener) => listener());
   refreshAccountingPending();
-  openWindowPage('journal', 'overview');
 };
 
 export const useAccountingDeskRequest = () => useSyncExternalStore(deskSubscribe, () => deskRequest);

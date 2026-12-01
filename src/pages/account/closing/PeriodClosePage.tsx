@@ -10,7 +10,7 @@ import { isNotReady } from '../gl/glApi';
 import { GlNotReady } from '../gl/glKit';
 import { refreshAccountSetting } from '../accountSettings';
 
-type Check = { key: 'depreciation' | 'bank' | 'fx' | 'loan_accrual' | 'loan_provision'; ok: boolean; detail?: string };
+type Check = { key: 'depreciation' | 'bank' | 'fx' | 'loan_accrual' | 'loan_provision' | 'payroll'; ok: boolean; detail?: string };
 type Month = { month: string; start: string; end: string; closed: boolean; entries: number; checks?: Check[] };
 type Status = {
   fiscal: { _uuid: number; fiscal_code: string; fiscal_name?: string; start_date: string; end_date: string; status: number };
@@ -26,7 +26,11 @@ const AUTO: Record<Check['key'], { label: string; target: string; window?: strin
   fx: { label: 'closeCheckFx', target: 'fxReval' },
   loan_accrual: { label: 'closeCheckLoanAccrual', target: 'accrual', window: 'loans', hint: 'closeOpenLoans' },
   loan_provision: { label: 'closeCheckLoanProvision', target: 'classification', window: 'creditClassification', hint: 'closeOpenProvision' },
+  payroll: { label: 'closeCheckPayroll', target: 'runs', window: 'payroll', hint: 'closeOpenPayroll' },
 };
+
+/** detail ຂອງລາຍການກວດເງິນເດືອນ (api closingController) → ຂໍ້ຄວາມ; ອື່ນໆ (ຊື່ບັນຊີທະນາຄານ) ສະແດງຕາມເດີມ */
+const PAYROLL_DETAIL: Record<string, string> = { missing: 'closePayrollMissing', draft: 'payStatusDraft', submitted: 'payStatusSubmitted' };
 
 /** ສິ່ງທີ່ຕ້ອງເຮັດກ່ອນປິດເດືອນ (ກົດໝາຍບັນຊີ ມາດຕາ 23) — ຕິກຢືນຢັນເອງ, ບໍ່ບັນທຶກ */
 const MANUAL = ['closeManualCash', 'closeManualParties', 'closeManualDocs', 'closeManualTrial'];
@@ -136,7 +140,7 @@ const PeriodClosePage = ({ onOpen }: { onOpen: (key: string) => void }) => {
                 <i className={`fa-solid ${c.ok ? 'fa-circle-check' : 'fa-triangle-exclamation'}`} />
                 <span>
                   {t(AUTO[c.key].label)}
-                  {c.detail && <small>{c.detail}</small>}
+                  {c.detail && <small>{c.key === 'payroll' ? t(PAYROLL_DETAIL[c.detail] ?? c.detail) : c.detail}</small>}
                 </span>
                 {!c.ok && !AUTO[c.key].window && (
                   <button type="button" className="acc-rp-btn" onClick={() => onOpen(AUTO[c.key].target)}>

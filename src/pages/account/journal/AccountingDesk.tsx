@@ -7,7 +7,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { canEdit } from '../../../utils/localStorage';
 import { ReasonModal } from '../setting/settingKit';
 import {
-  clearAccountingDeskRequest, refreshAccountingPending, useAccountingDeskRequest, useAccountingPending,
+  clearAccountingDeskRequest, openAccountingDesk, refreshAccountingPending, useAccountingDeskRequest, useAccountingPending,
   type DeskTab, type PendingAdvance, type PendingPayroll, type PendingRepayment,
 } from '../accountingPending';
 import { periodLabel } from '../../hr/attendance/attendanceApi';
@@ -26,10 +26,41 @@ type Action =
   | { kind: 'repayConfirm' | 'repayReject'; row: PendingRepayment };
 
 /**
- * ກ່ອງ "ລໍຖ້າບັນຊີ" (ໜ້າ ພາບລວມ ຂອງ ບັນທຶກບັນຊີປະຈຳວັນ) — ວຽກເງິນທີ່ HR ສົ່ງມາ (ຫຼັກ: HR ບໍ່ແຕະເງິນ, ບັນຊີເປັນຜູ້ຈ່າຍ / ຮັບ):
- * ກ່ອງ 1 ໃບເງິນເດືອນທີ່ HR ສົ່ງມາ → ເບິ່ງລາຍຄົນ / ຢືນຢັນຈ່າຍ / ສົ່ງຄືນ HR;
- * ກ່ອງ 2 ເງິນເບີກພະນັກງານ → ຈ່າຍເງິນເບີກທີ່ອະນຸມັດແລ້ວ / ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນເຂົ້າບັນຊີ (ຫຼື ບໍ່ຢືນຢັນ).
- * ສະແດງສະເພາະຜູ້ເປັນບັນຊີ; ກົດແຈ້ງເຕືອນ (acct:*) ເປີດກ່ອງນີ້ທີ່ແທັບນັ້ນເອງ
+ * ກ່ອງເຫຼືອງ "ລໍຖ້າບັນຊີ" ຢູ່ desktop (ເທິງສຸດຂອງພາບລວມ) — ວຽກເງິນທີ່ HR ສົ່ງມາ (ຫຼັກ: HR ບໍ່ແຕະເງິນ, ບັນຊີເປັນຜູ້ຈ່າຍ / ຮັບ):
+ * ກ່ອງ 1 ໃບເງິນເດືອນທີ່ HR ສົ່ງມາ, ກ່ອງ 2 ເງິນເບີກທີ່ລໍຖ້າຈ່າຍ / ເງິນສົ່ງຄືນທີ່ລໍຖ້າຢືນຢັນ. ກົດ = ເປີດໜ້າຕ່າງ "ລໍຖ້າບັນຊີ"
+ * (<AccountingDesk> ທີ່ AccountShell). ສະແດງສະເພາະຜູ້ເປັນບັນຊີ
+ */
+export const AccountingDeskCards = () => {
+  const t = useT();
+  const pending = useAccountingPending();
+  if (!pending) return null;
+  const { payrolls, advances, repayments } = pending;
+  const payrollTotal = payrolls.reduce((n, p) => n + p.total_net, 0);
+  const advanceCount = advances.length + repayments.length;
+  const setTab = (tab: DeskTab) => openAccountingDesk(tab);
+  return (
+      <div className="acc-desk-cards" role="group" aria-label={t('deskTitle')}>
+        <button type="button" className={`acc-desk-card${payrolls.length ? ' is-due' : ''}`} onClick={() => setTab('payroll')}>
+          <span className="acc-desk-card-icon"><i className="fa-solid fa-money-check-dollar" />{payrolls.length > 0 && <em>{payrolls.length}</em>}</span>
+          <span className="acc-desk-card-text">
+            <b>{t('deskPayrollCard')}</b>
+            <small>{payrolls.length ? `${payrolls.map((p) => periodLabel(p.period)).join(', ')} · ₭ ${kip(payrollTotal)}` : t('deskNothing')}</small>
+          </span>
+        </button>
+        <button type="button" className={`acc-desk-card${advanceCount ? ' is-due' : ''}`} onClick={() => setTab(advances.length || !repayments.length ? 'advance' : 'repay')}>
+          <span className="acc-desk-card-icon"><i className="fa-solid fa-hand-holding-dollar" />{advanceCount > 0 && <em>{advanceCount}</em>}</span>
+          <span className="acc-desk-card-text">
+            <b>{t('deskAdvanceCard')}</b>
+            <small>{advanceCount ? t('deskAdvanceCounts').replace('{p}', String(advances.length)).replace('{r}', String(repayments.length)) : t('deskNothing')}</small>
+          </span>
+        </button>
+      </div>
+  );
+};
+
+/**
+ * ໜ້າຕ່າງ "ລໍຖ້າບັນຊີ" — ແທັບ ເງິນເດືອນ (ເບິ່ງລາຍຄົນ / ຢືນຢັນຈ່າຍ / ສົ່ງຄືນ HR), ເງິນເບີກລໍຖ້າຈ່າຍ, ເງິນສົ່ງຄືນລໍຖ້າຢືນຢັນ (ຫຼື ບໍ່ຮັບ).
+ * ຢູ່ AccountShell ບ່ອນດຽວ — ເປີດຈາກກ່ອງເຫຼືອງໃນ desktop ຫຼື ກົດແຈ້ງເຕືອນ (acct:*) ທີ່ແທັບນັ້ນ ບໍ່ວ່າຈະເປີດໜ້າຕ່າງໃດຢູ່
  */
 const AccountingDesk = () => {
   const t = useT();
@@ -38,7 +69,7 @@ const AccountingDesk = () => {
   const [tab, setTab] = useState<DeskTab | null>(null);
   const [action, setAction] = useState<Action | null>(null);
 
-  // ກົດແຈ້ງເຕືອນຂອງບັນຊີ → ເປີດແທັບນັ້ນ
+  // ກ່ອງເຫຼືອງ / ແຈ້ງເຕືອນຂອງບັນຊີ → ເປີດແທັບນັ້ນ
   useEffect(() => {
     if (!request) return;
     setTab(request.tab);
@@ -47,8 +78,6 @@ const AccountingDesk = () => {
 
   if (!pending) return null;
   const { payrolls, advances, repayments } = pending;
-  const payrollTotal = payrolls.reduce((n, p) => n + p.total_net, 0);
-  const advanceCount = advances.length + repayments.length;
   const done = () => {
     setAction(null);
     refreshAccountingPending();
@@ -85,23 +114,6 @@ const AccountingDesk = () => {
 
   return (
     <>
-      <div className="acc-desk-cards" role="group" aria-label={t('deskTitle')}>
-        <button type="button" className={`acc-desk-card${payrolls.length ? ' is-due' : ''}`} onClick={() => setTab('payroll')}>
-          <span className="acc-desk-card-icon"><i className="fa-solid fa-money-check-dollar" />{payrolls.length > 0 && <em>{payrolls.length}</em>}</span>
-          <span className="acc-desk-card-text">
-            <b>{t('deskPayrollCard')}</b>
-            <small>{payrolls.length ? `${payrolls.map((p) => periodLabel(p.period)).join(', ')} · ₭ ${kip(payrollTotal)}` : t('deskNothing')}</small>
-          </span>
-        </button>
-        <button type="button" className={`acc-desk-card${advanceCount ? ' is-due' : ''}`} onClick={() => setTab(advances.length || !repayments.length ? 'advance' : 'repay')}>
-          <span className="acc-desk-card-icon"><i className="fa-solid fa-hand-holding-dollar" />{advanceCount > 0 && <em>{advanceCount}</em>}</span>
-          <span className="acc-desk-card-text">
-            <b>{t('deskAdvanceCard')}</b>
-            <small>{advanceCount ? t('deskAdvanceCounts').replace('{p}', String(advances.length)).replace('{r}', String(repayments.length)) : t('deskNothing')}</small>
-          </span>
-        </button>
-      </div>
-
       {tab && (
         <Modal open onClose={() => setTab(null)} size="lg" className="acc-book-modal acc-desk-modal">
           <Modal.Header>

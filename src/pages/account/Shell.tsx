@@ -49,7 +49,7 @@ import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded, useMyEmplo
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
 import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
 import { useCompany, useCompanyBranding } from './companyStore';
-import { useMenuBadges } from './menuBadges';
+import AccountingDesk from './journal/AccountingDesk';
 import {
   langLabels,
   localeByLanguage,
@@ -58,6 +58,7 @@ import {
   shortcuts,
   TRAY_APPS,
   useDesktopLayout,
+  useMenuBadges,
   usePopupWindow,
   useWallpaper,
   type LifeOutletContext,
@@ -762,6 +763,8 @@ const AccountShell: React.FC = () => {
           {/* ທົດລອງໃຊ້ / ໃກ້ໝົດອາຍຸ / ໝົດອາຍຸ — ບໍ່ຂຶ້ນເມື່ອແພັກເກດບໍ່ມີວັນໝົດອາຍຸ */}
           <PlanBadge />
           <MySpaceTray menus={myMenus} onOpenMenu={openShortcut} openIds={MY_WINDOW_IDS.filter((id) => popupWindows[id]?.open)} />
+          {/* ໜ້າຕ່າງ "ລໍຖ້າບັນຊີ" — ເປີດຈາກກ່ອງເຫຼືອງໃນ desktop ຫຼື ແຈ້ງເຕືອນ (ບໍ່ມີປຸ່ມຂອງມັນເອງ) */}
+          <AccountingDesk />
           {TRAY_APPS.filter((id) => menuOf(id)).map((id) => (
             <button
               key={id}

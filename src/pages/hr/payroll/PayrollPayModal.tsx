@@ -27,6 +27,7 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
   const accounts = useLakAccounts();
   const [accountId, setAccountId] = useState<number | null>(null);
   const periodStart = moment(`${payroll.period}-01`);
+  const periodEnd = periodStart.clone().endOf('month');
   const [date, setDate] = useState<Date>(() => (moment().isBefore(periodStart) ? periodStart.toDate() : new Date()));
   const [description, setDescription] = useState(`${t('payPaySalary')} ${periodLabel(payroll.period)}`);
   const [record, setRecord] = useState(false);
@@ -56,6 +57,8 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
 
   const account = accounts.find((a) => a._uuid === accountId);
   const after = account ? account.balance_treasury - payroll.total_net : null;
+  /** ຈ່າຍຫຼັງສິ້ນເດືອນ → ລາຍຈ່າຍລົງວັນສິ້ນເດືອນ (ເງິນເດືອນຄ້າງຈ່າຍ) ແລ້ວຈ່າຍລ້າງໃນວັນທີຈ່າຍ */
+  const accrued = moment(date).isAfter(periodEnd, 'day') && payroll.total_net > 0;
 
   const submit = async () => {
     if (!accountId) return Notific.warning('payPickAccount');
@@ -114,17 +117,27 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
           {record && <div className="is-wide"><ExpenseSubPicker value={expense} onChange={setExpense} /></div>}
         </FormSection>
         <FormSection title={t('payPosting')}>
+          {/* ຫຼັກຄ້າງຮັບຄ້າງຈ່າຍ (api glPosting.postPayroll): ຈ່າຍຫຼັງສິ້ນເດືອນ = ລາຍຈ່າຍລົງວັນສິ້ນເດືອນ ຜ່ານ ເງິນເດືອນຄ້າງຈ່າຍ */}
           <div className="is-wide pay-posting">
+            {accrued && <small className="pay-posting-head"><i className="fa-solid fa-calendar-check" /> {t('payAccrualOn')} {periodEnd.format('DD/MM/YYYY')}</small>}
             <span><em className="is-dr">Dr</em> {t('payPostSalary')} <b>{kip(payroll.total_gross)}</b></span>
             {!!payroll.total_sso_employer && <span><em className="is-dr">Dr</em> {t('paySsoEmployer')} <b>{kip(payroll.total_sso_employer)}</b></span>}
-            <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(payroll.total_net)}</b></span>
+            <span><em className="is-cr">Cr</em> {accrued ? t('glRoleSalaryPayable') : account?.acountName ?? t('payAccount')} <b>{kip(payroll.total_net)}</b></span>
             {!!(payroll.total_sso_employee + payroll.total_sso_employer) && (
               <span><em className="is-cr">Cr</em> {t('payPostSsoPayable')} <b>{kip(payroll.total_sso_employee + payroll.total_sso_employer)}</b></span>
             )}
             {!!payroll.total_tax && <span><em className="is-cr">Cr</em> {t('payPostTaxPayable')} <b>{kip(payroll.total_tax)}</b></span>}
             {!!payroll.total_other_deduction && <span><em className="is-cr">Cr</em> {t('payOtherDeduction')} <b>{kip(payroll.total_other_deduction)}</b></span>}
             {!!payroll.total_advance_deduction && <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{kip(payroll.total_advance_deduction)}</b></span>}
+            {accrued && (
+              <>
+                <small className="pay-posting-head"><i className="fa-solid fa-money-bill-transfer" /> {t('payPaidOn')} {moment(date).format('DD/MM/YYYY')}</small>
+                <span><em className="is-dr">Dr</em> {t('glRoleSalaryPayable')} <b>{kip(payroll.total_net)}</b></span>
+                <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(payroll.total_net)}</b></span>
+              </>
+            )}
           </div>
+          {accrued && <p className="is-wide acc-bg-note pay-accrual-note"><i className="fa-solid fa-circle-info" /> <span>{t('payAccrualHint')}</span></p>}
         </FormSection>
       </Form>
     </SettingModal>

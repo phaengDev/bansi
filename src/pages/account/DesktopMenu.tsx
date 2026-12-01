@@ -4,6 +4,7 @@ import { useT } from '../../context/LanguageContext';
 import { isFolderId, menuGroupByKey, type DesktopFolder, type LifeOutletContext, type MenuGroupKey, type ShortcutId } from './DesktopShared';
 import type { AccountMenu } from './accountMenus';
 import DesktopGlance, { useGlanceHidden } from './DesktopGlance';
+import { useAccountingPending } from './accountingPending';
 import ContextMenu from './ContextMenu';
 
 type DragState = {
@@ -47,6 +48,8 @@ const dropTargetAt = (x: number, y: number, draggedId: string, attribute: 'dropI
 const AccountDesktopMenu: React.FC = () => {
   const { openShortcut, desktopLayout, menus, openWindows, badgeOf } = useOutletContext<LifeOutletContext>();
   const [glanceHidden, setGlanceHidden] = useGlanceHidden();
+  /** ວຽກທີ່ລໍຖ້າບັນຊີ — ເຊື່ອງພາບລວມໄວ້ ກໍ່ຍັງເຫັນຈຳນວນຢູ່ປຸ່ມ */
+  const deskWaiting = useAccountingPending()?.counts.total ?? 0;
   const { items, sections, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection } = desktopLayout;
   const t = useT();
   const containerRef = useRef<HTMLElement>(null);
@@ -270,6 +273,7 @@ const AccountDesktopMenu: React.FC = () => {
       {glanceHidden ? (
         <button type="button" className="acc-glance-pill" onClick={() => setGlanceHidden(false)}>
           <i className="fa-solid fa-chart-simple" /> {t('glanceShow')}
+          {deskWaiting > 0 && <em className="acc-glance-pill-count" title={t('deskTitle')}>{deskWaiting}</em>}
         </button>
       ) : (
         <DesktopGlance menus={menus} openShortcut={openShortcut} openWindows={openWindows} onHide={() => setGlanceHidden(true)} />

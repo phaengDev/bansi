@@ -12,7 +12,7 @@ import { useAccountMenusLoaded, type AccountMenu } from './accountMenus';
 import type { ShortcutId } from './DesktopShared';
 import { requestEmployeesTab, type HrPending } from '../hr/hrPending';
 import { requestRailKey } from './windowMemory';
-import { openAccountingDesk, useAccountingPending } from './accountingPending';
+import { AccountingDeskCards } from './journal/AccountingDesk';
 import { BORROWED, type Loan } from './loans/loanApi';
 
 /** ສະຖານະຂອງເມນູຕໍ່ພາບລວມ: ບໍ່ມີສິດ (ບໍ່ສະແດງ) / ລັອກ (ບໍ່ດຶງ ບໍ່ສະແດງຕົວເລກ) / ເປີດ */
@@ -466,8 +466,6 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
 }) => {
   const t = useT();
   const menusLoaded = useAccountMenusLoaded();
-  /** ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ — null = ບໍ່ແມ່ນບັນຊີ */
-  const desk = useAccountingPending();
   const [data, setData] = useState<Glance | null>(null);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
@@ -703,25 +701,6 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   hrTodo('hr-movement', hr?.movement, 'fa-right-left', 'mvPendingTitle', 'movements');
   // ສັນຍາ / ທົດລອງວຽກ / ບັດ / passport ໃກ້ໝົດ — ເປີດໜ້າພະນັກງານທີ່ແຖບ "ໃກ້ໝົດອາຍຸ"
   hrTodo('hr-expiring', hr?.expiring, 'fa-hourglass-end', 'hrExpiringTitle', 'employees', 'hrExpiringSub', () => requestEmployeesTab('expiring'));
-  // ວຽກເງິນທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ (ສະເພາະຜູ້ເປັນບັນຊີ) — ເປີດກ່ອງ "ລໍຖ້າບັນຊີ" ໃນ ບັນທຶກບັນຊີປະຈຳວັນ
-  if (desk?.counts.payrolls) {
-    todos.push({
-      key: 'desk-payroll', tone: 'warn', icon: 'fa-money-check-dollar', title: t('deskPayrollCard'), sub: t('deskFromHr'),
-      amount: money(BASE, desk.payrolls.reduce((n, p) => n + p.total_net, 0)), target: 'journal', before: () => openAccountingDesk('payroll'),
-    });
-  }
-  if (desk?.counts.advances) {
-    todos.push({
-      key: 'desk-advance', tone: 'warn', icon: 'fa-money-bill-transfer', title: t('deskAdvancePay'), sub: t('deskFromHr'),
-      amount: `${desk.counts.advances}`, target: 'journal', before: () => openAccountingDesk('advance'),
-    });
-  }
-  if (desk?.counts.repayments) {
-    todos.push({
-      key: 'desk-repay', tone: 'warn', icon: 'fa-hand-holding-dollar', title: t('deskRepay'), sub: t('deskFromHr'),
-      amount: `${desk.counts.repayments}`, target: 'journal', before: () => openAccountingDesk('repay'),
-    });
-  }
   // ລາຍຈ່າຍປະຈຳເດືອນທີ່ຄົບກຳນົດ — ເປີດ ບັນທຶກບັນຊີປະຈຳວັນ → ລາຍຈ່າຍປະຈຳ
   const recurring = isFailed(data?.recurring) ? undefined : data?.recurring;
   if (recurring?.due) {
@@ -790,6 +769,9 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
           <i className="fa-solid fa-xmark" />
         </button>
       </header>
+
+      {/* ກ່ອງເຫຼືອງ "ລໍຖ້າບັນຊີ" — ເງິນເດືອນ / ເງິນເບີກທີ່ HR ສົ່ງມາ (ສະເພາະຜູ້ເປັນບັນຊີ) */}
+      <AccountingDeskCards />
 
       <div className="acc-glance-grid">
         {card('cashBank', 'cash', 'sky', 'fa-building-columns', t('accountAppCashBank'), cashBody)}
