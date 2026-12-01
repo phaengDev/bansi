@@ -113,8 +113,10 @@ const TreasuryAccountForm = ({ data, types, usedCodes, onClose, onSaved }: Props
 
   const selectedClass = classList.find((c) => c._uuid === inputs.typeId);
   const isCash = selectedClass?.type_code === CASH_CLASS_CODE;
+  // ສະກຸນເງິນ (10221 USD …) ຈັດກຸ່ມຕາມປະເພດຂອງມັນ (1022 ເງິນຝາກທະນາຄານເປັນເງິນຕາຕ່າງປະເທດ)
   const typeOptions = typeList
     .filter((r) => r.typeId === inputs.typeId)
+    .sort((a, b) => String(a.treasury_code).localeCompare(String(b.treasury_code)))
     .map((r) => {
       const cur = r.currency ? `${r.currency.genus ? `${r.currency.genus} ` : ''}${r.currency.name}` : '';
       return {
@@ -124,6 +126,7 @@ const TreasuryAccountForm = ({ data, types, usedCodes, onClose, onSaved }: Props
         name: r.treasury_name,
         cur,
         tone: toneOf(selectedClass?.type_code ?? ''),
+        group: r.category ? `${r.category.category_code} · ${r.category.category_name}` : t('trCatLoose'),
       };
     });
 
@@ -251,7 +254,7 @@ const TreasuryAccountForm = ({ data, types, usedCodes, onClose, onSaved }: Props
                 disabled={!!data} placeholder={t('select')} searchable={false}
                 renderOption={codeLabel} renderValue={codeLabel}
               />
-              <PickerField name="type_treasuryid" label={t('treasuryFieldType')} data={typeOptions}
+              <PickerField name="type_treasuryid" label={t('treasuryFieldType')} data={typeOptions} groupBy="group"
                 disabled={!!data || !inputs.typeId} placeholder={t('select')}
                 renderOption={codeLabel} renderValue={codeLabel}
               />

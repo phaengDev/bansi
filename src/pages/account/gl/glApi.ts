@@ -160,6 +160,7 @@ export const SOURCES: Record<string, { label: string; icon: string; tone: string
   ASSET_OPENING: { label: 'glSourceAssetOpening', icon: 'fa-building', tone: 'is-gold' },
   ASSET_DISPOSAL: { label: 'glSourceAssetDisposal', icon: 'fa-building-circle-xmark', tone: 'is-gold' },
   FX_REVAL: { label: 'glSourceFxReval', icon: 'fa-arrow-right-arrow-left', tone: 'is-sky' },
+  TREASURY_RECLASS: { label: 'glSourceTreasuryReclass', icon: 'fa-folder-tree', tone: 'is-sky' },
   PROFIT_TAX: { label: 'glSourceProfitTax', icon: 'fa-percent', tone: 'is-slate' },
   WHT: { label: 'glSourceWht', icon: 'fa-hand-holding-dollar', tone: 'is-slate' },
   TAX_PAYMENT: { label: 'closeTaxPayment', icon: 'fa-building-columns', tone: 'is-slate' },
