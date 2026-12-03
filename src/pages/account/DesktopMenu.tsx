@@ -6,6 +6,7 @@ import type { AccountMenu } from './accountMenus';
 import DesktopGlance, { useGlanceHidden } from './DesktopGlance';
 import { useAccountingPending } from './accountingPending';
 import ContextMenu from './ContextMenu';
+import FullscreenToggle from './FullscreenToggle';
 
 type DragState = {
   id: string;
@@ -269,6 +270,7 @@ const AccountDesktopMenu: React.FC = () => {
 
   return (
     <>
+      <FullscreenToggle />
       {/* ພາບລວມຢູ່ຂວາ — ຕອນສະແດງ ພື້ນທີ່ວາງໄອຄອນແຄບລົງ (has-glance) ບໍ່ໃຫ້ໄອຄອນໄປຢູ່ກ້ອງມັນ */}
       {glanceHidden ? (
         <button type="button" className="acc-glance-pill" onClick={() => setGlanceHidden(false)}>

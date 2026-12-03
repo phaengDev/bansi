@@ -443,6 +443,8 @@ export const laoDict = {
   accountAppCashBank: { la: 'ເງິນສົດ ແລະ ທະນາຄານ', en: 'Cash & Bank', cn: '现金与银行' },
   glanceTitle: { la: 'ພາບລວມມື້ນີ້', en: 'At a glance', cn: '今日概览' },
   glanceShow: { la: 'ພາບລວມ', en: 'Overview', cn: '概览' },
+  desktopFullscreen: { la: 'ເຕັມໜ້າຈໍ', en: 'Full screen', cn: '全屏' },
+  desktopFullscreenExit: { la: 'ອອກຈາກເຕັມໜ້າຈໍ', en: 'Exit full screen', cn: '退出全屏' },
   glanceHide: { la: 'ເຊື່ອງພາບລວມ', en: 'Hide overview', cn: '隐藏概览' },
   glanceRefresh: { la: 'ໂຫຼດໃໝ່', en: 'Refresh', cn: '刷新' },
   glanceUpdated: { la: 'ອັບເດດ', en: 'Updated', cn: '更新于' },
