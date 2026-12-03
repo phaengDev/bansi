@@ -754,7 +754,11 @@ $account-themes: (
   z-index: 20;
   bottom: 68px;
   left: 50%;
+  // ແອັບຫຼາຍ: ສູງບໍ່ເກີນຈໍ — ຊ່ອງຄົ້ນຫາ / ຫົວ / ແຖບລຸ່ມຢູ່ກັບທີ່, ລາຍການແອັບເລື່ອນ
+  display: flex;
+  flex-direction: column;
   width: min(560px, calc(100% - 28px));
+  max-height: calc(100% - 84px);
   overflow: hidden;
   color: #eaf6ff;
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -820,11 +824,22 @@ $account-themes: (
 
 .life-start-apps {
   display: grid;
-  min-height: 210px;
+  flex: 1 1 auto;
+  min-height: min(210px, 30vh);
   grid-template-columns: repeat(3, 1fr);
+  align-content: start;
   gap: 8px;
   padding: 0 24px 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
+
+.life-start-search,
+.life-start-heading,
+.life-start-footer,
+.life-start-empty { flex: none; }
 
 .life-start-apps a,
 .life-start-apps button {
@@ -2233,7 +2248,6 @@ $account-themes: (
   .life-start {
     bottom: 64px;
     max-height: calc(100% - 78px);
-    overflow-y: auto;
     border-radius: 18px;
   }
 
