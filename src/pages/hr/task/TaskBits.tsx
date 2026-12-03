@@ -165,6 +165,25 @@ export const QuadrantBoard = <T extends Prioritized>({ items, render, getKey }: 
   );
 };
 
+/** ວົງຄວາມຄືບໜ້າ (SVG) — 0 = ເທົາ, 1–99 = ຟ້າ, 100 = ຂຽວ + ✓; size = ເສັ້ນຜ່ານສູນກາງ (px) */
+export const ProgressRing = ({ value, size = 44 }: { value: number; size?: number }) => {
+  const pct = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  const stroke = size >= 40 ? 4 : 3;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className={`task-ring${pct >= 100 ? ' is-full' : pct ? '' : ' is-zero'}`} style={{ width: size, height: size }} role="img" aria-label={`${pct}%`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle className="task-ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
+        <circle className="task-ring-value" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke}
+          strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      <b>{pct >= 100 ? <i className="fa-solid fa-check" /> : `${pct}`}</b>
+    </span>
+  );
+};
+
 /** ແຖບ % (ສີຂຽວເມື່ອ 100) + ຕົວເລກ */
 export const ProgressBar = ({ value, compact }: { value: number; compact?: boolean }) => (
   <span className={`task-bar${value >= 100 ? ' is-full' : ''}${compact ? ' is-compact' : ''}`}>

@@ -1129,3 +1129,220 @@
   color: #7b8a97;
   font-size: 12px;
 }
+
+// ---- ແຜນວຽກ: ບັດແບບໃໝ່ (ວົງຄວາມຄືບໜ້າ + ເວລາທີ່ເຫຼືອ + ແຖບເວລາ) ແລະ ມຸມມອງ ຕາມກຳນົດ ----
+// ສີຕາມຊ່ອງຄວາມສຳຄັນ (ຄືກັບ task-prio / task-board-cell); ຍັງບໍ່ຈັດ = ຟ້າ
+.plan-card, .plan-row {
+  --q-ink: #5b8db8; --q-soft: #eef4fa;
+
+  &.is-q1 { --q-ink: #dc2626; --q-soft: #fee2e2; }
+  &.is-q2 { --q-ink: #0e7a52; --q-soft: #e3f7ee; }
+  &.is-q3 { --q-ink: #b67503; --q-soft: #fdf3d4; }
+  &.is-q4 { --q-ink: #64748b; --q-soft: #f1f5f9; }
+}
+
+// ວົງຄວາມຄືບໜ້າ (TaskBits.ProgressRing)
+.task-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+
+  svg { position: absolute; inset: 0; }
+  .task-ring-track { fill: none; stroke: #e8eef3; }
+  .task-ring-value { fill: none; stroke: #1580be; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease; }
+  b { position: relative; color: #14314d; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  &.is-zero .task-ring-value { stroke: transparent; }
+  &.is-zero b { color: #9fb0bd; }
+  &.is-full .task-ring-value { stroke: #12a06c; }
+  &.is-full b { color: #12a06c; }
+}
+
+.my-page .plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.plan-card {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px 14px 12px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-left: 4px solid var(--q-ink);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+
+  &:hover { box-shadow: 0 8px 18px rgba(27, 62, 94, 0.08); transform: translateY(-1px); }
+  &.is-done { background: #fbfdfc; }
+  &.is-done .plan-card-title { color: #6b7f90; }
+}
+
+.plan-card-body { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+.plan-card-head { display: flex; align-items: flex-start; gap: 8px; }
+
+.plan-card-title {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: #14314d;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.plan-card-q {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  color: var(--q-ink);
+  background: var(--q-soft);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.plan-card-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #6b7f90;
+  font-size: 12px;
+}
+
+// ເວລາທີ່ເຫຼືອ — ເກີນ = ແດງ, ມື້ນີ້ = ສົ້ມ, 7 ມື້ = ຟ້າ, ຫຼັງຈາກນັ້ນ = ເທົາ, ສຳເລັດ = ຂຽວ; ຊ້າກວ່າເວລາ = ສົ້ມ
+.plan-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.is-late { color: #dc2626; background: #fee2e2; }
+  &.is-today { color: #b45309; background: #fef3c7; }
+  &.is-week { color: #1d6fb8; background: #e6f1fb; }
+  &.is-later { color: #64748b; background: #f1f5f9; }
+  &.is-done { color: #0e7a52; background: #e3f7ee; }
+  &.is-behind { color: #b45309; background: #fef3c7; }
+}
+
+// ສ່ວນຂອງເວລາທີ່ຜ່ານໄປ (ທຽບກັບວົງຄວາມຄືບໜ້າ)
+.plan-time {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  background: #eef2f6;
+  border-radius: 4px;
+
+  > i { position: absolute; inset: 0 auto 0 0; background: #9fb0bd; border-radius: 4px; }
+  // ເກີນກຳນົດ: ປ້າຍ "ເກີນ … ມື້" ບອກແລ້ວ — ແຖບສີອ່ອນ ບໍ່ໃຫ້ໜ້າແດງໄປໝົດ
+  &.is-late > i { background: #f6b4b6; }
+  &.is-today > i { background: #f59e0b; }
+  &.is-week > i { background: #4b9ad8; }
+  &.is-done > i { background: #12a06c; }
+}
+
+.plan-card-note { overflow: hidden; color: #7b8a97; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+
+// ---- ມຸມມອງ ຕາມກຳນົດ ----
+.plan-agenda { display: flex; flex-direction: column; gap: 14px; }
+
+.plan-agenda-group {
+  --g-ink: #64748b;
+
+  &.is-late { --g-ink: #dc2626; }
+  &.is-today { --g-ink: #b45309; }
+  &.is-week { --g-ink: #1d6fb8; }
+  &.is-done { --g-ink: #0e7a52; }
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 6px 2px;
+    color: var(--g-ink);
+    font-size: 13px;
+    font-weight: 800;
+
+    em {
+      min-width: 22px;
+      padding: 0 7px;
+      color: #fff;
+      background: var(--g-ink);
+      border-radius: 10px;
+      font-size: 11px;
+      font-style: normal;
+      text-align: center;
+    }
+  }
+
+  > ul {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    background: #fff;
+    border: 1px solid #e3eaf0;
+    border-radius: 12px;
+  }
+
+  li + li { border-top: 1px solid #eef2f6; }
+}
+
+.plan-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto 150px 120px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-left: 4px solid var(--q-ink);
+  cursor: pointer;
+
+  &:hover { background: #f7fafc; }
+
+  .plan-due { justify-self: end; }
+}
+
+.plan-row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.35;
+
+  b { overflow: hidden; color: #14314d; font-size: 13.5px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  small { overflow: hidden; color: #7b8a97; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.plan-row-date { color: #6b7f90; font-size: 12px; white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .plan-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .plan-row-q, .plan-row-date { display: none; }
+}
