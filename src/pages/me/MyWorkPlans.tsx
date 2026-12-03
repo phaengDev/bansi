@@ -6,7 +6,8 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
-import { ProgressBar, QuadrantChip, QuadrantPicker } from '../hr/task/TaskBits';
+import { ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf, type QuadrantKey } from '../hr/task/TaskBits';
+import ViewSwitch, { useSavedView, type ViewOption } from '../../components/Elements/ViewSwitch';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { idOf, type WorkPlan, type WorkPlanPage, type WorkPlanScope } from './meApi';
 
@@ -177,13 +178,47 @@ const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkP
   );
 };
 
-/** ແຜນວຽກຂອງຂ້ອຍ (ຄືໃນ app) — ກຳລັງເຮັດ / ຈະມາເຖິງ / ສຳເລັດແລ້ວ, ເກີນກຳນົດ = ສີແດງ; ສ້າງ, ອັບເດດຄວາມຄືບໜ້າ, ແກ້, ລຶບ */
+/** ວິທີສະແດງ: ບັດ ຫຼື ຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
+type PlanView = 'cards' | 'matrix';
+const VIEWS: ViewOption<PlanView>[] = [
+  { key: 'cards', icon: 'fa-grip', label: 'myPlanViewCards' },
+  { key: 'matrix', icon: 'fa-table-cells-large', label: 'taskQMatrix' },
+];
+
+/** ບັດແຜນ 1 ອັນ — ໃຊ້ທັງມຸມມອງບັດ ແລະ ໃນຊ່ອງຂອງຕາຕະລາງ (inMatrix = ບໍ່ສະແດງປ້າຍຄວາມສຳຄັນ ເພາະຊ່ອງບອກແລ້ວ) */
+const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => {
+  const t = useT();
+  const late = !isDone(plan) && plan.end_date < today;
+  return (
+    <button type="button" className={`my-task${late ? ' is-late' : ''}${inMatrix ? ' is-compact' : ''}`} onClick={onOpen}>
+      <span className="my-task-top">
+        {isDone(plan)
+          ? <span className="att-state is-present"><i className="fa-solid fa-circle-check" /> {t('myTaskDone')}</span>
+          : late ? <span className="att-state is-absent"><i className="fa-solid fa-triangle-exclamation" /> {t('myPlanOverdue')}</span>
+            : <span className="att-state is-leave"><i className="fa-solid fa-calendar-week" /> {rangeText(plan)}</span>}
+        {!inMatrix && <QuadrantChip task={plan} hideDrop />}
+      </span>
+      <b className="my-task-title">{plan.title}</b>
+      {(isDone(plan) || late) && <span className="my-task-meta"><span className="acc-gl-ref">{rangeText(plan)}</span></span>}
+      <span className="my-task-progress"><ProgressBar value={plan.progress} compact /></span>
+      {plan.last_update?.note && <span className="my-task-note"><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</span>}
+    </button>
+  );
+};
+
+/**
+ * ແຜນວຽກຂອງຂ້ອຍ (ຄືໃນ app) — ກຳລັງເຮັດ / ຈະມາເຖິງ / ສຳເລັດແລ້ວ, ເກີນກຳນົດ = ສີແດງ; ກັ່ນຕາມຄວາມສຳຄັນ (ສຳຄັນ / ເລັ່ງດ່ວນ)
+ * ແລະ ເບິ່ງເປັນຕາຕະລາງ 4 ຊ່ອງໄດ້; ສ້າງ, ອັບເດດຄວາມຄືບໜ້າ, ແກ້, ລຶບ
+ */
 const MyWorkPlans = () => {
   const t = useT();
   const [scope, setScope] = useState<WorkPlanScope>('active');
+  const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
+  const [view, setView] = useSavedView<PlanView>('myPlanView', VIEWS, 'cards');
   const [viewing, setViewing] = useState<WorkPlan | null>(null);
   const [editing, setEditing] = useState<WorkPlan | null | 'new'>(null);
   const { data, loading, reload } = useGetData<WorkPlanPage>('/employee/me/workplan', { scope });
+  const shown = (data?.data ?? []).filter((plan) => !quadrant || quadrantKeyOf(plan) === quadrant);
   const tabs: { key: WorkPlanScope; label: string }[] = [
     { key: 'active', label: 'myPlanActive' },
     { key: 'upcoming', label: 'myPlanUpcoming' },
@@ -203,36 +238,29 @@ const MyWorkPlans = () => {
           </div>
           {!!data?.counts.overdue && <span className="att-state is-absent"><i className="fa-solid fa-triangle-exclamation" /> {t('myPlanOverdue')} {data.counts.overdue}</span>}
           <div className="acc-rp-actions">
+            <ViewSwitch views={VIEWS} value={view} onChange={setView} label="myPlanViewLabel" />
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
             <button type="button" className="acc-rp-btn is-primary" onClick={() => setEditing('new')}><i className="fa-solid fa-plus" /> {t('myPlanNew')}</button>
           </div>
         </div>
+        {/* ແບ່ງຕາມຄວາມສຳຄັນ — ມຸມມອງຕາຕະລາງແບ່ງຊ່ອງໃຫ້ແລ້ວ ຈຶ່ງໃຊ້ສະເພາະມຸມມອງບັດ */}
+        {view === 'cards' && !!data?.data.length && <QuadrantFilter items={data.data} value={quadrant} onChange={setQuadrant} />}
       </div>
 
       {!data ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
       ) : !data.data.length ? (
         <div className="acc-class-empty"><i className="fa-solid fa-calendar-week" /><p>{t('myNoPlans')}</p></div>
+      ) : view === 'matrix' ? (
+        <div className={loading ? 'is-refreshing' : ''}>
+          <QuadrantBoard items={data.data} getKey={(plan) => plan._uuid}
+            render={(plan) => <PlanCard plan={plan} today={data.today} inMatrix onOpen={() => setViewing(plan)} />}
+          />
+        </div>
       ) : (
         <div className={`my-tasks${loading ? ' is-refreshing' : ''}`}>
-          {data.data.map((plan) => {
-            const late = !isDone(plan) && plan.end_date < data.today;
-            return (
-              <button key={plan._uuid} type="button" className={`my-task${late ? ' is-late' : ''}`} onClick={() => setViewing(plan)}>
-                <span className="my-task-top">
-                  {isDone(plan)
-                    ? <span className="att-state is-present"><i className="fa-solid fa-circle-check" /> {t('myTaskDone')}</span>
-                    : late ? <span className="att-state is-absent"><i className="fa-solid fa-triangle-exclamation" /> {t('myPlanOverdue')}</span>
-                      : <span className="att-state is-leave"><i className="fa-solid fa-calendar-week" /> {rangeText(plan)}</span>}
-                  <QuadrantChip task={plan} hideDrop />
-                </span>
-                <b className="my-task-title">{plan.title}</b>
-                {(isDone(plan) || late) && <span className="my-task-meta"><span className="acc-gl-ref">{rangeText(plan)}</span></span>}
-                <span className="my-task-progress"><ProgressBar value={plan.progress} compact /></span>
-                {plan.last_update?.note && <span className="my-task-note"><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</span>}
-              </button>
-            );
-          })}
+          {shown.map((plan) => <PlanCard key={plan._uuid} plan={plan} today={data.today} onOpen={() => setViewing(plan)} />)}
+          {!shown.length && <p className="task-board-empty is-wide"><i className="fa-regular fa-folder-open" /> {t('taskQEmpty')}</p>}
         </div>
       )}
 

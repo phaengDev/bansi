@@ -1,9 +1,11 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import moment from 'moment';
 import { SelectPicker } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
 import { HrAvatar } from '../hrKit';
-import { PERSON_STATUSES, QUADRANTS, TASK_DONE, TASK_STATUSES, assigneeName, partOf, quadrantOf, teamOf, useQuadrantLabel, type Task, type TaskAssignee } from './taskApi';
+import {
+  PERSON_STATUSES, QUADRANTS, TASK_DONE, TASK_STATUSES, assigneeName, partOf, quadrantOf, teamOf, useQuadrantLabel, type Quadrant, type Task, type TaskAssignee,
+} from './taskApi';
 
 /** ປ້າຍສະຖານະ */
 export const TaskStatusPill = ({ status, caret }: { status: number; caret?: boolean }) => {
@@ -42,6 +44,100 @@ export const QuadrantChip = ({ task, hideDrop }: { task: Pick<Task, 'important' 
     <span className={`acs-chip task-prio ${QUADRANTS[q].tone}`} title={t(QUADRANTS[q].action)}>
       <i className={QUADRANTS[q].icon} /> {label(task.important, task.urgent)}
     </span>
+  );
+};
+
+// ---- ແບ່ງຕາມຕາຕະລາງບໍລິຫານເວລາ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ໃຊ້ຮ່ວມ: ແຜນວຽກຂອງຂ້ອຍ (ວຽກ / ມອບໝາຍວຽກ ໃຊ້ໄດ້ຄືກັນ) ----
+type Prioritized = Pick<Task, 'important' | 'urgent'>;
+/** 4 ຊ່ອງ + ຍັງບໍ່ຈັດ */
+export type QuadrantKey = Quadrant | 'none';
+const QUADRANT_ORDER: Quadrant[] = ['doNow', 'schedule', 'delegate', 'drop'];
+/** ສຳຄັນ / ເລັ່ງດ່ວນ ຂອງແຕ່ລະຊ່ອງ (ຊື່ "ສຳຄັນ · ເລັ່ງດ່ວນ") */
+const QUADRANT_FLAGS: Record<Quadrant, [boolean, boolean]> = {
+  doNow: [true, true], schedule: [true, false], delegate: [false, true], drop: [false, false],
+};
+export const quadrantKeyOf = (item: Prioritized): QuadrantKey => quadrantOf(item.important, item.urgent) ?? 'none';
+
+/**
+ * ກັ່ນຕາມຊ່ອງ — ທັງໝົດ + 4 ຊ່ອງ (ສະເໝີ, ໃຫ້ເຫັນໂຄງສ້າງ) + ຍັງບໍ່ຈັດ (ເມື່ອມີ), ແຕ່ລະອັນມີຈຳນວນ. ກົດຊ້ຳ = ຍົກເລີກ
+ */
+export const QuadrantFilter = ({ items, value, onChange }: { items: Prioritized[]; value: QuadrantKey | null; onChange: (next: QuadrantKey | null) => void }) => {
+  const t = useT();
+  const label = useQuadrantLabel();
+  const count = (key: QuadrantKey) => items.filter((item) => quadrantKeyOf(item) === key).length;
+  const none = count('none');
+  return (
+    <div className="acc-type-chips task-q-filter" role="tablist" aria-label={t('taskQMatrix')}>
+      <button type="button" role="tab" aria-selected={!value} className={`acc-type-chip${!value ? ' is-active' : ''}`} onClick={() => onChange(null)}>
+        <i className="fa-solid fa-layer-group" /> {t('all')} <em>{items.length}</em>
+      </button>
+      {QUADRANT_ORDER.map((q) => (
+        <button key={q} type="button" role="tab" aria-selected={value === q} title={t(QUADRANTS[q].action)}
+          className={`acc-type-chip task-q-chip ${QUADRANTS[q].tone}${value === q ? ' is-active' : ''}${count(q) ? '' : ' is-empty'}`}
+          onClick={() => onChange(value === q ? null : q)}
+        >
+          <i className={QUADRANTS[q].icon} /> {label(...QUADRANT_FLAGS[q])} <em>{count(q)}</em>
+        </button>
+      ))}
+      {(none > 0 || value === 'none') && (
+        <button type="button" role="tab" aria-selected={value === 'none'} className={`acc-type-chip task-q-chip is-q0${value === 'none' ? ' is-active' : ''}`}
+          onClick={() => onChange(value === 'none' ? null : 'none')}
+        >
+          <i className="fa-regular fa-circle" /> {t('taskQUnsorted')} <em>{none}</em>
+        </button>
+      )}
+    </div>
+  );
+};
+
+/**
+ * ຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນຢູ່ເທິງ, ເລັ່ງດ່ວນຢູ່ຊ້າຍ): ແຕ່ລະຊ່ອງ = ສີ, ເລກ I–IV, ຊື່, ສິ່ງທີ່ຄວນເຮັດ, ຈຳນວນ ແລະ ບັດ (render).
+ * ທີ່ຍັງບໍ່ຈັດ ຢູ່ແຖບລຸ່ມສຸດ
+ */
+export const QuadrantBoard = <T extends Prioritized>({ items, render, getKey }: {
+  items: T[];
+  render: (item: T) => ReactNode;
+  getKey: (item: T) => string | number;
+}) => {
+  const t = useT();
+  const label = useQuadrantLabel();
+  const unsorted = items.filter((item) => quadrantKeyOf(item) === 'none');
+  return (
+    <div className="task-board">
+      <div className="task-board-grid">
+        {QUADRANT_ORDER.map((q) => {
+          const list = items.filter((item) => quadrantKeyOf(item) === q);
+          return (
+            <section key={q} className={`task-board-cell ${QUADRANTS[q].tone}`} aria-label={label(...QUADRANT_FLAGS[q])}>
+              <header>
+                <b className="task-board-mark">{QUADRANTS[q].roman}</b>
+                <span>
+                  <strong><i className={QUADRANTS[q].icon} /> {label(...QUADRANT_FLAGS[q])}</strong>
+                  <small>{t(QUADRANTS[q].action)}</small>
+                </span>
+                <em>{list.length}</em>
+              </header>
+              {list.length
+                ? <div className="task-board-list">{list.map((item) => <div key={getKey(item)}>{render(item)}</div>)}</div>
+                : <p className="task-board-empty">{t('taskQEmpty')}</p>}
+            </section>
+          );
+        })}
+      </div>
+      {unsorted.length > 0 && (
+        <section className="task-board-cell is-q0 is-unsorted">
+          <header>
+            <b className="task-board-mark"><i className="fa-regular fa-circle" /></b>
+            <span>
+              <strong>{t('taskQUnsorted')}</strong>
+              <small>{t('taskQNone')}</small>
+            </span>
+            <em>{unsorted.length}</em>
+          </header>
+          <div className="task-board-list is-wide">{unsorted.map((item) => <div key={getKey(item)}>{render(item)}</div>)}</div>
+        </section>
+      )}
+    </div>
   );
 };
 

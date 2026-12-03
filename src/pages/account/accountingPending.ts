@@ -63,7 +63,8 @@ let inflight: Promise<void> | null = null;
 const load = () => {
   inflight ??= getApi('/accounting/pending')
     .then((res) => {
-      state = res.data ?? null;
+      // ຄຳຕອບທີ່ບໍ່ມີ counts (API ລຸ້ນເກົ່າ / ຜິດຮູບແບບ) = ບໍ່ມີຂໍ້ມູນ — ບໍ່ໃຫ້ desktop ລົ້ມ
+      state = res.data?.counts ? res.data : null;
       listeners.forEach((notify) => notify());
     })
     .catch(() => undefined)
