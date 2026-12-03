@@ -7,10 +7,10 @@ import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
-  CARDS_OR_MATRIX, ProgressBar, ProgressRing, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf, type CardsOrMatrix, type QuadrantKey,
+  DUE_VIEWS, DueAgenda, DueBadge, DueRow, ProgressBar, ProgressRing, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantIcon, QuadrantPicker, TimeBar,
+  quadrantKeyOf, quadrantTone, useDueTiming, type DueInput, type DueView, type QuadrantKey,
 } from '../hr/task/TaskBits';
-import { QUADRANTS, quadrantOf, useQuadrantLabel } from '../hr/task/taskApi';
-import ViewSwitch, { useSavedView, type ViewOption } from '../../components/Elements/ViewSwitch';
+import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { idOf, type WorkPlan, type WorkPlanPage, type WorkPlanScope } from './meApi';
 
@@ -181,123 +181,28 @@ const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkP
   );
 };
 
-/** ວິທີສະແດງແຜນ: ບັດ / ຕາມກຳນົດ (ແຖວແບ່ງກຸ່ມຕາມວັນສິ້ນສຸດ) / ຕາຕະລາງ 4 ຊ່ອງ — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
-type PlanView = CardsOrMatrix | 'agenda';
-const PLAN_VIEWS: ViewOption<PlanView>[] = [
-  CARDS_OR_MATRIX[0],
-  { key: 'agenda', icon: 'fa-list-ul', label: 'myPlanViewAgenda' },
-  CARDS_OR_MATRIX[1],
-];
-
-/** ກຸ່ມຕາມວັນສິ້ນສຸດ (ມຸມມອງ ຕາມກຳນົດ) */
-type DueGroup = 'late' | 'today' | 'week' | 'later' | 'done';
-const DUE_GROUPS: { key: DueGroup; label: string; icon: string }[] = [
-  { key: 'late', label: 'myPlanOverdue', icon: 'fa-triangle-exclamation' },
-  { key: 'today', label: 'myPlanDueToday', icon: 'fa-sun' },
-  { key: 'week', label: 'myPlanDueWeek', icon: 'fa-calendar-week' },
-  { key: 'later', label: 'myPlanDueLater', icon: 'fa-calendar' },
-  { key: 'done', label: 'myTaskDone', icon: 'fa-circle-check' },
-];
-const daysBetween = (from: string, to: string) => moment(to, 'YYYY-MM-DD').diff(moment(from, 'YYYY-MM-DD'), 'days');
-const dueGroupOf = (plan: WorkPlan, today: string): DueGroup => {
-  if (isDone(plan)) return 'done';
-  const left = daysBetween(today, plan.end_date);
-  return left < 0 ? 'late' : left === 0 ? 'today' : left <= 7 ? 'week' : 'later';
-};
-
-/**
- * ສະຖານະຕາມເວລາຂອງແຜນ: ຂໍ້ຄວາມ (ເກີນ 5 ມື້ / ມື້ນີ້ / ອີກ 3 ມື້ / ເລີ່ມອີກ 2 ມື້ / ສຳເລັດ) + ສ່ວນຂອງເວລາທີ່ຜ່ານໄປ (0–1)
- * ສຳລັບແຖບເວລາ — ທຽບກັບວົງຄວາມຄືບໜ້າ ເຫັນວ່າຊ້າກວ່າເວລາບໍ
- */
-const usePlanTiming = () => {
-  const t = useT();
-  return (plan: WorkPlan, today: string) => {
-    const group = dueGroupOf(plan, today);
-    const total = Math.max(1, daysBetween(plan.start_date, plan.end_date) + 1);
-    const elapsed = Math.min(1, Math.max(0, (daysBetween(plan.start_date, today) + 1) / total));
-    const left = daysBetween(today, plan.end_date);
-    const toStart = daysBetween(today, plan.start_date);
-    const text = group === 'done' ? t('myTaskDone')
-      : group === 'late' ? `${t('myPlanLateBy')} ${-left} ${t('myPlanDays')}`
-        : group === 'today' ? t('myPlanDueToday')
-          : toStart > 0 ? `${t('myPlanStartsIn')} ${toStart} ${t('myPlanDays')}`
-            : `${t('myPlanLeft')} ${left} ${t('myPlanDays')}`;
-    // ຊ້າກວ່າເວລາ: ເວລາຜ່ານໄປຫຼາຍກວ່າຄວາມຄືບໜ້າ 25% ຂຶ້ນໄປ (ແຜນທີ່ເລີ່ມແລ້ວ ແລະ ຍັງບໍ່ສຳເລັດ)
-    const behind = group !== 'done' && group !== 'late' && toStart <= 0 && elapsed * 100 - plan.progress >= 25;
-    return { group, text, elapsed: group === 'done' ? 1 : elapsed, behind };
-  };
-};
+/** ເວລາຂອງແຜນ (ສຳລັບປ້າຍເວລາ / ແຖບເວລາ / ກຸ່ມ ຕາມກຳນົດ) */
+const dueOfPlan = (plan: WorkPlan): DueInput => ({ start: plan.start_date, end: plan.end_date, done: isDone(plan), progress: plan.progress });
 
 /**
  * ບັດແຜນ — ຂອບສີຕາມຊ່ອງຄວາມສຳຄັນ, ວົງຄວາມຄືບໜ້າ, ຊື່, ວັນທີ + ເວລາທີ່ເຫຼືອ, ແຖບເວລາທີ່ຜ່ານໄປ, ບັນທຶກຫຼ້າສຸດ.
  * ໃຊ້ທັງມຸມມອງບັດ ແລະ ໃນຊ່ອງຂອງຕາຕະລາງ (inMatrix = ບໍ່ສະແດງໄອຄອນຄວາມສຳຄັນ ເພາະຊ່ອງບອກແລ້ວ)
  */
 const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => {
-  const t = useT();
-  const timing = usePlanTiming()(plan, today);
-  const q = quadrantOf(plan.important, plan.urgent);
-  const label = useQuadrantLabel();
+  const timing = useDueTiming()(dueOfPlan(plan), today);
   return (
-    <button type="button" className={`plan-card ${q ? QUADRANTS[q].tone : 'is-q0'} is-${timing.group}`} onClick={onOpen}>
+    <button type="button" className={`plan-card ${quadrantTone(plan)} is-${timing.group}`} onClick={onOpen}>
       <ProgressRing value={plan.progress} />
       <span className="plan-card-body">
         <span className="plan-card-head">
           <b className="plan-card-title">{plan.title}</b>
-          {!inMatrix && q && <span className="plan-card-q" title={`${label(plan.important, plan.urgent)} — ${t(QUADRANTS[q].action)}`}><i className={QUADRANTS[q].icon} /></span>}
+          {!inMatrix && <QuadrantIcon item={plan} />}
         </span>
-        <span className="plan-card-when">
-          <span>{rangeText(plan)}</span>
-          <em className={`plan-due is-${timing.group}${timing.behind ? ' is-behind' : ''}`}>
-            {timing.group === 'late' && <i className="fa-solid fa-triangle-exclamation" />} {timing.text}
-          </em>
-        </span>
-        <span className={`plan-time is-${timing.group}`} title={t('myPlanTimeBar')}><i style={{ width: `${Math.round(timing.elapsed * 100)}%` }} /></span>
+        <span className="plan-card-when"><span>{rangeText(plan)}</span><DueBadge timing={timing} /></span>
+        <TimeBar timing={timing} />
         {plan.last_update?.note && <span className="plan-card-note"><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</span>}
       </span>
     </button>
-  );
-};
-
-/** ມຸມມອງ ຕາມກຳນົດ — ແຖວກະທັດຮັດ ແບ່ງກຸ່ມ ເກີນກຳນົດ / ມື້ນີ້ / 7 ມື້ຂ້າງໜ້າ / ຫຼັງຈາກນັ້ນ / ສຳເລັດ (ລຽງຕາມວັນສິ້ນສຸດ) */
-const PlanAgenda = ({ plans, today, onOpen }: { plans: WorkPlan[]; today: string; onOpen: (plan: WorkPlan) => void }) => {
-  const t = useT();
-  const timingOf = usePlanTiming();
-  const label = useQuadrantLabel();
-  const sorted = [...plans].sort((a, b) => a.end_date.localeCompare(b.end_date) || a.start_date.localeCompare(b.start_date));
-  return (
-    <div className="plan-agenda">
-      {DUE_GROUPS.map((g) => {
-        const list = sorted.filter((plan) => dueGroupOf(plan, today) === g.key);
-        if (!list.length) return null;
-        return (
-          <section key={g.key} className={`plan-agenda-group is-${g.key}`}>
-            <header><i className={`fa-solid ${g.icon}`} /> {t(g.label)} <em>{list.length}</em></header>
-            <ul>
-              {list.map((plan) => {
-                const timing = timingOf(plan, today);
-                const q = quadrantOf(plan.important, plan.urgent);
-                return (
-                  <li key={plan._uuid}>
-                    <button type="button" className={`plan-row ${q ? QUADRANTS[q].tone : 'is-q0'}`} onClick={() => onOpen(plan)}>
-                      <ProgressRing value={plan.progress} size={34} />
-                      <span className="plan-row-main">
-                        <b>{plan.title}</b>
-                        {plan.last_update?.note && <small><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</small>}
-                      </span>
-                      <span className="plan-row-q">
-                        {q && <span className={`acs-chip task-prio ${QUADRANTS[q].tone}`}><i className={QUADRANTS[q].icon} /> {label(plan.important, plan.urgent)}</span>}
-                      </span>
-                      <span className="plan-row-date">{rangeText(plan)}</span>
-                      <em className={`plan-due is-${timing.group}${timing.behind ? ' is-behind' : ''}`}>{timing.text}</em>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
   );
 };
 
@@ -309,7 +214,8 @@ const MyWorkPlans = () => {
   const t = useT();
   const [scope, setScope] = useState<WorkPlanScope>('active');
   const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
-  const [view, setView] = useSavedView<PlanView>('myPlanView', PLAN_VIEWS, 'cards');
+  // ຕາມກຳນົດ = ຄ່າຕັ້ງຕົ້ນ (key ໃໝ່ — ຄ່າທີ່ຈື່ໄວ້ກ່ອນມີມຸມມອງນີ້ບໍ່ໃຊ້)
+  const [view, setView] = useSavedView<DueView>('myPlanView2', DUE_VIEWS, 'agenda');
   const [viewing, setViewing] = useState<WorkPlan | null>(null);
   const [editing, setEditing] = useState<WorkPlan | null | 'new'>(null);
   const { data, loading, reload } = useGetData<WorkPlanPage>('/employee/me/workplan', { scope });
@@ -333,7 +239,7 @@ const MyWorkPlans = () => {
           </div>
           {!!data?.counts.overdue && <span className="att-state is-absent"><i className="fa-solid fa-triangle-exclamation" /> {t('myPlanOverdue')} {data.counts.overdue}</span>}
           <div className="acc-rp-actions">
-            <ViewSwitch views={PLAN_VIEWS} value={view} onChange={setView} label="taskViewLabel" />
+            <ViewSwitch views={DUE_VIEWS} value={view} onChange={setView} label="taskViewLabel" />
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
             <button type="button" className="acc-rp-btn is-primary" onClick={() => setEditing('new')}><i className="fa-solid fa-plus" /> {t('myPlanNew')}</button>
           </div>
@@ -354,7 +260,13 @@ const MyWorkPlans = () => {
         </div>
       ) : view === 'agenda' ? (
         <div className={loading ? 'is-refreshing' : ''}>
-          <PlanAgenda plans={shown} today={data.today} onOpen={setViewing} />
+          <DueAgenda items={shown} today={data.today} dueOf={dueOfPlan} getKey={(plan) => plan._uuid}
+            render={(plan) => (
+              <DueRow item={plan} title={plan.title} due={dueOfPlan(plan)} today={data.today} onOpen={() => setViewing(plan)}
+                sub={plan.last_update?.note && <><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</>}
+              />
+            )}
+          />
           {!shown.length && <p className="task-board-empty"><i className="fa-regular fa-folder-open" /> {t('taskQEmpty')}</p>}
         </div>
       ) : (

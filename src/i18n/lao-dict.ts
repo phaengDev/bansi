@@ -3229,6 +3229,7 @@ export const laoDict = {
   myPlanDueToday: { la: 'ກຳນົດມື້ນີ້', en: 'Due today', cn: '今天到期' },
   myPlanDueWeek: { la: '7 ມື້ຂ້າງໜ້າ', en: 'Next 7 days', cn: '未来7天' },
   myPlanDueLater: { la: 'ຫຼັງຈາກນັ້ນ', en: 'Later', cn: '之后' },
+  myPlanNoDue: { la: 'ບໍ່ມີກຳນົດ', en: 'No due date', cn: '无截止日期' },
   myPlanLateBy: { la: 'ເກີນ', en: 'Late by', cn: '逾期' },
   myPlanLeft: { la: 'ອີກ', en: 'In', cn: '剩' },
   myPlanStartsIn: { la: 'ເລີ່ມອີກ', en: 'Starts in', cn: '开始于' },

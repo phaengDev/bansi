@@ -9,11 +9,12 @@ import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { HrAvatar } from '../hr/hrKit';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
-  AssigneeStack, CARDS_OR_MATRIX, DueCell, PersonStatusPill, ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, TaskChecklistEditor,
-  TaskStatusPill, TeamProgress, quadrantKeyOf, type CardsOrMatrix, type ChecklistRow, type QuadrantKey,
+  AssigneeStack, DUE_VIEWS, DueAgenda, DueBadge, DueRow, PersonStatusPill, ProgressRing, QuadrantBoard, QuadrantFilter, QuadrantIcon, QuadrantPicker,
+  TaskChecklistEditor, TaskStatusPill, TimeBar, dueRangeText, quadrantKeyOf, quadrantTone, useDueTiming, type ChecklistRow, type DueInput, type DueView,
+  type QuadrantKey,
 } from '../hr/task/TaskBits';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
-import { TASK_DONE, partOf, type TaskPerson } from '../hr/task/taskApi';
+import { PERSON_DONE, TASK_DONE, assigneeName, partOf, teamOf, type TaskPerson } from '../hr/task/taskApi';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { useMyEmployee } from '../account/accountMenus';
 import MyTaskDetail from './MyTaskDetail';
@@ -140,34 +141,64 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
  * ວຽກຂອງຂ້ອຍ — received: ວຽກທີ່ໄດ້ຮັບມອບໝາຍ (ສ່ວນຂອງຕົນ + ຄວາມຄືບໜ້າ); assigned: ວຽກທີ່ຂ້ອຍມອບໝາຍໃຫ້ລູກທີມ (ຄວາມຄືບໜ້າຂອງທີມ,
  * ມອບໝາຍໃໝ່ໄດ້ ຖ້າມີລູກທີມ). ກົດບັດ = ລາຍລະອຽດ (ອັບເດດ, ລາຍການຍ່ອຍ, ເອກະສານ, ຄອມເມັນ)
  */
-/** ບັດວຽກ 1 ອັນ — ມຸມມອງບັດ ແລະ ໃນຊ່ອງຂອງຕາຕະລາງ 4 ຊ່ອງ (inMatrix = ບໍ່ສະແດງປ້າຍຄວາມສຳຄັນ ເພາະຊ່ອງບອກແລ້ວ) */
-const TaskCard = ({ task, mode, meId, inMatrix, onOpen }: { task: MyTask; mode: 'received' | 'assigned'; meId: number; inMatrix?: boolean; onOpen: () => void }) => {
-  const mine = task.assignees.find((a) => a.employee_id === meId);
+type Mode = 'received' | 'assigned';
+
+/**
+ * ເວລາຂອງວຽກ: ເລີ່ມ (ວັນເລີ່ມ ຫຼື ວັນສ້າງ) → ກຳນົດສົ່ງ; ຄວາມຄືບໜ້າ = ສ່ວນຂອງຂ້ອຍ (ວຽກທີ່ໄດ້ຮັບ) ຫຼື ສະເລ່ຍຂອງທີມ
+ * (ວຽກທີ່ຂ້ອຍມອບໝາຍ); ສຳເລັດ = ວຽກປິດແລ້ວ ຫຼື ສ່ວນຂອງຂ້ອຍສຳເລັດແລ້ວ
+ */
+const dueOfTask = (task: MyTask, mode: Mode, meId: number): DueInput => {
+  const mine = mode === 'received' ? task.assignees.find((a) => a.employee_id === meId) : null;
   const part = mine ? partOf(task, mine) : null;
+  return {
+    start: task.start_date ?? (task.createdAt ? String(task.createdAt).slice(0, 10) : null),
+    end: task.due_date,
+    done: task.status === TASK_DONE || part?.status === PERSON_DONE,
+    progress: part ? part.progress : teamOf(task).progress,
+  };
+};
+
+/** ຜູ້ມອບໝາຍ (ວຽກທີ່ໄດ້ຮັບ) ຫຼື ຊື່ຜູ້ຮັບຜິດຊອບ (ວຽກທີ່ຂ້ອຍມອບໝາຍ) — ແຖວນ້ອຍຂອງ ຕາມກຳນົດ */
+const whoText = (task: MyTask, mode: Mode) => (mode === 'received'
+  ? task.assigned_by?.name ?? null
+  : task.assignees.slice(0, 3).map((a) => assigneeName(a)).join(', ') + (task.assignees.length > 3 ? ` +${task.assignees.length - 3}` : ''));
+
+/**
+ * ບັດວຽກ (ແບບດຽວກັບບັດແຜນວຽກ) — ຂອບສີຕາມຊ່ອງຄວາມສຳຄັນ, ວົງຄວາມຄືບໜ້າ, ຊື່, ວັນທີ + ເວລາທີ່ເຫຼືອ, ແຖບເວລາ,
+ * ຜູ້ມອບໝາຍ / ຜູ້ຮັບຜິດຊອບ + ສະຖານະ, ລາຍການຍ່ອຍ / ໄຟລ໌ / ຄຳເຫັນ. inMatrix = ບໍ່ສະແດງໄອຄອນຄວາມສຳຄັນ (ຊ່ອງບອກແລ້ວ)
+ */
+const TaskCard = ({ task, mode, meId, today, inMatrix, onOpen }: { task: MyTask; mode: Mode; meId: number; today: string; inMatrix?: boolean; onOpen: () => void }) => {
+  const t = useT();
+  const due = dueOfTask(task, mode, meId);
+  const timing = useDueTiming()(due, today);
+  const mine = task.assignees.find((a) => a.employee_id === meId);
+  const part = mode === 'received' && mine ? partOf(task, mine) : null;
   const itemsDone = task.items?.filter((i) => i.done).length ?? task.items_done;
   const itemsTotal = task.items?.length ?? task.items_total;
+  const files = task.files?.length ?? task.files_total;
   return (
-    <button type="button" className={`my-task${task.overdue && task.status !== TASK_DONE ? ' is-late' : ''}`} onClick={onOpen}>
-      <span className="my-task-top">
-        <TaskStatusPill status={task.status} />
-        {!inMatrix && <QuadrantChip task={task} hideDrop />}
-      </span>
-      <b className="my-task-title">{task.title}</b>
-      <span className="my-task-meta">
-        <DueCell task={task} />
-        {mode === 'received'
-          ? task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>
-          : <AssigneeStack assignees={task.assignees} task={task} />}
-      </span>
-      <span className="my-task-progress">
-        {mode === 'received' && part
-          ? <><PersonStatusPill status={part.status} reported={part.reported} /><ProgressBar value={part.progress} compact /></>
-          : <TeamProgress task={task} />}
-      </span>
-      <span className="my-task-foot">
-        {!!itemsTotal && <span><i className="fa-solid fa-list-check" /> {itemsDone}/{itemsTotal}</span>}
-        {!!(task.files?.length ?? task.files_total) && <span><i className="fa-solid fa-paperclip" /> {task.files?.length ?? task.files_total}</span>}
-        <span><i className="fa-regular fa-comments" /> {task.comments_total}</span>
+    <button type="button" className={`plan-card ${quadrantTone(task)} is-${timing.group}`} onClick={onOpen}>
+      <ProgressRing value={due.progress} />
+      <span className="plan-card-body">
+        <span className="plan-card-head">
+          <b className="plan-card-title">{task.title}</b>
+          {!inMatrix && <QuadrantIcon item={task} />}
+        </span>
+        <span className="plan-card-when"><span>{dueRangeText(due) ?? t('myPlanNoDue')}</span><DueBadge timing={timing} /></span>
+        <TimeBar timing={timing} />
+        <span className="plan-card-foot">
+          {mode === 'received'
+            ? task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>
+            : <AssigneeStack assignees={task.assignees} task={task} max={4} />}
+          {part ? <PersonStatusPill status={part.status} reported={part.reported} /> : <TaskStatusPill status={task.status} />}
+        </span>
+        {(!!itemsTotal || !!files || !!task.comments_total) && (
+          <span className="plan-card-counts">
+            {!!itemsTotal && <span><i className="fa-solid fa-list-check" /> {itemsDone}/{itemsTotal}</span>}
+            {!!files && <span><i className="fa-solid fa-paperclip" /> {files}</span>}
+            {!!task.comments_total && <span><i className="fa-regular fa-comments" /> {task.comments_total}</span>}
+          </span>
+        )}
       </span>
     </button>
   );
@@ -184,7 +215,8 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
   const me = useMyEmployee();
   const [filter, setFilter] = useState<Filter>('open');
   const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
-  const [view, setView] = useSavedView<CardsOrMatrix>('myTaskView', CARDS_OR_MATRIX, 'cards');
+  // ຕາມກຳນົດ = ຄ່າຕັ້ງຕົ້ນ (key ໃໝ່ — ຄ່າທີ່ຈື່ໄວ້ກ່ອນມີມຸມມອງນີ້ບໍ່ໃຊ້)
+  const [view, setView] = useSavedView<DueView>('myTaskView2', DUE_VIEWS, 'agenda');
   const [viewing, setViewing] = useState<MyTask | null>(null);
   const [assigning, setAssigning] = useState(false);
   const { data, loading, reload } = useGetData<MyTasksData>(mode === 'received' ? '/task/me' : '/task/me/assigned');
@@ -201,8 +233,9 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
   const team = data?.team ?? [];
 
   const rows = (data?.data ?? []).filter((r) => (filter === 'all' ? true : filter === 'done' ? r.status === TASK_DONE : r.status !== TASK_DONE));
-  // ກັ່ນຕາມຄວາມສຳຄັນ — ສະເພາະມຸມມອງບັດ (ຕາຕະລາງ 4 ຊ່ອງແບ່ງໃຫ້ແລ້ວ)
-  const shown = view === 'cards' && quadrant ? rows.filter((r) => quadrantKeyOf(r) === quadrant) : rows;
+  // ກັ່ນຕາມຄວາມສຳຄັນ — ບັດ ແລະ ຕາມກຳນົດ (ຕາຕະລາງ 4 ຊ່ອງແບ່ງໃຫ້ແລ້ວ)
+  const shown = view !== 'matrix' && quadrant ? rows.filter((r) => quadrantKeyOf(r) === quadrant) : rows;
+  const today = data?.today ?? moment().format('YYYY-MM-DD');
   const counts = {
     open: (data?.data ?? []).filter((r) => r.status !== TASK_DONE).length,
     done: (data?.data ?? []).filter((r) => r.status === TASK_DONE).length,
@@ -221,7 +254,7 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
             ))}
           </div>
           <div className="acc-rp-actions">
-            <ViewSwitch views={CARDS_OR_MATRIX} value={view} onChange={setView} label="taskViewLabel" />
+            <ViewSwitch views={DUE_VIEWS} value={view} onChange={setView} label="taskViewLabel" />
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
             {mode === 'assigned' && (
               <button type="button" className="acc-rp-btn is-primary" disabled={!team.length} title={team.length ? undefined : t('myTaskNoTeam')} onClick={() => setAssigning(true)}>
@@ -230,7 +263,7 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
             )}
           </div>
         </div>
-        {view === 'cards' && !!rows.length && <QuadrantFilter items={rows} value={quadrant} onChange={setQuadrant} />}
+        {view !== 'matrix' && !!rows.length && <QuadrantFilter items={rows} value={quadrant} onChange={setQuadrant} />}
       </div>
       {mode === 'assigned' && data && !team.length && <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('myTaskNoTeam')}</p>}
 
@@ -241,12 +274,23 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
       ) : view === 'matrix' ? (
         <div className={loading ? 'is-refreshing' : ''}>
           <QuadrantBoard items={rows} getKey={(task) => task._uuid}
-            render={(task) => <TaskCard task={task} mode={mode} meId={meId} inMatrix onOpen={() => setViewing(task)} />}
+            render={(task) => <TaskCard task={task} mode={mode} meId={meId} today={today} inMatrix onOpen={() => setViewing(task)} />}
           />
         </div>
+      ) : view === 'agenda' ? (
+        <div className={loading ? 'is-refreshing' : ''}>
+          <DueAgenda items={shown} today={today} dueOf={(task) => dueOfTask(task, mode, meId)} getKey={(task) => task._uuid}
+            render={(task) => (
+              <DueRow item={task} title={task.title} due={dueOfTask(task, mode, meId)} today={today} onOpen={() => setViewing(task)}
+                sub={whoText(task, mode) && <><i className={`fa-solid ${mode === 'received' ? 'fa-user-pen' : 'fa-user-group'}`} /> {whoText(task, mode)}</>}
+              />
+            )}
+          />
+          {!shown.length && <p className="task-board-empty"><i className="fa-regular fa-folder-open" /> {t('taskQEmpty')}</p>}
+        </div>
       ) : (
-        <div className={`my-tasks${loading ? ' is-refreshing' : ''}`}>
-          {shown.map((task) => <TaskCard key={task._uuid} task={task} mode={mode} meId={meId} onOpen={() => setViewing(task)} />)}
+        <div className={`plan-cards${loading ? ' is-refreshing' : ''}`}>
+          {shown.map((task) => <TaskCard key={task._uuid} task={task} mode={mode} meId={meId} today={today} onOpen={() => setViewing(task)} />)}
           {!shown.length && <p className="task-board-empty is-wide"><i className="fa-regular fa-folder-open" /> {t('taskQEmpty')}</p>}
         </div>
       )}

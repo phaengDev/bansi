@@ -98,6 +98,158 @@ export const CARDS_OR_MATRIX: ViewOption<CardsOrMatrix>[] = [
   { key: 'matrix', icon: 'fa-table-cells-large', label: 'taskQMatrix' },
 ];
 
+// ---- ກຳນົດເວລາ (ແຜນວຽກ / ວຽກທີ່ໄດ້ຮັບ / ວຽກທີ່ຂ້ອຍມອບໝາຍ): ກຸ່ມຕາມວັນສິ້ນສຸດ, ປ້າຍເວລາທີ່ເຫຼືອ, ແຖບເວລາ ----
+
+/** ວິທີສະແດງ 3 ແບບ — ຕາມກຳນົດ (ຄ່າຕັ້ງຕົ້ນ, ຢູ່ກ່ອນ) / ບັດ / ຕາຕະລາງ 4 ຊ່ອງ */
+export type DueView = CardsOrMatrix | 'agenda';
+export const DUE_VIEWS: ViewOption<DueView>[] = [
+  { key: 'agenda', icon: 'fa-list-ul', label: 'myPlanViewAgenda' },
+  CARDS_OR_MATRIX[0],
+  CARDS_OR_MATRIX[1],
+];
+
+/** ກຸ່ມຕາມວັນສິ້ນສຸດ — none = ບໍ່ມີກຳນົດ (ວຽກທີ່ບໍ່ໄດ້ຕັ້ງວັນສົ່ງ) */
+export type DueGroup = 'late' | 'today' | 'week' | 'later' | 'none' | 'done';
+const DUE_GROUPS: { key: DueGroup; label: string; icon: string }[] = [
+  { key: 'late', label: 'myPlanOverdue', icon: 'fa-triangle-exclamation' },
+  { key: 'today', label: 'myPlanDueToday', icon: 'fa-sun' },
+  { key: 'week', label: 'myPlanDueWeek', icon: 'fa-calendar-week' },
+  { key: 'later', label: 'myPlanDueLater', icon: 'fa-calendar' },
+  { key: 'none', label: 'myPlanNoDue', icon: 'fa-infinity' },
+  { key: 'done', label: 'myTaskDone', icon: 'fa-circle-check' },
+];
+
+/** ສິ່ງທີ່ຕ້ອງໃຊ້ຄິດເວລາ: ເລີ່ມ / ສິ້ນສຸດ (YYYY-MM-DD, null = ບໍ່ມີ), ສຳເລັດແລ້ວບໍ, % ຄວາມຄືບໜ້າ */
+export type DueInput = { start: string | null; end: string | null; done: boolean; progress: number };
+export type DueTiming = { group: DueGroup; text: string; elapsed: number | null; behind: boolean };
+
+const daysBetween = (from: string, to: string) => moment(to, 'YYYY-MM-DD').diff(moment(from, 'YYYY-MM-DD'), 'days');
+export const dueGroupOf = ({ end, done }: Pick<DueInput, 'end' | 'done'>, today: string): DueGroup => {
+  if (done) return 'done';
+  if (!end) return 'none';
+  const left = daysBetween(today, end);
+  return left < 0 ? 'late' : left === 0 ? 'today' : left <= 7 ? 'week' : 'later';
+};
+
+/**
+ * ສະຖານະຕາມເວລາ: ຂໍ້ຄວາມ (ເກີນ 5 ມື້ / ກຳນົດມື້ນີ້ / ອີກ 3 ມື້ / ເລີ່ມອີກ 2 ມື້ / ບໍ່ມີກຳນົດ / ສຳເລັດ), ສ່ວນຂອງເວລາທີ່ຜ່ານໄປ
+ * (0–1, ບໍ່ມີກຳນົດ = null) ແລະ behind = ເວລາໄປໄວກວ່າຄວາມຄືບໜ້າ 25% ຂຶ້ນໄປ (ເລີ່ມແລ້ວ, ຍັງບໍ່ສຳເລັດ, ຍັງບໍ່ເກີນ)
+ */
+export const useDueTiming = () => {
+  const t = useT();
+  return (item: DueInput, today: string): DueTiming => {
+    const group = dueGroupOf(item, today);
+    if (group === 'done') return { group, text: t('myTaskDone'), elapsed: 1, behind: false };
+    if (!item.end) return { group, text: t('myPlanNoDue'), elapsed: null, behind: false };
+    const start = item.start && item.start <= item.end ? item.start : item.end;
+    const total = Math.max(1, daysBetween(start, item.end) + 1);
+    const elapsed = Math.min(1, Math.max(0, (daysBetween(start, today) + 1) / total));
+    const left = daysBetween(today, item.end);
+    const toStart = daysBetween(today, start);
+    const text = group === 'late' ? `${t('myPlanLateBy')} ${-left} ${t('myPlanDays')}`
+      : group === 'today' ? t('myPlanDueToday')
+        : toStart > 0 ? `${t('myPlanStartsIn')} ${toStart} ${t('myPlanDays')}`
+          : `${t('myPlanLeft')} ${left} ${t('myPlanDays')}`;
+    const behind = group !== 'late' && toStart <= 0 && elapsed * 100 - item.progress >= 25;
+    return { group, text, elapsed, behind };
+  };
+};
+
+/** ຊ່ວງວັນທີ: "26/11 – 04/12/2026", ມື້ດຽວ "04/12/2026", ບໍ່ມີ = null */
+export const dueRangeText = ({ start, end }: Pick<DueInput, 'start' | 'end'>) => {
+  if (!end) return start ? moment(start).format('DD/MM/YYYY') : null;
+  return !start || start === end ? moment(end).format('DD/MM/YYYY') : `${moment(start).format('DD/MM')} – ${moment(end).format('DD/MM/YYYY')}`;
+};
+
+/** ປ້າຍເວລາທີ່ເຫຼືອ (ສີຕາມກຸ່ມ; ຊ້າກວ່າເວລາ = ສົ້ມ) */
+export const DueBadge = ({ timing }: { timing: DueTiming }) => (
+  <em className={`plan-due is-${timing.group}${timing.behind ? ' is-behind' : ''}`}>
+    {timing.group === 'late' && <i className="fa-solid fa-triangle-exclamation" />} {timing.text}
+  </em>
+);
+
+/** ແຖບເວລາທີ່ຜ່ານໄປ (ທຽບກັບວົງຄວາມຄືບໜ້າ) — ບໍ່ມີກຳນົດ = ບໍ່ສະແດງ */
+export const TimeBar = ({ timing }: { timing: DueTiming }) => {
+  const t = useT();
+  if (timing.elapsed === null) return null;
+  return <span className={`plan-time is-${timing.group}`} title={t('myPlanTimeBar')}><i style={{ width: `${Math.round(timing.elapsed * 100)}%` }} /></span>;
+};
+
+/** ໄອຄອນຊ່ອງຄວາມສຳຄັນ (ມຸມຂວາເທິງຂອງບັດ) — ຍັງບໍ່ຈັດ = ບໍ່ສະແດງ */
+export const QuadrantIcon = ({ item }: { item: Prioritized }) => {
+  const t = useT();
+  const label = useQuadrantLabel();
+  const q = quadrantOf(item.important, item.urgent);
+  if (!q) return null;
+  return <span className="plan-card-q" title={`${label(item.important, item.urgent)} — ${t(QUADRANTS[q].action)}`}><i className={QUADRANTS[q].icon} /></span>;
+};
+/** class ສີຂອງບັດ / ແຖວ ຕາມຊ່ອງ (ຍັງບໍ່ຈັດ = is-q0) */
+export const quadrantTone = (item: Prioritized) => {
+  const q = quadrantOf(item.important, item.urgent);
+  return q ? QUADRANTS[q].tone : 'is-q0';
+};
+
+/**
+ * ມຸມມອງ ຕາມກຳນົດ — ແຖວກະທັດຮັດ ແບ່ງກຸ່ມ ເກີນກຳນົດ / ກຳນົດມື້ນີ້ / 7 ມື້ຂ້າງໜ້າ / ຫຼັງຈາກນັ້ນ / ບໍ່ມີກຳນົດ / ສຳເລັດ,
+ * ລຽງຕາມວັນສິ້ນສຸດ. dueOf = ເວລາຂອງແຕ່ລະອັນ, render = ແຖວ (ໃຊ້ <DueRow>)
+ */
+export const DueAgenda = <T,>({ items, today, dueOf, render, getKey }: {
+  items: T[];
+  today: string;
+  dueOf: (item: T) => DueInput;
+  render: (item: T) => ReactNode;
+  getKey: (item: T) => string | number;
+}) => {
+  const t = useT();
+  const sorted = [...items].sort((a, b) => {
+    const x = dueOf(a);
+    const y = dueOf(b);
+    return (x.end ?? '9999').localeCompare(y.end ?? '9999') || (x.start ?? '').localeCompare(y.start ?? '');
+  });
+  return (
+    <div className="plan-agenda">
+      {DUE_GROUPS.map((g) => {
+        const list = sorted.filter((item) => dueGroupOf(dueOf(item), today) === g.key);
+        if (!list.length) return null;
+        return (
+          <section key={g.key} className={`plan-agenda-group is-${g.key}`}>
+            <header><i className={`fa-solid ${g.icon}`} /> {t(g.label)} <em>{list.length}</em></header>
+            <ul>{list.map((item) => <li key={getKey(item)}>{render(item)}</li>)}</ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+};
+
+/** ແຖວໜຶ່ງຂອງ ຕາມກຳນົດ: ວົງຄວາມຄືບໜ້າ | ຊື່ + ລາຍລະອຽດນ້ອຍ | ປ້າຍຄວາມສຳຄັນ | ວັນທີ | ເວລາທີ່ເຫຼືອ */
+export const DueRow = ({ item, title, sub, due, today, onOpen }: {
+  item: Prioritized;
+  title: string;
+  sub?: ReactNode;
+  due: DueInput;
+  today: string;
+  onOpen: () => void;
+}) => {
+  const label = useQuadrantLabel();
+  const timing = useDueTiming()(due, today);
+  const q = quadrantOf(item.important, item.urgent);
+  return (
+    <button type="button" className={`plan-row ${quadrantTone(item)}`} onClick={onOpen}>
+      <ProgressRing value={due.progress} size={34} />
+      <span className="plan-row-main">
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      <span className="plan-row-q">
+        {q && <span className={`acs-chip task-prio ${QUADRANTS[q].tone}`}><i className={QUADRANTS[q].icon} /> {label(item.important, item.urgent)}</span>}
+      </span>
+      <span className="plan-row-date">{dueRangeText(due) ?? '—'}</span>
+      <DueBadge timing={timing} />
+    </button>
+  );
+};
+
 /** ບັດວຽກກະທັດຮັດ (ໃນຊ່ອງຂອງຕາຕະລາງ 4 ຊ່ອງ ໜ້າມອບໝາຍວຽກ): ສະຖານະ, ຊື່, ກຳນົດ, ຜູ້ຮັບຜິດຊອບ ແລະ ຄວາມຄືບໜ້າ */
 export const TaskBoardCard = ({ task, onOpen }: { task: Task; onOpen: () => void }) => (
   <button type="button" className={`task-card${task.overdue && task.status !== TASK_DONE ? ' is-late' : ''}${task.status === TASK_DONE ? ' is-done' : ''}`} onClick={onOpen}>
