@@ -1,3 +1,4 @@
+import moment from 'moment';
 import { useEffect, useMemo, useState } from 'react';
 import { Checkbox, Loader, Popover, SelectPicker, Whisper } from 'rsuite';
 import { postApi, putApi } from '../../../utils/configApi';
@@ -5,9 +6,11 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { SettingToolbar } from '../../account/setting/settingKit';
 import {
-  AssigneeStack, DueCell, PAGE_SIZES, QuadrantBoard, QuadrantChip, QuadrantFilter, TaskBoardCard, TaskPager, TaskStatusSelect, TeamProgress, quadrantKeyOf, slicePage,
+  AssigneeStack, DueAgenda, DueCell, DueRow, PAGE_SIZES, QuadrantBoard, QuadrantChip, QuadrantFilter, TaskBoardCard, TaskPager, TaskStatusPill, TaskStatusSelect,
+  TeamProgress, dueOfTeamTask, quadrantKeyOf, slicePage,
   type QuadrantKey,
 } from './TaskBits';
 import TaskDetail from './TaskDetail';
@@ -25,9 +28,17 @@ const COLUMNS: Column[] = ['detail', 'project', 'assignees', 'due'];
 const COLUMN_LABELS: Record<Column, string> = { detail: 'taskDetail', project: 'taskProject', assignees: 'taskAssignees', due: 'taskDue' };
 const COLUMN_ICONS: Record<Column, string> = { detail: 'fa-solid fa-align-left', project: 'fa-regular fa-folder', assignees: 'fa-solid fa-user-group', due: 'fa-regular fa-calendar' };
 const COLUMNS_KEY = 'taskColumns';
-const VIEW_KEY = 'taskByPerson';
-/** ມຸມມອງຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
-const MATRIX_KEY = 'taskMatrix';
+/**
+ * ວິທີສະແດງ: ຕາມກຳນົດ (ແຖວເຕັມຄວາມກວ້າງ ແບ່ງກຸ່ມຕາມວັນສົ່ງ — ຄ່າຕັ້ງຕົ້ນ) / ລາຍການ (ຕາຕະລາງ, ເລືອກຫຼາຍອັນໄດ້) /
+ * ຕາມຄົນ / ຕາຕະລາງ 4 ຊ່ອງ — ຈື່ໄວ້ໃນເຄື່ອງນີ້
+ */
+type PageView = 'agenda' | 'table' | 'person' | 'matrix';
+const PAGE_VIEWS: ViewOption<PageView>[] = [
+  { key: 'agenda', icon: 'fa-list-ul', label: 'myPlanViewAgenda' },
+  { key: 'table', icon: 'fa-table-list', label: 'taskViewTable' },
+  { key: 'person', icon: 'fa-users-viewfinder', label: 'taskByPerson' },
+  { key: 'matrix', icon: 'fa-table-cells-large', label: 'taskQMatrix' },
+];
 
 const readColumns = (): Column[] => {
   try {
@@ -67,25 +78,14 @@ const TaskPage = () => {
   const [keyword, setKeyword] = useState('');
   const [starredOnly, setStarredOnly] = useState(false);
   const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
-  const [matrix, setMatrix] = useState(() => {
-    try {
-      return localStorage.getItem(MATRIX_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [view, pickView] = useSavedView<PageView>('taskPageView', PAGE_VIEWS, 'agenda');
+  const matrix = view === 'matrix';
+  const byPerson = view === 'person';
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [columns, setColumns] = useState<Column[]>(readColumns);
-  const [byPerson, setByPerson] = useState(() => {
-    try {
-      return localStorage.getItem(VIEW_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [editing, setEditing] = useState<Task | null | 'new'>(null);
   const [viewing, setViewing] = useState<Task | null>(null);
   const [copying, setCopying] = useState<Task | null>(null);
@@ -100,34 +100,12 @@ const TaskPage = () => {
     }
   }, [columns]);
 
-  const remember = (key: string, on: boolean) => {
-    try {
-      localStorage.setItem(key, on ? '1' : '0');
-    } catch {
-      // storage ປິດ — ຈື່ສະເພາະໜ້ານີ້
-    }
-  };
-  // ຕາມຄົນ ແລະ ຕາຕະລາງ 4 ຊ່ອງ ເປີດໄດ້ເທື່ອລະອັນ
-  const switchView = () => {
-    const next = !byPerson;
-    setByPerson(next);
+  const setView = (next: PageView) => {
+    pickView(next);
     setSelected(new Set());
-    remember(VIEW_KEY, next);
-    if (next && matrix) {
-      setMatrix(false);
-      remember(MATRIX_KEY, false);
-    }
+    setPage(1);
   };
-  const switchMatrix = () => {
-    const next = !matrix;
-    setMatrix(next);
-    setSelected(new Set());
-    remember(MATRIX_KEY, next);
-    if (next && byPerson) {
-      setByPerson(false);
-      remember(VIEW_KEY, false);
-    }
-  };
+  const today = moment().format('YYYY-MM-DD');
 
   const switchArchive = () => {
     setArchived((v) => !v);
@@ -314,16 +292,7 @@ const TaskPage = () => {
           renderOption={(label, item) => <span className="task-project-opt"><i style={{ background: String(item.color) }} />{label}</span>}
         />
         <span className="task-tools">
-          <button type="button" className={`acc-rp-btn task-view-btn${byPerson ? ' is-on' : ''}`} onClick={switchView} aria-pressed={byPerson}
-            title={t('taskByPersonHint')}
-          >
-            <i className="fa-solid fa-users-viewfinder" /> <span>{t('taskByPerson')}</span>
-          </button>
-          <button type="button" className={`acc-rp-btn task-view-btn${matrix ? ' is-on' : ''}`} onClick={switchMatrix} aria-pressed={matrix}
-            title={t('taskQMatrixHint')}
-          >
-            <i className="fa-solid fa-table-cells-large" /> <span>{t('taskQMatrix')}</span>
-          </button>
+          <ViewSwitch views={PAGE_VIEWS} value={view} onChange={setView} label="taskViewLabel" className="task-view-switch" compact />
           <button type="button" className={`acc-rp-btn${starredOnly ? ' is-on' : ''}`} onClick={() => filterBy(() => setStarredOnly((v) => !v))}
             title={t('taskStarredOnly')} aria-label={t('taskStarredOnly')} aria-pressed={starredOnly}
           >
@@ -338,7 +307,7 @@ const TaskPage = () => {
           <button type="button" className="acc-rp-btn" onClick={() => setSettingsOpen(true)} title={t('taskProjects')} aria-label={t('taskProjects')}>
             <i className="fa-regular fa-folder-open" />
           </button>
-          {!byPerson && !matrix && (
+          {view === 'table' && (
             <Whisper trigger="click" placement="bottomEnd" speaker={columnPicker}>
               <button type="button" className="acc-rp-btn" title={t('taskColumns')} aria-label={t('taskColumns')}><i className="fa-solid fa-table-columns" /></button>
             </Whisper>
@@ -358,7 +327,7 @@ const TaskPage = () => {
         </p>
       )}
 
-      {!!selected.size && !byPerson && !matrix && (
+      {!!selected.size && view === 'table' && (
         <div className="task-bulk">
           <b><i className="fa-solid fa-square-check" /> {t('taskSelected')} {selected.size} {t('taskItems')}</b>
           {canEdit && !archived && (
@@ -390,6 +359,23 @@ const TaskPage = () => {
       ) : matrix ? (
         <div className={loading ? 'is-refreshing' : ''}>
           <QuadrantBoard items={shown} getKey={(task) => task._uuid} render={(task) => <TaskBoardCard task={task} onOpen={() => setViewing(task)} />} />
+        </div>
+      ) : view === 'agenda' ? (
+        <div className={loading ? 'is-refreshing' : ''}>
+          <DueAgenda items={shown} today={today} dueOf={dueOfTeamTask} getKey={(task) => task._uuid}
+            render={(task) => (
+              <DueRow item={task} title={task.title} starred={task.starred} due={dueOfTeamTask(task)} today={today} onOpen={() => setViewing(task)}
+                sub={(task.project || task.detail) && (
+                  <>
+                    {task.project && <span className="task-project"><i style={{ background: task.project.color }} />{task.project.name}</span>}
+                    {task.project && task.detail && ' · '}
+                    {task.detail}
+                  </>
+                )}
+                extra={<><AssigneeStack assignees={task.assignees} task={task} max={4} /><TaskStatusPill status={task.status} /></>}
+              />
+            )}
+          />
         </div>
       ) : (
         <div className={`acc-gl-group${loading ? ' is-refreshing' : ''}`}>

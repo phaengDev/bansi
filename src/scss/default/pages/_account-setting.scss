@@ -1230,6 +1230,9 @@
 // ສັນປຶ້ມ + ເສັ້ນຫຍິບ
 // ---- ເງິນສົດ ແລະ ທະນາຄານ: ສະຫຼັບມຸມມອງ (ບັດ / ພາບລວມ / ກຣາບ) ----
 .acc-view-switch button i { margin-right: 3px; font-size: 12px; }
+// compact: ປຸ່ມທີ່ບໍ່ໄດ້ເລືອກ = ໄອຄອນຢ່າງດຽວ (ຊື່ຢູ່ tooltip)
+.acc-view-switch.is-compact button:not(.is-active) .acc-view-switch-label { display: none; }
+.acc-view-switch.is-compact button:not(.is-active) i { margin-right: 0; }
 
 // ພາບລວມ: ທະນາຄານ × ສະກຸນເງິນ + ບັນຊີທັງໝົດ
 .acc-ov { display: flex; flex-direction: column; gap: 14px; }

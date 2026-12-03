@@ -1292,7 +1292,7 @@
 
 .task-board-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 8px;
 
   // ບັດເຕັມຖັນ (ປຸ່ມບໍ່ຢືດເອງ)
@@ -1350,3 +1350,5 @@
 .task-card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
 
 .task-page .task-q-filter { margin: 0 0 12px; }
+
+.task-page .task-view-switch { flex: none; }

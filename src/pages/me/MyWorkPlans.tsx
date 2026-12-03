@@ -7,8 +7,8 @@ import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
-  DUE_VIEWS, DueAgenda, DueBadge, DueRow, ProgressBar, ProgressRing, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantIcon, QuadrantPicker, TimeBar,
-  quadrantKeyOf, quadrantTone, useDueTiming, type DueInput, type DueView, type QuadrantKey,
+  DUE_VIEWS, DueAgenda, DueCard, DueRow, ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf,
+  type DueInput, type DueView, type QuadrantKey,
 } from '../hr/task/TaskBits';
 import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
@@ -184,27 +184,12 @@ const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkP
 /** ເວລາຂອງແຜນ (ສຳລັບປ້າຍເວລາ / ແຖບເວລາ / ກຸ່ມ ຕາມກຳນົດ) */
 const dueOfPlan = (plan: WorkPlan): DueInput => ({ start: plan.start_date, end: plan.end_date, done: isDone(plan), progress: plan.progress });
 
-/**
- * ບັດແຜນ — ຂອບສີຕາມຊ່ອງຄວາມສຳຄັນ, ວົງຄວາມຄືບໜ້າ, ຊື່, ວັນທີ + ເວລາທີ່ເຫຼືອ, ແຖບເວລາທີ່ຜ່ານໄປ, ບັນທຶກຫຼ້າສຸດ.
- * ໃຊ້ທັງມຸມມອງບັດ ແລະ ໃນຊ່ອງຂອງຕາຕະລາງ (inMatrix = ບໍ່ສະແດງໄອຄອນຄວາມສຳຄັນ ເພາະຊ່ອງບອກແລ້ວ)
- */
-const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => {
-  const timing = useDueTiming()(dueOfPlan(plan), today);
-  return (
-    <button type="button" className={`plan-card ${quadrantTone(plan)} is-${timing.group}`} onClick={onOpen}>
-      <ProgressRing value={plan.progress} />
-      <span className="plan-card-body">
-        <span className="plan-card-head">
-          <b className="plan-card-title">{plan.title}</b>
-          {!inMatrix && <QuadrantIcon item={plan} />}
-        </span>
-        <span className="plan-card-when"><span>{rangeText(plan)}</span><DueBadge timing={timing} /></span>
-        <TimeBar timing={timing} />
-        {plan.last_update?.note && <span className="plan-card-note"><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</span>}
-      </span>
-    </button>
-  );
-};
+/** ບັດແຜນ (ບັດແບບດຽວກັນທຸກໜ້າ — TaskBits.DueCard) + ບັນທຶກຫຼ້າສຸດ */
+const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => (
+  <DueCard item={plan} title={plan.title} due={dueOfPlan(plan)} today={today} inMatrix={inMatrix} onOpen={onOpen}>
+    {plan.last_update?.note && <span className="plan-card-note"><i className="fa-regular fa-note-sticky" /> {plan.last_update.note}</span>}
+  </DueCard>
+);
 
 /**
  * ແຜນວຽກຂອງຂ້ອຍ (ຄືໃນ app) — ກຳລັງເຮັດ / ຈະມາເຖິງ / ສຳເລັດແລ້ວ, ເກີນກຳນົດ = ສີແດງ; ກັ່ນຕາມຄວາມສຳຄັນ (ສຳຄັນ / ເລັ່ງດ່ວນ)

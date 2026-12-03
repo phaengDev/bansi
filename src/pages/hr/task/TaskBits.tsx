@@ -223,10 +223,13 @@ export const DueAgenda = <T,>({ items, today, dueOf, render, getKey }: {
 };
 
 /** ແຖວໜຶ່ງຂອງ ຕາມກຳນົດ: ວົງຄວາມຄືບໜ້າ | ຊື່ + ລາຍລະອຽດນ້ອຍ | ປ້າຍຄວາມສຳຄັນ | ວັນທີ | ເວລາທີ່ເຫຼືອ */
-export const DueRow = ({ item, title, sub, due, today, onOpen }: {
+export const DueRow = ({ item, title, sub, extra, starred, due, today, onOpen }: {
   item: Prioritized;
   title: string;
   sub?: ReactNode;
+  /** ຊ່ອງເພີ່ມກ່ອນວັນທີ (ເຊັ່ນ ຮູບຜູ້ຮັບຜິດຊອບ + ສະຖານະ ໃນໜ້າມອບໝາຍວຽກ) */
+  extra?: ReactNode;
+  starred?: boolean;
   due: DueInput;
   today: string;
   onOpen: () => void;
@@ -238,17 +241,69 @@ export const DueRow = ({ item, title, sub, due, today, onOpen }: {
     <button type="button" className={`plan-row ${quadrantTone(item)}`} onClick={onOpen}>
       <ProgressRing value={due.progress} size={34} />
       <span className="plan-row-main">
-        <b>{title}</b>
+        <b>{starred && <i className="fa-solid fa-star plan-card-star" />}{title}</b>
         {sub && <small>{sub}</small>}
       </span>
       <span className="plan-row-q">
         {q && <span className={`acs-chip task-prio ${QUADRANTS[q].tone}`}><i className={QUADRANTS[q].icon} /> {label(item.important, item.urgent)}</span>}
       </span>
+      <span className="plan-row-extra">{extra}</span>
       <span className="plan-row-date">{dueRangeText(due) ?? '—'}</span>
       <DueBadge timing={timing} />
     </button>
   );
 };
+
+/**
+ * ບັດແບບດຽວກັນທຸກໜ້າ (ແຜນວຽກ, ວຽກທີ່ໄດ້ຮັບ, ວຽກທີ່ຂ້ອຍມອບໝາຍ, ມອບໝາຍວຽກ HR): ຂອບສີຕາມຊ່ອງຄວາມສຳຄັນ, ວົງຄວາມຄືບໜ້າ,
+ * ຊື່ + ໄອຄອນຄວາມສຳຄັນ, ວັນທີ + ເວລາທີ່ເຫຼືອ, ແຖບເວລາ; children = ສ່ວນລຸ່ມຂອງແຕ່ລະໜ້າ (ບັນທຶກ / ຜູ້ຮັບຜິດຊອບ / ສະຖານະ…).
+ * inMatrix = ໃນຊ່ອງຂອງຕາຕະລາງ 4 ຊ່ອງ (ບໍ່ສະແດງໄອຄອນຄວາມສຳຄັນ)
+ */
+export const DueCard = ({ item, title, due, today, inMatrix, starred, onOpen, children }: {
+  item: Prioritized;
+  title: string;
+  due: DueInput;
+  today: string;
+  inMatrix?: boolean;
+  starred?: boolean;
+  onOpen: () => void;
+  children?: ReactNode;
+}) => {
+  const t = useT();
+  const timing = useDueTiming()(due, today);
+  return (
+    <button type="button" className={`plan-card ${quadrantTone(item)} is-${timing.group}`} onClick={onOpen}>
+      <ProgressRing value={due.progress} />
+      <span className="plan-card-body">
+        <span className="plan-card-head">
+          <b className="plan-card-title">{starred && <i className="fa-solid fa-star plan-card-star" />}{title}</b>
+          {!inMatrix && <QuadrantIcon item={item} />}
+        </span>
+        <span className="plan-card-when"><span>{dueRangeText(due) ?? t('myPlanNoDue')}</span><DueBadge timing={timing} /></span>
+        <TimeBar timing={timing} />
+        {children}
+      </span>
+    </button>
+  );
+};
+
+/** ເວລາຂອງວຽກ (ມຸມມອງຂອງ HR / ຜູ້ມອບໝາຍ): ເລີ່ມ (ຫຼື ວັນສ້າງ) → ກຳນົດສົ່ງ, ຄວາມຄືບໜ້າສະເລ່ຍຂອງທີມ */
+export const dueOfTeamTask = (task: Task): DueInput => ({
+  start: task.start_date ?? (task.createdAt ? String(task.createdAt).slice(0, 10) : null),
+  end: task.due_date,
+  done: task.status === TASK_DONE,
+  progress: teamOf(task).progress,
+});
+
+/** ຈຳນວນລາຍການຍ່ອຍ / ໄຟລ໌ / ຄຳເຫັນ (ສ່ວນລຸ່ມຂອງບັດວຽກ) — ບໍ່ມີເລີຍ = ບໍ່ສະແດງ */
+export const TaskCounts = ({ items, itemsDone, files, comments }: { items: number; itemsDone: number; files: number; comments: number }) =>
+  (items || files || comments ? (
+    <span className="plan-card-counts">
+      {!!items && <span><i className="fa-solid fa-list-check" /> {itemsDone}/{items}</span>}
+      {!!files && <span><i className="fa-solid fa-paperclip" /> {files}</span>}
+      {!!comments && <span><i className="fa-regular fa-comments" /> {comments}</span>}
+    </span>
+  ) : null);
 
 /** ບັດວຽກກະທັດຮັດ (ໃນຊ່ອງຂອງຕາຕະລາງ 4 ຊ່ອງ ໜ້າມອບໝາຍວຽກ): ສະຖານະ, ຊື່, ກຳນົດ, ຜູ້ຮັບຜິດຊອບ ແລະ ຄວາມຄືບໜ້າ */
 export const TaskBoardCard = ({ task, onOpen }: { task: Task; onOpen: () => void }) => (

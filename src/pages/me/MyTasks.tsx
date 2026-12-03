@@ -9,9 +9,8 @@ import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { HrAvatar } from '../hr/hrKit';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
-  AssigneeStack, DUE_VIEWS, DueAgenda, DueBadge, DueRow, PersonStatusPill, ProgressRing, QuadrantBoard, QuadrantFilter, QuadrantIcon, QuadrantPicker,
-  TaskChecklistEditor, TaskStatusPill, TimeBar, dueRangeText, quadrantKeyOf, quadrantTone, useDueTiming, type ChecklistRow, type DueInput, type DueView,
-  type QuadrantKey,
+  AssigneeStack, DUE_VIEWS, DueAgenda, DueCard, DueRow, PersonStatusPill, QuadrantBoard, QuadrantFilter, QuadrantPicker, TaskChecklistEditor,
+  TaskCounts, TaskStatusPill, quadrantKeyOf, type ChecklistRow, type DueInput, type DueView, type QuadrantKey,
 } from '../hr/task/TaskBits';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
 import { PERSON_DONE, TASK_DONE, assigneeName, partOf, teamOf, type TaskPerson } from '../hr/task/taskApi';
@@ -164,43 +163,24 @@ const whoText = (task: MyTask, mode: Mode) => (mode === 'received'
   : task.assignees.slice(0, 3).map((a) => assigneeName(a)).join(', ') + (task.assignees.length > 3 ? ` +${task.assignees.length - 3}` : ''));
 
 /**
- * ບັດວຽກ (ແບບດຽວກັບບັດແຜນວຽກ) — ຂອບສີຕາມຊ່ອງຄວາມສຳຄັນ, ວົງຄວາມຄືບໜ້າ, ຊື່, ວັນທີ + ເວລາທີ່ເຫຼືອ, ແຖບເວລາ,
- * ຜູ້ມອບໝາຍ / ຜູ້ຮັບຜິດຊອບ + ສະຖານະ, ລາຍການຍ່ອຍ / ໄຟລ໌ / ຄຳເຫັນ. inMatrix = ບໍ່ສະແດງໄອຄອນຄວາມສຳຄັນ (ຊ່ອງບອກແລ້ວ)
+ * ບັດວຽກ (ບັດແບບດຽວກັນທຸກໜ້າ — TaskBits.DueCard) + ຜູ້ມອບໝາຍ (ວຽກທີ່ໄດ້ຮັບ) / ຜູ້ຮັບຜິດຊອບ (ວຽກທີ່ຂ້ອຍມອບໝາຍ),
+ * ສະຖານະສ່ວນຂອງຂ້ອຍ / ຂອງວຽກ ແລະ ຈຳນວນລາຍການຍ່ອຍ / ໄຟລ໌ / ຄຳເຫັນ
  */
 const TaskCard = ({ task, mode, meId, today, inMatrix, onOpen }: { task: MyTask; mode: Mode; meId: number; today: string; inMatrix?: boolean; onOpen: () => void }) => {
-  const t = useT();
-  const due = dueOfTask(task, mode, meId);
-  const timing = useDueTiming()(due, today);
   const mine = task.assignees.find((a) => a.employee_id === meId);
   const part = mode === 'received' && mine ? partOf(task, mine) : null;
-  const itemsDone = task.items?.filter((i) => i.done).length ?? task.items_done;
-  const itemsTotal = task.items?.length ?? task.items_total;
-  const files = task.files?.length ?? task.files_total;
   return (
-    <button type="button" className={`plan-card ${quadrantTone(task)} is-${timing.group}`} onClick={onOpen}>
-      <ProgressRing value={due.progress} />
-      <span className="plan-card-body">
-        <span className="plan-card-head">
-          <b className="plan-card-title">{task.title}</b>
-          {!inMatrix && <QuadrantIcon item={task} />}
-        </span>
-        <span className="plan-card-when"><span>{dueRangeText(due) ?? t('myPlanNoDue')}</span><DueBadge timing={timing} /></span>
-        <TimeBar timing={timing} />
-        <span className="plan-card-foot">
-          {mode === 'received'
-            ? task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>
-            : <AssigneeStack assignees={task.assignees} task={task} max={4} />}
-          {part ? <PersonStatusPill status={part.status} reported={part.reported} /> : <TaskStatusPill status={task.status} />}
-        </span>
-        {(!!itemsTotal || !!files || !!task.comments_total) && (
-          <span className="plan-card-counts">
-            {!!itemsTotal && <span><i className="fa-solid fa-list-check" /> {itemsDone}/{itemsTotal}</span>}
-            {!!files && <span><i className="fa-solid fa-paperclip" /> {files}</span>}
-            {!!task.comments_total && <span><i className="fa-regular fa-comments" /> {task.comments_total}</span>}
-          </span>
-        )}
+    <DueCard item={task} title={task.title} due={dueOfTask(task, mode, meId)} today={today} inMatrix={inMatrix} onOpen={onOpen}>
+      <span className="plan-card-foot">
+        {mode === 'received'
+          ? task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>
+          : <AssigneeStack assignees={task.assignees} task={task} max={4} />}
+        {part ? <PersonStatusPill status={part.status} reported={part.reported} /> : <TaskStatusPill status={task.status} />}
       </span>
-    </button>
+      <TaskCounts items={task.items?.length ?? task.items_total} itemsDone={task.items?.filter((i) => i.done).length ?? task.items_done}
+        files={task.files?.length ?? task.files_total} comments={task.comments_total}
+      />
+    </DueCard>
   );
 };
 
