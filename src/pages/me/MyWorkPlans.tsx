@@ -6,8 +6,10 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
-import { ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf, type QuadrantKey } from '../hr/task/TaskBits';
-import ViewSwitch, { useSavedView, type ViewOption } from '../../components/Elements/ViewSwitch';
+import {
+  CARDS_OR_MATRIX, ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf, type CardsOrMatrix, type QuadrantKey,
+} from '../hr/task/TaskBits';
+import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { idOf, type WorkPlan, type WorkPlanPage, type WorkPlanScope } from './meApi';
 
@@ -178,13 +180,6 @@ const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkP
   );
 };
 
-/** ວິທີສະແດງ: ບັດ ຫຼື ຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
-type PlanView = 'cards' | 'matrix';
-const VIEWS: ViewOption<PlanView>[] = [
-  { key: 'cards', icon: 'fa-grip', label: 'myPlanViewCards' },
-  { key: 'matrix', icon: 'fa-table-cells-large', label: 'taskQMatrix' },
-];
-
 /** ບັດແຜນ 1 ອັນ — ໃຊ້ທັງມຸມມອງບັດ ແລະ ໃນຊ່ອງຂອງຕາຕະລາງ (inMatrix = ບໍ່ສະແດງປ້າຍຄວາມສຳຄັນ ເພາະຊ່ອງບອກແລ້ວ) */
 const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => {
   const t = useT();
@@ -214,7 +209,7 @@ const MyWorkPlans = () => {
   const t = useT();
   const [scope, setScope] = useState<WorkPlanScope>('active');
   const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
-  const [view, setView] = useSavedView<PlanView>('myPlanView', VIEWS, 'cards');
+  const [view, setView] = useSavedView<CardsOrMatrix>('myPlanView', CARDS_OR_MATRIX, 'cards');
   const [viewing, setViewing] = useState<WorkPlan | null>(null);
   const [editing, setEditing] = useState<WorkPlan | null | 'new'>(null);
   const { data, loading, reload } = useGetData<WorkPlanPage>('/employee/me/workplan', { scope });
@@ -238,7 +233,7 @@ const MyWorkPlans = () => {
           </div>
           {!!data?.counts.overdue && <span className="att-state is-absent"><i className="fa-solid fa-triangle-exclamation" /> {t('myPlanOverdue')} {data.counts.overdue}</span>}
           <div className="acc-rp-actions">
-            <ViewSwitch views={VIEWS} value={view} onChange={setView} label="myPlanViewLabel" />
+            <ViewSwitch views={CARDS_OR_MATRIX} value={view} onChange={setView} label="taskViewLabel" />
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
             <button type="button" className="acc-rp-btn is-primary" onClick={() => setEditing('new')}><i className="fa-solid fa-plus" /> {t('myPlanNew')}</button>
           </div>

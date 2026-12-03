@@ -6,7 +6,10 @@ import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { SettingToolbar } from '../../account/setting/settingKit';
-import { AssigneeStack, DueCell, PAGE_SIZES, QuadrantChip, TaskPager, TaskStatusSelect, TeamProgress, slicePage } from './TaskBits';
+import {
+  AssigneeStack, DueCell, PAGE_SIZES, QuadrantBoard, QuadrantChip, QuadrantFilter, TaskBoardCard, TaskPager, TaskStatusSelect, TeamProgress, quadrantKeyOf, slicePage,
+  type QuadrantKey,
+} from './TaskBits';
 import TaskDetail from './TaskDetail';
 import TaskForm from './TaskForm';
 import TaskProjects from './TaskProjects';
@@ -23,6 +26,8 @@ const COLUMN_LABELS: Record<Column, string> = { detail: 'taskDetail', project: '
 const COLUMN_ICONS: Record<Column, string> = { detail: 'fa-solid fa-align-left', project: 'fa-regular fa-folder', assignees: 'fa-solid fa-user-group', due: 'fa-regular fa-calendar' };
 const COLUMNS_KEY = 'taskColumns';
 const VIEW_KEY = 'taskByPerson';
+/** ມຸມມອງຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
+const MATRIX_KEY = 'taskMatrix';
 
 const readColumns = (): Column[] => {
   try {
@@ -61,6 +66,14 @@ const TaskPage = () => {
   const [projectId, setProjectId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [starredOnly, setStarredOnly] = useState(false);
+  const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
+  const [matrix, setMatrix] = useState(() => {
+    try {
+      return localStorage.getItem(MATRIX_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
@@ -87,14 +100,32 @@ const TaskPage = () => {
     }
   }, [columns]);
 
+  const remember = (key: string, on: boolean) => {
+    try {
+      localStorage.setItem(key, on ? '1' : '0');
+    } catch {
+      // storage ປິດ — ຈື່ສະເພາະໜ້ານີ້
+    }
+  };
+  // ຕາມຄົນ ແລະ ຕາຕະລາງ 4 ຊ່ອງ ເປີດໄດ້ເທື່ອລະອັນ
   const switchView = () => {
     const next = !byPerson;
     setByPerson(next);
     setSelected(new Set());
-    try {
-      localStorage.setItem(VIEW_KEY, next ? '1' : '0');
-    } catch {
-      // storage ປິດ — ຈື່ສະເພາະໜ້ານີ້
+    remember(VIEW_KEY, next);
+    if (next && matrix) {
+      setMatrix(false);
+      remember(MATRIX_KEY, false);
+    }
+  };
+  const switchMatrix = () => {
+    const next = !matrix;
+    setMatrix(next);
+    setSelected(new Set());
+    remember(MATRIX_KEY, next);
+    if (next && byPerson) {
+      setByPerson(false);
+      remember(VIEW_KEY, false);
     }
   };
 
@@ -105,13 +136,18 @@ const TaskPage = () => {
     setPage(1);
   };
 
-  /** ກັ່ນທຸກຢ່າງ ຍົກເວັ້ນແຖບ — ໃຊ້ນັບຕົວເລກໃນແຖບ */
-  const base = useMemo(() => {
+  /** ກັ່ນທຸກຢ່າງ ຍົກເວັ້ນແຖບ ແລະ ຄວາມສຳຄັນ — ໃຊ້ນັບຕົວເລກຂອງປຸ່ມຄວາມສຳຄັນ */
+  const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     return (rows ?? []).filter((task) => (!starredOnly || task.starred)
       && (!projectId || task.project_id === projectId)
       && (!q || searchText(task).includes(q)));
   }, [rows, keyword, starredOnly, projectId]);
+  /** + ຄວາມສຳຄັນ (ບໍ່ໃຊ້ໃນຕາຕະລາງ 4 ຊ່ອງ ເພາະແບ່ງໃຫ້ແລ້ວ) — ໃຊ້ນັບຕົວເລກໃນແຖບ */
+  const base = useMemo(
+    () => (quadrant && !matrix ? filtered.filter((task) => quadrantKeyOf(task) === quadrant) : filtered),
+    [filtered, quadrant, matrix],
+  );
 
   const shown = useMemo(() => {
     const list = base.filter((task) => (tab === 'overdue' ? task.overdue : !tab || task.status === tab));
@@ -283,6 +319,11 @@ const TaskPage = () => {
           >
             <i className="fa-solid fa-users-viewfinder" /> <span>{t('taskByPerson')}</span>
           </button>
+          <button type="button" className={`acc-rp-btn task-view-btn${matrix ? ' is-on' : ''}`} onClick={switchMatrix} aria-pressed={matrix}
+            title={t('taskQMatrixHint')}
+          >
+            <i className="fa-solid fa-table-cells-large" /> <span>{t('taskQMatrix')}</span>
+          </button>
           <button type="button" className={`acc-rp-btn${starredOnly ? ' is-on' : ''}`} onClick={() => filterBy(() => setStarredOnly((v) => !v))}
             title={t('taskStarredOnly')} aria-label={t('taskStarredOnly')} aria-pressed={starredOnly}
           >
@@ -297,13 +338,18 @@ const TaskPage = () => {
           <button type="button" className="acc-rp-btn" onClick={() => setSettingsOpen(true)} title={t('taskProjects')} aria-label={t('taskProjects')}>
             <i className="fa-regular fa-folder-open" />
           </button>
-          {!byPerson && (
+          {!byPerson && !matrix && (
             <Whisper trigger="click" placement="bottomEnd" speaker={columnPicker}>
               <button type="button" className="acc-rp-btn" title={t('taskColumns')} aria-label={t('taskColumns')}><i className="fa-solid fa-table-columns" /></button>
             </Whisper>
           )}
         </span>
       </SettingToolbar>
+
+      {/* ແບ່ງຕາມຄວາມສຳຄັນ (ສຳຄັນ / ເລັ່ງດ່ວນ) — ຕາຕະລາງ 4 ຊ່ອງແບ່ງໃຫ້ແລ້ວ ຈຶ່ງບໍ່ສະແດງ */}
+      {!matrix && !!filtered.length && (
+        <QuadrantFilter items={filtered} value={quadrant} onChange={(next) => filterBy(() => setQuadrant(next))} />
+      )}
 
       {archived && (
         <p className="acc-bg-note task-archive-note">
@@ -312,7 +358,7 @@ const TaskPage = () => {
         </p>
       )}
 
-      {!!selected.size && !byPerson && (
+      {!!selected.size && !byPerson && !matrix && (
         <div className="task-bulk">
           <b><i className="fa-solid fa-square-check" /> {t('taskSelected')} {selected.size} {t('taskItems')}</b>
           {canEdit && !archived && (
@@ -341,6 +387,10 @@ const TaskPage = () => {
         </div>
       ) : byPerson ? (
         <TaskPeople tasks={shown} onOpen={setViewing} />
+      ) : matrix ? (
+        <div className={loading ? 'is-refreshing' : ''}>
+          <QuadrantBoard items={shown} getKey={(task) => task._uuid} render={(task) => <TaskBoardCard task={task} onOpen={() => setViewing(task)} />} />
+        </div>
       ) : (
         <div className={`acc-gl-group${loading ? ' is-refreshing' : ''}`}>
           <div className="acc-rp-scroll">

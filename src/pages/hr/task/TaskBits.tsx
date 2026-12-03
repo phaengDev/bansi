@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import moment from 'moment';
 import { SelectPicker } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
+import type { ViewOption } from '../../../components/Elements/ViewSwitch';
 import { HrAvatar } from '../hrKit';
 import {
   PERSON_STATUSES, QUADRANTS, TASK_DONE, TASK_STATUSES, assigneeName, partOf, quadrantOf, teamOf, useQuadrantLabel, type Quadrant, type Task, type TaskAssignee,
@@ -89,6 +90,29 @@ export const QuadrantFilter = ({ items, value, onChange }: { items: Prioritized[
     </div>
   );
 };
+
+/** ວິທີສະແດງ: ບັດ ຫຼື ຕາຕະລາງ 4 ຊ່ອງ — ໃຊ້ຮ່ວມ ແຜນວຽກ / ວຽກທີ່ໄດ້ຮັບ / ວຽກທີ່ຂ້ອຍມອບໝາຍ (useSavedView + ViewSwitch) */
+export type CardsOrMatrix = 'cards' | 'matrix';
+export const CARDS_OR_MATRIX: ViewOption<CardsOrMatrix>[] = [
+  { key: 'cards', icon: 'fa-grip', label: 'myPlanViewCards' },
+  { key: 'matrix', icon: 'fa-table-cells-large', label: 'taskQMatrix' },
+];
+
+/** ບັດວຽກກະທັດຮັດ (ໃນຊ່ອງຂອງຕາຕະລາງ 4 ຊ່ອງ ໜ້າມອບໝາຍວຽກ): ສະຖານະ, ຊື່, ກຳນົດ, ຜູ້ຮັບຜິດຊອບ ແລະ ຄວາມຄືບໜ້າ */
+export const TaskBoardCard = ({ task, onOpen }: { task: Task; onOpen: () => void }) => (
+  <button type="button" className={`task-card${task.overdue && task.status !== TASK_DONE ? ' is-late' : ''}${task.status === TASK_DONE ? ' is-done' : ''}`} onClick={onOpen}>
+    <span className="task-card-top">
+      <TaskStatusPill status={task.status} />
+      {task.project && <span className="task-project"><i style={{ background: task.project.color }} />{task.project.name}</span>}
+    </span>
+    <b className="task-card-title">{task.starred && <i className="fa-solid fa-star task-card-star" />}{task.title}</b>
+    <span className="task-card-meta">
+      <DueCell task={task} />
+      <AssigneeStack assignees={task.assignees} task={task} max={4} />
+    </span>
+    <TeamProgress task={task} />
+  </button>
+);
 
 /**
  * ຕາຕະລາງ 4 ຊ່ອງ (ສຳຄັນຢູ່ເທິງ, ເລັ່ງດ່ວນຢູ່ຊ້າຍ): ແຕ່ລະຊ່ອງ = ສີ, ເລກ I–IV, ຊື່, ສິ່ງທີ່ຄວນເຮັດ, ຈຳນວນ ແລະ ບັດ (render).
