@@ -387,12 +387,14 @@ export const SwitchRow = ({ checked, onChange, className, children, label, end, 
 };
 
 /** ກຸ່ມຊ່ອງໃນຟອມ — ຫົວຂໍ້ນ້ອຍ + ຕາລາງ 2 ຖັນ (ລູກທີ່ມີ class "is-wide" ກວ້າງເຕັມແຖວ) */
-export const FormSection = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
+export const FormSection = ({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) => (
   <section className="acc-book-group">
-    <header>
-      <span>{title}</span>
-      {note && <em>{note}</em>}
-    </header>
+    {title && (
+      <header>
+        <span>{title}</span>
+        {note && <em>{note}</em>}
+      </header>
+    )}
     <div className="acc-book-grid">{children}</div>
   </section>
 );

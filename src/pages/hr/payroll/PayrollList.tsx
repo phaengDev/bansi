@@ -12,6 +12,8 @@ import {
 } from './payrollApi';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { useDateNames } from '../../../utils/dateNames';
+import { useHrPays } from '../../account/accountMenus';
+import PayrollHistory from './PayrollHistory';
 
 /** ແຖວໃນປຶ້ມ — ຊື່ ……… ຈຳນວນ */
 const BookLine = ({ label, amount, tone }: { label: string; amount: string; tone?: 'minus' | 'total' }) => (
@@ -25,6 +27,7 @@ const BookLine = ({ label, amount, tone }: { label: string; amount: string; tone
 /** ໜ້າຂອງປຶ້ມເງິນເດືອນ 1 ເດືອນ — ກົດ = ເປີດລາຍລະອຽດ; ສະຖານະເປັນກາປະທັບ (ຈ່າຍແລ້ວ / ລໍຖ້າບັນຊີຈ່າຍ / ຮ່າງ) */
 const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const t = useT();
+  const hrPays = useHrPays();
   const { monthName } = useDateNames();
   const state = payrollState(run.status);
   const paid = state.key === 'paid';
@@ -54,7 +57,7 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
           ? <><i className="fa-solid fa-calendar-check" /> {moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <> · {accountText(run.account)}</>}</>
           : Number(run.status) === SUBMITTED
             ? <><i className="fa-solid fa-building-columns" /> {t('paySubmittedHrHint')}</>
-            : <><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</>}
+            : <><i className="fa-solid fa-hand-pointer" /> {t(hrPays ? 'payOpenToPayHr' : 'payOpenToPay')}</>}
       </span>
     </button>
   );
@@ -63,11 +66,13 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
 type PageKind = 'upcoming' | 'current' | 'missed';
 
 /** ວິທີສະແດງ: ປຶ້ມ (ໜ້າລະເດືອນ) ຫຼື ພາບລວມປີ (ກຣາບ 12 ເດືອນ + ຕາຕະລາງ) — ຈື່ໄວ້ໃນເຄື່ອງນີ້ */
-type View = 'book' | 'year';
+type View = 'book' | 'year' | 'history';
 const VIEWS: ViewOption<View>[] = [
   { key: 'book', icon: 'fa-book-open', label: 'payViewBook' },
   { key: 'year', icon: 'fa-chart-column', label: 'payViewYear' },
 ];
+/** ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ: ເພີ່ມ ປະຫວັດການຈ່າຍ (ບໍ່ມີລາຍຈ່າຍ / ບັນຊີໃຫ້ກວດຄືນ) */
+const HR_VIEWS: ViewOption<View>[] = [...VIEWS, { key: 'history', icon: 'fa-clock-rotate-left', label: 'payViewHistory' }];
 
 /** 57,629,255 → "57.6" (ລ້ານ) ສຳລັບປ້າຍເທິງແທ່ງກຣາບ */
 const millions = (value: number) => {
@@ -91,6 +96,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
   cycleOf: (period: string) => { start: string; end: string };
 }) => {
   const t = useT();
+  const hrPays = useHrPays();
   const { monthName } = useDateNames();
   const runs = months.filter((m) => m.run).map((m) => m.run!);
   const paid = runs.filter((r) => Number(r.status) === PAID);
@@ -142,7 +148,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
           <h4><i className="fa-solid fa-chart-column" /> {t('payYrChart')} {year}</h4>
           <span className="pay-yr-legend">
             <span className="is-paid" /> {t('payStatusPaid')}
-            <span className="is-submitted" /> {t('payStatusSubmitted')}
+            {!hrPays && <><span className="is-submitted" /> {t('payStatusSubmitted')}</>}
             <span className="is-draft" /> {t('payStatusDraft')}
             <small>{t('payYrUnit')}</small>
           </span>
@@ -192,7 +198,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                 <th>{t('payDeductionTotal')}</th>
                 <th>{t('paySsoEmployer')}</th>
                 <th>{t('payNet')}</th>
-                <th>{t('payYrPaidOn')}</th>
+                <th>{t(hrPays ? 'payDate' : 'payYrPaidOn')}</th>
               </tr>
             </thead>
             <tbody>
@@ -230,7 +236,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                         ? <>{moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <small>{accountText(run.account)}</small>}</>
                         : state.key === 'submitted'
                           ? <span className="pay-yr-muted"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>
-                          : <span className="pay-yr-muted"><i className="fa-solid fa-hand-pointer" /> {t('payOpenToPay')}</span>}
+                          : <span className="pay-yr-muted"><i className="fa-solid fa-hand-pointer" /> {t(hrPays ? 'payOpenToPayHr' : 'payOpenToPay')}</span>}
                     </td>
                   </tr>
                 );
@@ -296,7 +302,10 @@ const PayrollList = ({ onOpen }: { onOpen: (id: number) => void }) => {
   const thisYear = moment().year();
   const [year, setYear] = useState(thisYear);
   const [creating, setCreating] = useState<string | null>(null);
-  const [view, setView] = useSavedView('payrollView', VIEWS, 'book');
+  const hrPays = useHrPays();
+  const views = hrPays ? HR_VIEWS : VIEWS;
+  const [savedView, setView] = useSavedView('payrollView', HR_VIEWS, 'book');
+  const view = views.some((v) => v.key === savedView) ? savedView : 'book';
   const { rows, currentPeriod, cutoffDay, loading } = usePayrolls(year);
   /** ຮອບຂອງເດືອນ (ວັນຕັດຮອບ) — ໃບທີ່ມີ = ວັນທີຂອງມັນ, ເດືອນທີ່ຍັງບໍ່ສ້າງ = ສູດ ຕໍ່ຈາກໃບເດືອນກ່ອນ */
   const cycleOf = (period: string) => cycleOfPeriod(period, cutoffDay, rows.find((r) => r.period === period),
@@ -345,12 +354,14 @@ const PayrollList = ({ onOpen }: { onOpen: (id: number) => void }) => {
             <i className="fa-solid fa-chevron-right" />
           </button>
         </div>
-        <span className="pay-year-hint"><i className="fa-solid fa-circle-info" /> {t('payYearHint')}</span>
-        <ViewSwitch views={VIEWS} value={view} onChange={setView} label="payViewLabel" className="pay-year-switch" />
+        <span className="pay-year-hint"><i className="fa-solid fa-circle-info" /> {t(view === 'history' ? 'payHistHint' : hrPays ? 'payYearHintHr' : 'payYearHint')}</span>
+        <ViewSwitch views={views} value={view} onChange={setView} label="payViewLabel" className="pay-year-switch" />
       </div>
 
       <ListState loading={loading && !rows.length} empty={!rows.length && !pages.length} icon="fa-book">
-        {view === 'year' ? (
+        {view === 'history' ? (
+          <PayrollHistory rows={rows} onOpen={onOpen} />
+        ) : view === 'year' ? (
           <PayrollYearView year={year} creating={creating} onOpen={onOpen} onCreate={create} cycleOf={cycleOf}
             months={Array.from({ length: 12 }, (_, i) => {
               const period = `${year}-${String(i + 1).padStart(2, '0')}`;

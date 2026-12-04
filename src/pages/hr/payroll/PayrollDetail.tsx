@@ -13,11 +13,12 @@ import {
   lineAdditions,
   DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
 } from './payrollApi';
-import { useIsAccounting } from '../../account/accountMenus';
+import { useCanPay, useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
 import PayrollLineForm from './PayrollLineForm';
 import PayrollPayModal from './PayrollPayModal';
+import PayrollHrPayModal from './PayrollHrPayModal';
 import { ReasonModal, SettingModal } from '../../account/setting/settingKit';
 
 /** ແບບຟອມນຳເຂົ້າ BCEL i-Bank (ໂອນເງິນເດືອນເປັນຊຸດ) ແລະ ທະນາຄານທີ່ຮັບໄດ້ໃນໄຟລ໌ (ຕົວຫຍໍ້ຂອງທະນາຄານໃນຂໍ້ມູນພະນັກງານ) */
@@ -81,12 +82,14 @@ const IBankChoice = ({ payroll, busy, onClose, onPick }: {
 /**
  * ໃບເງິນເດືອນ 1 ເດືອນ — ຍອດລວມ, ລາຍຄົນ (ກົດ = ແກ້ໄຂ ເມື່ອເປັນຮ່າງ / ເບິ່ງສະລິບ), Excel (ລາຍລະອຽດ + ລາຍຊື່ໂອນເງິນເຂົ້າທະນາຄານ),
  * ໄຟລ໌ i-Bank, ພິມສະລິບທຸກຄົນ. HR (ຄ່າເລີ່ມຕົ້ນ): ຄິດໄລ່ໃໝ່, ສົ່ງໃຫ້ບັນຊີ / ດຶງຄືນ. ບັນຊີ (mode "accounting" — ເປີດຈາກ
- * ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ): ຢືນຢັນຈ່າຍ, ສົ່ງຄືນ HR, ຍົກເລີກການຈ່າຍ. ຜູ້ເປັນທັງສອງ ເຫັນປຸ່ມຂອງບັນຊີໃນໜ້າ HR ນຳ
+ * ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ): ຢືນຢັນຈ່າຍ, ສົ່ງຄືນ HR, ຍົກເລີກການຈ່າຍ. ຜູ້ເປັນທັງສອງ ເຫັນປຸ່ມຂອງບັນຊີໃນໜ້າ HR ນຳ.
+ * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays): HR ຈ່າຍຈາກໃບຮ່າງຈົບເລີຍ ແລະ ຍົກເລີກການຈ່າຍເອງໄດ້
  */
 const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onBack: () => void; onChanged: () => void; mode?: 'hr' | 'accounting' }) => {
   const t = useT();
   const isAccountingView = mode === 'accounting';
-  const accounting = useIsAccounting();
+  const hrPays = useHrPays();
+  const payer = useCanPay();
   const { data, settings, loading, setData } = usePayroll(id, isAccountingView);
   const [returning, setReturning] = useState(false);
   const company = useCompany();
@@ -102,8 +105,8 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
 
   const draft = Number(data.status) === DRAFT;
   const submitted = Number(data.status) === SUBMITTED;
-  /** ປຸ່ມເງິນ (ຈ່າຍ / ສົ່ງຄືນ / ຍົກເລີກການຈ່າຍ) — ສະເພາະຝ່າຍບັນຊີ */
-  const canPay = accounting && canEdit;
+  /** ປຸ່ມເງິນ (ຈ່າຍ / ສົ່ງຄືນ / ຍົກເລີກການຈ່າຍ) — ສະເພາະຝ່າຍບັນຊີ (ບໍ່ມີໂມດູນບັນຊີ = HR) */
+  const canPay = payer && canEdit;
   /** ປຸ່ມຂອງ HR (ຄິດໄລ່ໃໝ່, ລຶບ, ສົ່ງ / ດຶງຄືນ) — ບໍ່ສະແດງເມື່ອບັນຊີເປີດຈາກໜ້າຂອງບັນຊີ */
   const hrView = !isAccountingView;
   const lines = data.lines ?? [];
@@ -143,7 +146,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       return false;
     }
   };
-  const unpay = () => Notific.confirm(`${t('payUnpayConfirm')} ${periodLabel(data.period)}`, () =>
+  const unpay = () => Notific.confirm(`${t(hrPays ? 'payUnpayHrConfirm' : 'payUnpayConfirm')} ${periodLabel(data.period)}`, () =>
     run(async () => (await putApi(`/payroll/unpay/${btoa(String(id))}`)).data.data, 'payUnpaid'));
   const removeRun = () => Notific.confirm(`${t('payDeleteConfirm')} ${periodLabel(data.period)}`, async () => {
     try {
@@ -300,7 +303,12 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
           </button>
           <button type="button" className="acc-rp-btn" onClick={printAll} disabled={!lines.length}><i className="fa-solid fa-print" /> {t('paySlips')}</button>
           {/* HR: ສົ່ງໃຫ້ບັນຊີ / ດຶງຄືນ — ບໍ່ແຕະເງິນ */}
-          {hrView && draft && (
+          {hrView && draft && hrPays && (
+            <button type="button" className="acc-rp-btn is-primary" disabled={!canPay || busy || data.total_net <= 0} onClick={() => setPaying(true)}>
+              <i className="fa-solid fa-money-bill-transfer" /> {t('payPaySalary')}
+            </button>
+          )}
+          {hrView && draft && !hrPays && (
             <button type="button" className="acc-rp-btn is-primary" disabled={!canEdit || busy || data.total_net <= 0} onClick={submit}>
               <i className="fa-solid fa-paper-plane" /> {t('paySubmit')}
             </button>
@@ -338,7 +346,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       {submitted && (
         <p className="acc-bg-note pay-submitted-note">
           <i className="fa-solid fa-paper-plane" /> {t('paySubmittedNote')} {data.submittedAt && moment(data.submittedAt).format('DD/MM/YYYY HH:mm')}
-          {hrView && !accounting && <> — {t('paySubmittedHrHint')}</>}
+          {hrView && !payer && <> — {t('paySubmittedHrHint')}</>}
         </p>
       )}
       {!draft && !submitted && (
@@ -479,7 +487,9 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       </div>
 
       {editing && <PayrollLineForm line={editing} period={data.period} settings={settings} onClose={() => setEditing(null)} onSaved={updated} />}
-      {paying && <PayrollPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />}
+      {paying && (hrPays
+        ? <PayrollHrPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />
+        : <PayrollPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />)}
       {returning && (
         <ReasonModal title={`${t('payReturnToHr')} · ${periodLabel(data.period)}`} hint={t('payReturnHint')} icon="fa-reply"
           label={t('payReturnReason')} submitLabel={t('payReturnToHr')} onClose={() => setReturning(false)} onSubmit={returnToHr}

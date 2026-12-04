@@ -8,6 +8,7 @@ import { runSave } from '../../account/setting/settingApi';
 import { kip, kipFormatter } from './payrollApi';
 import { ADVANCE_STATUSES, ADV_PENDING, advanceApi, type SalaryAdvance } from './advanceApi';
 import { LakAccountSelect, useLakAccounts } from './LakAccountSelect';
+import { useHrPays } from '../../account/accountMenus';
 
 /** ເງິນເບີກລ່ວງໜ້າ — ໃຊ້ຮ່ວມກັນລະຫວ່າງໜ້າ HR (AdvancePage) ແລະ ພື້ນທີ່ຂອງຂ້ອຍ (ພະນັກງານຂໍເອງ) */
 
@@ -48,7 +49,8 @@ export const AdvanceProgress = ({ row }: { row: Pick<SalaryAdvance, 'amount' | '
 
 /**
  * ບັນຊີຈ່າຍເງິນເບີກ: ເລືອກບັນຊີສະກຸນກີບ + ວັນທີ — ເງິນອອກຈາກບັນຊີ + ລົງບັນຊີອັດຕະໂນມັດ.
- * ໃຊ້ຮ່ວມ: ໜ້າເງິນເບີກ (ຜູ້ເປັນບັນຊີ) ແລະ ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ
+ * ໃຊ້ຮ່ວມ: ໜ້າເງິນເບີກ (ຜູ້ເປັນບັນຊີ) ແລະ ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ.
+ * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays) = ມີແຕ່ວັນທີ
  */
 export const AdvancePayModal = ({ advance, who, onClose, onSaved }: {
   advance: { _uuid: number; amount: number };
@@ -57,16 +59,17 @@ export const AdvancePayModal = ({ advance, who, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
-  const accounts = useLakAccounts();
+  const hrPays = useHrPays();
+  const accounts = useLakAccounts(!hrPays);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [date, setDate] = useState(new Date());
   const [saving, setSaving] = useState(false);
   const account = accounts.find((a) => a._uuid === accountId);
 
   const submit = async () => {
-    if (!accountId) return Notific.warning('payPickAccount');
+    if (!hrPays && !accountId) return Notific.warning('payPickAccount');
     if (account && account.balance_treasury < advance.amount) return Notific.warning('payNotEnough');
-    const ok = await runSave(() => advanceApi.pay(advance as SalaryAdvance, { account_id: accountId, pay_date: moment(date).format('YYYY-MM-DD') }), setSaving);
+    const ok = await runSave(() => advanceApi.pay(advance as SalaryAdvance, { ...(hrPays ? {} : { account_id: accountId }), pay_date: moment(date).format('YYYY-MM-DD') }), setSaving);
     if (ok) {
       onSaved();
       onClose();
@@ -74,28 +77,32 @@ export const AdvancePayModal = ({ advance, who, onClose, onSaved }: {
   };
 
   return (
-    <SettingModal title={t('advPay')} hint={t('advPayHint')} icon="fa-money-bill-transfer" saving={saving} onClose={onClose} onSubmit={submit}>
+    <SettingModal title={t('advPay')} hint={t(hrPays ? 'advPayHrHint' : 'advPayHint')} icon="fa-money-bill-transfer" saving={saving} onClose={onClose} onSubmit={submit}>
       <Form fluid>
         <div className="pay-pay-total">
           <span><small>{t('advAmount')}</small><b>₭ {kip(advance.amount)}</b></span>
           <em><i className="fa-solid fa-user" /> {who || '—'}</em>
         </div>
-        <FormSection title={t('payFromAccount')}>
-          <AdvanceField label={t('payAccount')} required wide>
-            <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={advance.amount} />
-          </AdvanceField>
+        <FormSection title={hrPays ? undefined : t('payFromAccount')}>
+          {!hrPays && (
+            <AdvanceField label={t('payAccount')} required wide>
+              <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={advance.amount} />
+            </AdvanceField>
+          )}
           <AdvanceField label={t('payDate')} required>
             <DatePicker value={date} onChange={(d) => d && setDate(d)} oneTap format="dd/MM/yyyy" block cleanable={false}
               shouldDisableDate={(d) => moment(d).isAfter(moment(), 'day')}
             />
           </AdvanceField>
         </FormSection>
-        <FormSection title={t('payPosting')}>
-          <div className="is-wide pay-posting">
-            <span><em className="is-dr">Dr</em> {t('advPostAccount')} <b>{kip(advance.amount)}</b></span>
-            <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(advance.amount)}</b></span>
-          </div>
-        </FormSection>
+        {!hrPays && (
+          <FormSection title={t('payPosting')}>
+            <div className="is-wide pay-posting">
+              <span><em className="is-dr">Dr</em> {t('advPostAccount')} <b>{kip(advance.amount)}</b></span>
+              <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(advance.amount)}</b></span>
+            </div>
+          </FormSection>
+        )}
       </Form>
     </SettingModal>
   );
@@ -112,15 +119,16 @@ export const ConfirmRepaymentModal = ({ repayment, who, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
-  const accounts = useLakAccounts();
+  const hrPays = useHrPays();
+  const accounts = useLakAccounts(!hrPays);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [date, setDate] = useState(() => moment(repayment.repay_date).toDate());
   const [saving, setSaving] = useState(false);
   const account = accounts.find((a) => a._uuid === accountId);
 
   const submit = async () => {
-    if (!accountId) return Notific.warning('payPickAccount');
-    const ok = await runSave(() => advanceApi.confirmRepayment(repayment, { account_id: accountId, repay_date: moment(date).format('YYYY-MM-DD') }), setSaving);
+    if (!hrPays && !accountId) return Notific.warning('payPickAccount');
+    const ok = await runSave(() => advanceApi.confirmRepayment(repayment, { ...(hrPays ? {} : { account_id: accountId }), repay_date: moment(date).format('YYYY-MM-DD') }), setSaving);
     if (ok) {
       onSaved();
       onClose();
@@ -128,7 +136,7 @@ export const ConfirmRepaymentModal = ({ repayment, who, onClose, onSaved }: {
   };
 
   return (
-    <SettingModal title={t('advConfirmRepay')} hint={t('advConfirmRepayHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}
+    <SettingModal title={t('advConfirmRepay')} hint={hrPays ? undefined : t('advConfirmRepayHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}
       submit={{ label: t('advConfirmRepay'), icon: 'fa-check' }}
     >
       <Form fluid>
@@ -137,22 +145,26 @@ export const ConfirmRepaymentModal = ({ repayment, who, onClose, onSaved }: {
           <em><i className="fa-solid fa-user" /> {who || '—'}{repayment.number ? ` · ${repayment.number}` : ''}</em>
         </div>
         {repayment.note && <p className="acc-bg-note"><i className="fa-solid fa-quote-left" /> {repayment.note}</p>}
-        <FormSection title={t('advToAccount')}>
-          <AdvanceField label={t('advToAccount')} required wide>
-            <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={repayment.amount} direction="in" />
-          </AdvanceField>
+        <FormSection title={hrPays ? undefined : t('advToAccount')}>
+          {!hrPays && (
+            <AdvanceField label={t('advToAccount')} required wide>
+              <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={repayment.amount} direction="in" />
+            </AdvanceField>
+          )}
           <AdvanceField label={t('advRepayDate')} required>
             <DatePicker value={date} onChange={(d) => d && setDate(d)} oneTap format="dd/MM/yyyy" block cleanable={false}
               shouldDisableDate={(d) => moment(d).isAfter(moment(), 'day')}
             />
           </AdvanceField>
         </FormSection>
-        <FormSection title={t('payPosting')}>
-          <div className="is-wide pay-posting">
-            <span><em className="is-dr">Dr</em> {account?.acountName ?? t('advToAccount')} <b>{kip(repayment.amount)}</b></span>
-            <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{kip(repayment.amount)}</b></span>
-          </div>
-        </FormSection>
+        {!hrPays && (
+          <FormSection title={t('payPosting')}>
+            <div className="is-wide pay-posting">
+              <span><em className="is-dr">Dr</em> {account?.acountName ?? t('advToAccount')} <b>{kip(repayment.amount)}</b></span>
+              <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{kip(repayment.amount)}</b></span>
+            </div>
+          </FormSection>
+        )}
       </Form>
     </SettingModal>
   );

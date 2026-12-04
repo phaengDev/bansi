@@ -3,7 +3,7 @@ import { getApi, postApi } from '../../utils/configApi';
 import { useLangField, useT } from '../../context/LanguageContext';
 import { menuGroupOf, shortcutNameKeys, shortcuts, type Shortcut, type ShortcutId } from './DesktopShared';
 import type { Employee } from '../hr/hrApi';
-import { planBlocks, refreshCompanyPlan, useCompanyPlan, useIsPlatformAdmin } from './companyPlan';
+import { planBlocks, planHas, refreshCompanyPlan, useCompanyPlan, useIsPlatformAdmin } from './companyPlan';
 
 /** ແຖວຈາກ GET /menu/main ແລະ /menu/all (tbl_main_menu types 2) — backend ບໍ່ສົ່ງ hash ລະຫັດຜ່ານ ສົ່ງແຕ່ locked */
 type MainMenuRow = {
@@ -130,6 +130,19 @@ export const useCanSeeSalary = () => useAccountMenus().some((menu) => menu.id ==
  * ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນ. HR ພຽງສົ່ງມາ
  */
 export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id === 'journal');
+
+/**
+ * ບໍລິສັດບໍ່ມີໂມດູນບັນຊີ (ກົງກັບ companyHasAccounting ຂອງ backend) — ຈ່າຍເງິນເດືອນ / ເງິນເບີກ ຈົບຢູ່ HR:
+ * ບໍ່ເລືອກບັນຊີເງິນຄັງ, ບໍ່ລົງບັນຊີ, ບໍ່ບັນທຶກລາຍຈ່າຍ
+ */
+export const useHrPays = () => !planHas(useCompanyPlan(), 'accounting');
+
+/** ຜູ້ໃຊ້ນີ້ກົດຈ່າຍ / ຍົກເລີກການຈ່າຍໄດ້ບໍ (ໃຊ້ໃນໜ້າເງິນເດືອນ) — ຝ່າຍບັນຊີ ຫຼື HR ຂອງບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ */
+export const useCanPay = () => {
+  const accounting = useIsAccounting();
+  const hrPays = useHrPays();
+  return accounting || hrPays;
+};
 
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);

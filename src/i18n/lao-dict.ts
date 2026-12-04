@@ -2781,7 +2781,7 @@ export const laoDict = {
 
   // ---- ເງິນເດືອນ (src/pages/hr/payroll/*) ----
   accountAppPayroll: { la: 'ເງິນເດືອນ', en: 'Payroll', cn: '工资' },
-  accountAppPayrollDesc: { la: 'ຄິດໄລ່ເງິນເດືອນປະຈຳເດືອນ ແລ້ວສົ່ງໃຫ້ບັນຊີຈ່າຍ — ຫັກຕາມການເຂົ້າວຽກ, ປກສ, ອາກອນ, ລົງບັນຊີອັດຕະໂນມັດ', en: 'Monthly payroll, sent to accounting to pay — attendance deductions, social security, tax, automatic posting', cn: '计算月度工资并提交财务发放 — 考勤扣款、社保、个税、自动记账' },
+  accountAppPayrollDesc: { la: 'ຄິດໄລ່ ແລະ ຈ່າຍເງິນເດືອນປະຈຳເດືອນ — ຫັກຕາມການເຂົ້າວຽກ, ປກສ ແລະ ອາກອນ', en: 'Calculate and pay monthly salaries — attendance deductions, social security and tax', cn: '计算并发放月度工资 — 考勤扣款、社保和个税' },
   payRuns: { la: 'ໃບເງິນເດືອນ', en: 'Payroll runs', cn: '工资单' },
   paySettings: { la: 'ຕັ້ງຄ່າເງິນເດືອນ', en: 'Payroll settings', cn: '工资设置' },
   payCreated: { la: 'ສ້າງໃບເງິນເດືອນແລ້ວ', en: 'Payroll created', cn: '工资单已创建' },
@@ -2992,6 +2992,22 @@ export const laoDict = {
   paySubmittedNote: { la: 'ສົ່ງໃຫ້ບັນຊີແລ້ວ', en: 'Sent to accounting', cn: '已提交财务' },
   paySubmittedHrHint: { la: 'ລໍຖ້າບັນຊີຢືນຢັນຈ່າຍ; ຈ່າຍແລ້ວພະນັກງານທຸກຄົນຈະໄດ້ຮັບແຈ້ງເຕືອນ', en: 'waiting for accounting to pay; every employee is notified once paid', cn: '等待财务确认发放；发放后将通知全体员工' },
   reasonPlaceholder: { la: 'ຂຽນເຫດຜົນໃຫ້ຜູ້ກ່ຽວຂ້ອງເຂົ້າໃຈ', en: 'Explain so the other side understands', cn: '写明原因，便于对方理解' },
+
+  // ---- ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ: ຈ່າຍເງິນເດືອນ / ເງິນເບີກ ຈົບຢູ່ HR ----
+  payPayHrHint: { la: 'ບັນທຶກວ່າຈ່າຍແລ້ວ ແລະ ແຈ້ງພະນັກງານທຸກຄົນ', en: 'Records the payment and notifies every employee', cn: '登记已发放并通知所有员工' },
+  payUnpayHrConfirm: { la: 'ຍົກເລີກການຈ່າຍ ແລະ ກັບເປັນໃບຮ່າງ ເພື່ອແກ້ໄຂ — ເງິນເດືອນ', en: 'Cancel the payment and return it to draft — payroll', cn: '取消发放并退回草稿 — 工资' },
+  payOpenToPayHr: { la: 'ກົດເພື່ອກວດ ແລະ ຈ່າຍ', en: 'Open to review and pay', cn: '点击核对并发放' },
+  payYearHintHr: { la: 'ກົດໜ້າປຶ້ມເພື່ອເບິ່ງ / ແກ້ໄຂ / ຈ່າຍ — ເດືອນໃໝ່ສ້າງໄດ້ເມື່ອຮອດເດືອນ', en: 'Click a page to view, edit or pay — a new month can be created once it starts', cn: '点击页面查看/编辑/发放 — 到月后可新建' },
+  payViewHistory: { la: 'ປະຫວັດການຈ່າຍ', en: 'Payment history', cn: '发放记录' },
+  payHistHint: { la: 'ການຈ່າຍເງິນເດືອນຂອງປີ, ໃໝ່ສຸດກ່ອນ — ກົດແຖວເພື່ອເບິ່ງລາຍຄົນ ແລະ ສະລິບ', en: 'Salary payments of the year, newest first — click a row for employees and payslips', cn: '本年工资发放记录，最新在前 — 点击查看明细和工资条' },
+  payHistNone: { la: 'ຍັງບໍ່ມີການຈ່າຍເງິນເດືອນໃນປີນີ້', en: 'No salary payments in this year yet', cn: '本年尚无工资发放' },
+  payHistMonth: { la: 'ເງິນເດືອນຂອງເດືອນ', en: 'Salary month', cn: '工资月份' },
+  payHistBy: { la: 'ຜູ້ຈ່າຍ', en: 'Paid by', cn: '发放人' },
+  payHistTimes: { la: 'ຄັ້ງ', en: 'payments', cn: '次' },
+  advNoteHr: { la: 'ພະນັກງານຂໍຜ່ານແອັບ ຫຼື HR ບັນທຶກແທນ → ອະນຸມັດ → ຈ່າຍເງິນ → ຫັກຄືນຈາກເງິນເດືອນທຸກເດືອນອັດຕະໂນມັດ', en: 'Staff request in the app or HR records it → approve → pay out → deducted from salary every month automatically', cn: '员工通过应用申请或人事代录 → 批准 → 发放 → 每月自动从工资扣回' },
+  advPayHrHint: { la: 'ບັນທຶກວ່າຈ່າຍແລ້ວ ແລະ ແຈ້ງພະນັກງານ', en: 'Records the payout and notifies the employee', cn: '登记已发放并通知员工' },
+  advUnpayHrConfirm: { la: 'ຍົກເລີກການຈ່າຍເງິນເບີກ?', en: 'Cancel this payout?', cn: '取消此次发放？' },
+  advRepayDirectHint: { la: 'ບັນທຶກເງິນທີ່ພະນັກງານສົ່ງຄືນ — ຫັກອອກຈາກຍອດຄ້າງທັນທີ', en: 'Record money the employee returned — it comes off the balance at once', cn: '登记员工归还的款项 — 立即从余额扣减' },
 
   // ---- ໂຕະບັນຊີ: ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ ----
   deskTitle: { la: 'ລໍຖ້າບັນຊີ', en: 'Waiting for accounting', cn: '待财务处理' },

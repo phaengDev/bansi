@@ -19,7 +19,7 @@ import {
   ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi,
   type AdvanceData, type AdvanceRepayment, type SalaryAdvance,
 } from './advanceApi';
-import { useIsAccounting } from '../../account/accountMenus';
+import { useCanPay, useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 
 const MAX_INSTALLMENTS = 36;
@@ -173,6 +173,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
  */
 const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
+  const hrPays = useHrPays();
   const pending = (row.repayments ?? []).filter((r) => r.status === REPAY_PENDING).reduce((n, r) => n + r.amount, 0);
   const left = Math.max(0, row.balance - pending);
   const [amount, setAmount] = useState(left);
@@ -190,8 +191,8 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
   };
 
   return (
-    <SettingModal title={t('advRepay')} hint={t('advRepayHrHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}
-      submit={{ label: t('advRepaySend'), icon: 'fa-paper-plane' }}
+    <SettingModal title={t('advRepay')} hint={t(hrPays ? 'advRepayDirectHint' : 'advRepayHrHint')} icon="fa-hand-holding-dollar" saving={saving} onClose={onClose} onSubmit={submit}
+      submit={hrPays ? { label: t('advConfirmRepay'), icon: 'fa-check' } : { label: t('advRepaySend'), icon: 'fa-paper-plane' }}
     >
       <Form fluid>
         <div className="pay-pay-total">
@@ -208,7 +209,7 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
           </Field>
           <Field label={t('attNote')}><Input value={note} onChange={setNote} maxLength={255} /></Field>
         </FormSection>
-        <p className="acc-bg-note"><i className="fa-solid fa-building-columns" /> {t('advRepayAccountingNote')}</p>
+        {!hrPays && <p className="acc-bg-note"><i className="fa-solid fa-building-columns" /> {t('advRepayAccountingNote')}</p>}
       </Form>
     </SettingModal>
   );
@@ -247,7 +248,7 @@ const ScheduleModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose:
 /** ລາຍລະອຽດ + ປະຫວັດການຄືນ — ຍົກເລີກການຮັບຄືນເງິນສົດໄດ້ (ສ່ວນທີ່ຫັກຈາກເງິນເດືອນ ຍົກເລີກຜ່ານໃບເງິນເດືອນ) */
 const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance; onClose: () => void; onChanged: () => void }) => {
   const t = useT();
-  const accounting = useIsAccounting();
+  const payer = useCanPay();
   const [row, setRow] = useState(initial);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState<AdvanceRepayment | null>(null);
@@ -301,7 +302,7 @@ const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance;
               const cash = r.kind === BY_CASH;
               const pending = r.status === REPAY_PENDING;
               // ລໍຖ້າບັນຊີ = HR ລຶບໄດ້; ເງິນເຂົ້າບັນຊີແລ້ວ = ສະເພາະບັນຊີຍົກເລີກໄດ້
-              const removable = cash && canDelete && (pending || accounting);
+              const removable = cash && canDelete && (pending || payer);
               return (
                 <li key={r._uuid} className={pending ? 'is-pending' : ''}>
                   <i className={`fa-solid ${pending ? 'fa-hourglass-half' : cash ? 'fa-money-bill-wave' : 'fa-money-check-dollar'}`} />
@@ -310,7 +311,7 @@ const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance;
                     <small>{moment(r.repay_date).format('DD/MM/YYYY')}{r.note ? ` · ${r.note}` : ''}</small>
                   </span>
                   <em>₭ {kip(r.amount)}</em>
-                  {pending && accounting && canEdit && (
+                  {pending && payer && canEdit && (
                     <button type="button" className="acc-gl-act" title={t('advConfirmRepay')} aria-label={t('advConfirmRepay')} onClick={() => setConfirming(r)}>
                       <i className="fa-solid fa-check" />
                     </button>
@@ -352,7 +353,8 @@ type Dialog =
  */
 const AdvancePage = () => {
   const t = useT();
-  const accounting = useIsAccounting();
+  const payer = useCanPay();
+  const hrPays = useHrPays();
   const [year, setYear] = useState(moment().year());
   /** 0 = ທັງໝົດ */
   const [status, setStatus] = useState(ADV_PENDING);
@@ -390,7 +392,7 @@ const AdvancePage = () => {
     }
   };
   const cancel = (row: SalaryAdvance) => Notific.confirm(`${t('advCancelConfirm')} ₭ ${kip(row.amount)}`, act(() => advanceApi.cancel(row)));
-  const unpay = (row: SalaryAdvance) => Notific.confirm(`${t('advUnpayConfirm')} ${row.number ?? ''}`, act(() => advanceApi.unpay(row)));
+  const unpay = (row: SalaryAdvance) => Notific.confirm(`${t(hrPays ? 'advUnpayHrConfirm' : 'advUnpayConfirm')} ${row.number ?? ''}`, act(() => advanceApi.unpay(row)));
 
   return (
     <div className="acc-rp att-page">
@@ -409,7 +411,7 @@ const AdvancePage = () => {
           </div>
         </div>
       </div>
-      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('advNote')}</p>
+      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t(hrPays ? 'advNoteHr' : 'advNote')}</p>
 
       {!data ? (
         <div className="text-center py-5">
@@ -504,7 +506,7 @@ const AdvancePage = () => {
                           {canEdit && r.status === ADV_APPROVED && (
                             <>
                               {/* ຈ່າຍເງິນ = ບັນຊີ; HR ເຫັນວ່າລໍຖ້າບັນຊີ */}
-                              {accounting
+                              {payer
                                 ? <button type="button" className="lv-act is-approve" onClick={() => open('pay', r)}><i className="fa-solid fa-money-bill-transfer" /> {t('advPay')}</button>
                                 : <span className="adv-waiting"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>}
                               <button type="button" className="lv-act is-reject" title={t('cancel')} aria-label={t('cancel')} onClick={() => cancel(r)}><i className="fa-solid fa-xmark" /></button>
@@ -514,7 +516,7 @@ const AdvancePage = () => {
                             <>
                               <button type="button" className="lv-act is-approve" onClick={() => open('repay', r)}><i className="fa-solid fa-hand-holding-dollar" /> {t('advRepay')}</button>
                               <button type="button" className="lv-act" title={t('advReschedule')} aria-label={t('advReschedule')} onClick={() => open('schedule', r)}><i className="fa-solid fa-calendar-days" /></button>
-                              {accounting && r.repaid === 0 && (
+                              {payer && r.repaid === 0 && (
                                 <button type="button" className="lv-act is-reject" title={t('advUnpay')} aria-label={t('advUnpay')} onClick={() => unpay(r)}><i className="fa-solid fa-rotate-left" /></button>
                               )}
                             </>

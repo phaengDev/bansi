@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Form, Loader, NumberInput, SelectPicker, Toggle } from 'rsuite';
+import { useHrPays } from '../../account/accountMenus';
 import moment from 'moment';
 import { getApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
@@ -69,6 +70,7 @@ const PayrollSettingPage = () => {
   const [brackets, setBrackets] = useState<Bracket[]>([]);
   const [saving, setSaving] = useState(false);
   const expenseCategories = useFinanceCategories(2);
+  const hrPays = useHrPays();
 
   const load = (data: PayrollSettings) => {
     setValues(data);
@@ -241,15 +243,18 @@ const PayrollSettingPage = () => {
               </Field>
             </FormStep>
 
-            <FormStep no={7} done={!!values.budget_category_id} title={t('payBudgetLink')} hint={t('payBudgetLinkHint')}>
-              <div className="is-wide">
-                <Field label={t('payBudgetCategory')} hint={t('payBudgetCategoryHint')}>
-                  <SelectPicker block data={expenseCategories} value={values.budget_category_id} onChange={(v) => set('budget_category_id', v ?? null)}
-                    placeholder={t('payBudgetNone')} disabled={!canEdit} popupClassName="acc-book-menu"
-                  />
-                </Field>
-              </div>
-            </FormStep>
+            {/* ງົບປະມານຢູ່ໂມດູນບັນຊີ */}
+            {!hrPays && (
+              <FormStep no={7} done={!!values.budget_category_id} title={t('payBudgetLink')} hint={t('payBudgetLinkHint')}>
+                <div className="is-wide">
+                  <Field label={t('payBudgetCategory')} hint={t('payBudgetCategoryHint')}>
+                    <SelectPicker block data={expenseCategories} value={values.budget_category_id} onChange={(v) => set('budget_category_id', v ?? null)}
+                      placeholder={t('payBudgetNone')} disabled={!canEdit} popupClassName="acc-book-menu"
+                    />
+                  </Field>
+                </div>
+              </FormStep>
+            )}
           </div>
         </div>
 

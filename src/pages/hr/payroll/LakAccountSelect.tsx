@@ -17,16 +17,17 @@ export type CashAccount = {
 
 const BASE_CURRENCY = 'LAK';
 
-/** ບັນຊີເງິນຄັງສະກຸນກີບ — ເງິນເດືອນ ແລະ ເງິນເບີກລ່ວງໜ້າ ຈ່າຍ/ຮັບໄດ້ສະເພາະສະກຸນນີ້ (backend ກວດຊ້ຳ) */
-export const useLakAccounts = () => {
+/** ບັນຊີເງິນຄັງສະກຸນກີບ — ເງິນເດືອນ ແລະ ເງິນເບີກລ່ວງໜ້າ ຈ່າຍ/ຮັບໄດ້ສະເພາະສະກຸນນີ້ (backend ກວດຊ້ຳ); enabled = false ບໍ່ໂຫຼດ */
+export const useLakAccounts = (enabled = true) => {
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
   useEffect(() => {
+    if (!enabled) return;
     getApi('/treasury-account/option')
       .then((res) => setAccounts((res.data?.data ?? [])
         .filter((a: CashAccount) => String(a.treasury?.currency?.name ?? '').toUpperCase() === BASE_CURRENCY)
         .map((a: CashAccount) => ({ ...a, balance_treasury: Number(a.balance_treasury) || 0 }))))
       .catch((error) => Notific.error(getErrorMessage(error)));
-  }, []);
+  }, [enabled]);
   return accounts;
 };
 

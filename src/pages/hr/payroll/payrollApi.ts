@@ -127,6 +127,9 @@ export type Payroll = {
   account_id: number | null;
   description: string | null;
   account?: PayrollAccount | null;
+  /** ຜູ້ກົດຈ່າຍ (ສະເພາະລາຍການໃບ) ແລະ ເວລາ */
+  paid_by?: string | null;
+  paidAt?: string | null;
   /** ສົ່ງໃຫ້ບັນຊີເມື່ອ */
   submittedAt?: string | null;
   /** ບັນຊີສົ່ງຄືນພ້ອມເຫດຜົນ (ລ້າງເມື່ອສົ່ງໃໝ່) */
