@@ -116,7 +116,10 @@ export const useAccountMenus = (): AccountMenu[] => {
     ? (state.all ? shortcuts.filter((shortcut) => !isExtra(shortcut.id) && !planBlocks(plan, shortcut.path)).map((shortcut) => toMenu(shortcut)) : [])
     : fromRows(state.rows);
   const mine = self ? SELF_SERVICE.filter((shortcut) => !planBlocks(plan, shortcut.path)).map((shortcut) => toMenu(shortcut)) : [];
-  return [...menus, ...mine, ...(platformAdmin ? [toMenu(PLATFORM)] : [])];
+  return [
+    ...menus, 
+    ...mine, 
+    ...(platformAdmin ? [toMenu(PLATFORM)] : [])];
 };
 
 /**

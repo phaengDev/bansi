@@ -55,6 +55,7 @@ const subscribe = (notify: () => void) => {
  * ສະຖານະອ່ານໄດ້ຢ່າງດຽວປ່ຽນ (ຫາກໍ່ໝົດອາຍຸ / ຕໍ່ອາຍຸແລ້ວ) → ຈື່ແລ້ວໂຫຼດໜ້າໃໝ່ເທື່ອດຽວ ໃຫ້ປຸ່ມເພີ່ມ/ແກ້/ລຶບ ທຸກໜ້າຕາມ.
  * ຂຽນ storage ບໍ່ໄດ້ = ບໍ່ໂຫຼດໃໝ່ (ກັນວົນ) — API ຍັງປະຕິເສດການຂຽນເອງ
  */
+
 const syncReadOnly = (expired: boolean) => {
   try {
     const stored = localStorage.getItem(PLAN_READ_ONLY_KEY) === '1';
