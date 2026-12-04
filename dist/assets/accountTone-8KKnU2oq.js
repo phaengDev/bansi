@@ -1,0 +1,1 @@
+var e=[`is-blue`,`is-emerald`,`is-violet`,`is-gold`,`is-coral`,`is-sky`],t=t=>e[[...t??``].reduce((e,t)=>e+t.charCodeAt(0),0)%e.length];export{t};

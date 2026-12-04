@@ -1,0 +1,12 @@
+import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{Br as t,Xr as n,it as r,no as i,ut as a,zr as o}from"./index-DOdiuJv_.js";import{t as s}from"./Print-BtN8tLJb.js";import"./payrollApi-B-EYBZVm.js";var c=e(i(),1),l=t(),u=`
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body { background: #fff !important; margin: 0; }
+  .no-print { display: none !important; }
+  .acc-fs-doc { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+  .acc-rp-scroll { overflow: visible !important; }
+  .acc-fs-table { min-width: 0 !important; font-size: 11px !important; }
+  .acc-fs-table col { width: auto !important; }
+  .acc-fs-share-bar { display: none !important; }
+  .acc-fs-signs { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+`,d=()=>{let e=o(),t=a(),r=[{role:e(`fsSignPreparer`),name:localStorage.getItem(`user_name`)},{role:e(`fsSignChiefAccountant`),name:t.chief_accountant},{role:e(`fsSignDirector`),name:t.director}];return(0,l.jsxs)(`div`,{className:`acc-fs-signs`,children:[(0,l.jsxs)(`p`,{children:[e(`fsSignDate`),` `,n().format(`DD/MM/YYYY`)]}),(0,l.jsx)(`div`,{children:r.map(e=>(0,l.jsxs)(`span`,{children:[(0,l.jsx)(`b`,{children:e.role}),(0,l.jsx)(`i`,{"aria-hidden":`true`}),(0,l.jsx)(`em`,{children:e.name||`........................................`})]},e.role))})]})},f=({title:e,period:t,unit:n,onExcel:i,note:f,children:p,signatures:m=!0})=>{let h=o(),g=(0,c.useRef)(null),_=r(),v=a();return(0,l.jsxs)(`article`,{ref:g,className:`acc-fs-doc`,children:[(0,l.jsxs)(`header`,{className:`acc-fs-doc-head`,children:[_?.logo_url&&(0,l.jsx)(`img`,{className:`acc-fs-doc-logo`,src:_.logo_url,alt:``}),(0,l.jsxs)(`span`,{className:`acc-fs-doc-title`,children:[(0,l.jsxs)(`small`,{children:[_?.name_la??h(`accountAppFinancialStatements`),v.tax_id&&(0,l.jsxs)(l.Fragment,{children:[` · `,h(`acgTaxIdShort`),` `,v.tax_id]})]}),(0,l.jsx)(`h3`,{children:e}),(0,l.jsxs)(`em`,{children:[t,n?` · ${h(`fsUnit`)} ${n}`:``]})]}),(0,l.jsxs)(`span`,{className:`acc-rp-actions no-print`,children:[i&&(0,l.jsxs)(`button`,{type:`button`,className:`acc-rp-btn`,onClick:i,children:[(0,l.jsx)(`i`,{className:`fa-solid fa-file-excel`}),` Excel`]}),(0,l.jsxs)(`button`,{type:`button`,className:`acc-rp-btn`,onClick:()=>g.current&&s(g.current,u),children:[(0,l.jsx)(`i`,{className:`fa-solid fa-print`}),` `,h(`incomePrintOnly`)]})]})]}),p,f&&(0,l.jsx)(`footer`,{className:`acc-fs-note`,children:f}),m&&(0,l.jsx)(d,{})]})};export{f as t};

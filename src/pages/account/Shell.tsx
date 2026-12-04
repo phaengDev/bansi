@@ -4,43 +4,15 @@ import { useLanguage, useT, type LangCode } from '../../context/LanguageContext'
 import { Notific } from '../../utils/Notification';
 import AppWindow from '../../components/Elements/AppWindow';
 import DesktopSettings from './DesktopSettings';
-import CalendarPage from '../calendar';
 // Same lunar engine the full calendar page uses, so the flyout can't drift out of step with it.
 import { getLaoLunarDate, type LaoLunarDate } from '../calendar/laoLunarCalendar';
-import AppPage from '../../components/Elements/AppPage';
 import AccountModule from './AccountModule';
-import AccountSettingPage from './setting/AccountSettingPage';
-import TreasuryAccountPage from './ledger/TreasuryAccountPage';
-import GeneralLedgerPage from './gl/GeneralLedgerPage';
-import JournalPage from './journal/JournalPage';
-import FinancialStatementsPage from './statements/FinancialStatementsPage';
-import ChartOfAccountsPage from './gl/ChartOfAccountsPage';
-import TrialBalancePage from './gl/TrialBalancePage';
-import ArApWindow from './arap/ArApWindow';
-import BudgetWindow from './budget/BudgetWindow';
-import HrWindow from '../hr/HrWindow';
-import EmployeePage from '../hr/EmployeePage';
-import MovementPage from '../hr/movement/MovementPage';
-import TaskPage from '../hr/task/TaskPage';
-import MyWindow from '../me/MyWindow';
+import { CALENDAR_PAGE, MODULE_PAGES, preloadWindows, settingsPage } from './windowPages';
+import WindowContent from './WindowContent';
 import { MY_WINDOWS, useMyPageRequest } from '../me/meNav';
 import MySpaceTray from '../me/MySpaceTray';
 import { useCreditAppRequest } from '../credit/creditNav';
-import { MY_INBOX_MENU, MY_PAY_MENU, MY_TASKS_MENU, MY_TEAM_MENU, MY_WORK_MENU } from './config/SidebarPopup';
-import AttendanceWindow from '../hr/attendance/AttendanceWindow';
-import PayrollWindow from '../hr/payroll/PayrollWindow';
-import ClosingWindow from './closing/ClosingWindow';
-import FixedAssetWindow from './assets/FixedAssetWindow';
-import LoanWindow from './loans/LoanWindow';
-import CreditCustomersWindow from '../credit/CreditCustomersWindow';
-import CreditContractsWindow, { CreditApplicationsWindow } from '../credit/CreditContractsWindow';
-import CreditOverview from '../credit/CreditOverview';
-import CollectionsPage from '../credit/CollectionsPage';
-import ClassificationPage from '../credit/ClassificationPage';
-import CreditReportsWindow from '../credit/CreditReportsWindow';
-import CreditSettingsWindow from '../credit/CreditSettingsWindow';
 import MenuUnlockModal from './MenuUnlockModal';
-import PlatformWindow from '../platform/PlatformWindow';
 import { PlanBadge } from './PlanSummary';
 import MenuContextMenu from './MenuContextMenu';
 import ClosedGroupsTray from './ClosedGroupsTray';
@@ -65,48 +37,11 @@ import {
 } from './DesktopShared';
 import { BRAND } from '../../utils/brand';
 
-/**
- * ໂມດູນທີ່ມີໜ້າແທ້ແລ້ວ — ອັນທີ່ບໍ່ມີໃນນີ້ຂຶ້ນ <AccountModule> (ກຳລັງພັດທະນາ). ຊື່ ແລະ ຄຳອະທິບາຍຢູ່ຫົວ
- * <AppWindow> ແລ້ວ ຈຶ່ງເຊື່ອງຫົວຂອງ <AppPage>.
- */
-const MODULE_PAGES: Partial<Record<ShortcutId, React.ReactNode>> = {
-  journal: <JournalPage />,
-  generalLedger: <GeneralLedgerPage />,
-  cashBank: <AppPage showHeader={false}><TreasuryAccountPage /></AppPage>,
-  financialStatements: <FinancialStatementsPage />,
-  chartOfAccounts: <ChartOfAccountsPage />,
-  trialBalance: <TrialBalancePage />,
-  receivables: <ArApWindow kind={1} />,
-  payables: <ArApWindow kind={2} />,
-  budget: <BudgetWindow />,
-  fixedAssets: <FixedAssetWindow />,
-  closing: <ClosingWindow />,
-  loans: <LoanWindow />,
-  creditOverview: <AppPage showHeader={false}><CreditOverview /></AppPage>,
-  creditCustomers: <CreditCustomersWindow />,
-  creditApplications: <CreditApplicationsWindow />,
-  creditContracts: <CreditContractsWindow />,
-  creditCollections: <AppPage showHeader={false}><CollectionsPage /></AppPage>,
-  creditClassification: <AppPage showHeader={false}><ClassificationPage /></AppPage>,
-  creditReports: <CreditReportsWindow />,
-  creditSettings: <CreditSettingsWindow />,
-  employees: <AppPage showHeader={false}><EmployeePage /></AppPage>,
-  movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
-  tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,
-  hr: <HrWindow />,
-  attendance: <AttendanceWindow />,
-  payroll: <PayrollWindow />,
-  myWork: <MyWindow id="myWork" menu={MY_WORK_MENU} />,
-  myPay: <MyWindow id="myPay" menu={MY_PAY_MENU} />,
-  myTasks: <MyWindow id="myTasks" menu={MY_TASKS_MENU} />,
-  myTeam: <MyWindow id="myTeam" menu={MY_TEAM_MENU} />,
-  myInbox: <MyWindow id="myInbox" menu={MY_INBOX_MENU} />,
-  platform: <PlatformWindow />,
-};
-
 /** ໜ້າຕ່າງຂອງລະບົບສິນເຊື່ອ — ຂຶ້ນເມື່ອເປີດ use_credit */
 /** ໜ້າຕ່າງຂອງຂ້ອຍ — ຢູ່ໃນກ່ອງ "ຂອງຂ້ອຍ" ຂອງ taskbar ແທນກອບເທິງ desktop */
 const MY_WINDOW_IDS: ShortcutId[] = MY_WINDOWS.map((w) => w.id);
+/** ລໍຈັກ ms ຫຼັງ desktop ຂຶ້ນ ຈຶ່ງໂຫຼດໄຟລ໌ຂອງໜ້າຕ່າງລ່ວງໜ້າ (ໃຫ້ຂໍ້ມູນຂອງ desktop ໂຫຼດກ່ອນ) */
+const PRELOAD_AFTER_MS = 3000;
 const CREDIT_WINDOWS: ShortcutId[] = ['creditOverview', 'creditCustomers', 'creditApplications', 'creditContracts', 'creditCollections', 'creditClassification', 'creditReports', 'creditSettings'];
 
 /**
@@ -168,6 +103,13 @@ const AccountShell: React.FC = () => {
     return !feature || (settingLoaded && featureOn(setting, feature));
   });
   const menusLoaded = useAccountMenusLoaded();
+  // ໄຟລ໌ຂອງໜ້າຕ່າງທີ່ຜູ້ໃຊ້ມີ ໂຫຼດລ່ວງໜ້າຫຼັງ desktop ຂຶ້ນແລ້ວ — ເປີດເທື່ອທຳອິດບໍ່ຕ້ອງລໍ
+  const menuIds = menus.map((menu) => menu.id).join(',');
+  useEffect(() => {
+    if (!menusLoaded || !menuIds) return;
+    const timer = window.setTimeout(() => preloadWindows(menuIds.split(',') as ShortcutId[]), PRELOAD_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [menusLoaded, menuIds]);
   /**
    * ຕຳແໜ່ງໄອຄອນ ແລະ ກຸ່ມໄອຄອນເທິງ desktop — ປະຕິທິນ ແລະ ໜ້າຕ່າງຂອງຂ້ອຍບໍ່ຢູ່ desktop
    * (ເປີດຈາກປຸ່ມໃນ taskbar ທາງຂວາ: ປະຕິທິນ / ກ່ອງ "ຂອງຂ້ອຍ" — ຫຼື Start menu)
@@ -547,16 +489,15 @@ const AccountShell: React.FC = () => {
             defaultMaximized={!isCalendar && !isSettings}
             labels={windowLabels}
           >
-            {isCalendar ? (
-              <CalendarPage />
-            ) : isSettings ? (
-              <AccountSettingPage
-                title={t(shortcutNameKeys.settings)}
-                onClose={() => popup.setOpen(false)}
-              />
-            ) : (
-              MODULE_PAGES[shortcut.id] ?? <AccountModule id={shortcut.id} />
-            )}
+            <WindowContent>
+              {isCalendar ? (
+                CALENDAR_PAGE
+              ) : isSettings ? (
+                settingsPage(t(shortcutNameKeys.settings), () => popup.setOpen(false))
+              ) : (
+                MODULE_PAGES[shortcut.id] ?? <AccountModule id={shortcut.id} />
+              )}
+            </WindowContent>
           </AppWindow>
         );
       })}

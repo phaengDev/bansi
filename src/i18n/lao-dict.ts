@@ -445,6 +445,8 @@ export const laoDict = {
   glanceShow: { la: 'ພາບລວມ', en: 'Overview', cn: '概览' },
   desktopFullscreen: { la: 'ເຕັມໜ້າຈໍ', en: 'Full screen', cn: '全屏' },
   desktopFullscreenExit: { la: 'ອອກຈາກເຕັມໜ້າຈໍ', en: 'Exit full screen', cn: '退出全屏' },
+  windowLoadFailed: { la: 'ເປີດໜ້າຕ່າງນີ້ບໍ່ສຳເລັດ — ກົດລອງໃໝ່ ເພື່ອໂຫຼດໜ້າໃໝ່', en: 'This window could not be opened — press Try again to reload', cn: '无法打开此窗口 — 请点击重试重新加载' },
+  windowLoadRetry: { la: 'ລອງໃໝ່', en: 'Try again', cn: '重试' },
   glanceHide: { la: 'ເຊື່ອງພາບລວມ', en: 'Hide overview', cn: '隐藏概览' },
   glanceRefresh: { la: 'ໂຫຼດໃໝ່', en: 'Refresh', cn: '刷新' },
   glanceUpdated: { la: 'ອັບເດດ', en: 'Updated', cn: '更新于' },
