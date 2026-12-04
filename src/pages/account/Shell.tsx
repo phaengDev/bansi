@@ -49,7 +49,7 @@ import { refreshAccountMenus, useAccountMenus, useAccountMenusLoaded, useMyEmplo
 import { featureOn, refreshAccountSetting, useAccountSetting, useAccountSettingLoaded } from './accountSettings';
 import { keepWindowsOn, onWindowOpenRequest, readOpenWindows, saveKeepWindows, saveOpenWindows } from './windowMemory';
 import { useCompany, useCompanyBranding } from './companyStore';
-import AccountingDesk from './journal/AccountingDesk';
+import { useMenuBadges } from './menuBadges';
 import {
   langLabels,
   localeByLanguage,
@@ -58,12 +58,12 @@ import {
   shortcuts,
   TRAY_APPS,
   useDesktopLayout,
-  useMenuBadges,
   usePopupWindow,
   useWallpaper,
   type LifeOutletContext,
   type ShortcutId,
 } from './DesktopShared';
+import { BRAND } from '../../utils/brand';
 
 /**
  * ໂມດູນທີ່ມີໜ້າແທ້ແລ້ວ — ອັນທີ່ບໍ່ມີໃນນີ້ຂຶ້ນ <AccountModule> (ກຳລັງພັດທະນາ). ຊື່ ແລະ ຄຳອະທິບາຍຢູ່ຫົວ
@@ -117,11 +117,16 @@ const CREDIT_WINDOWS: ShortcutId[] = ['creditOverview', 'creditCustomers', 'cred
  */
 /** ຮູບຂອງບັດຜູ້ໃຊ້ (taskbar) — ຮູບພະນັກງານທີ່ຜູກໄວ້ (ວົງມົນ) ຫຼື ໂລໂກ້ບໍລິສັດ / ໂລໂກ້ເດີມ */
 const DEFAULT_LOGO = '/assets/img/logo/logo.png';
-const UserBadge = ({ photo, logo, large }: { photo: string | null; logo: string | null; large?: boolean }) => (
-  <span className={`life-taskbar-user-logo${large ? ' is-large' : ''}${photo ? ' is-photo' : ''}`} aria-hidden="true">
-    <img src={photo ?? logo ?? DEFAULT_LOGO} alt="" />
-  </span>
-);
+const UserBadge = ({ photo, logo, large }: { photo: string | null; logo: string | null; large?: boolean }) => {
+  // ໄຟລ໌ຮູບຫາຍຈາກ server → ໃຊ້ຮູບຖັດໄປແທນ
+  const [missing, setMissing] = useState<string[]>([]);
+  const src = [photo, logo].find((file) => file && !missing.includes(file)) ?? DEFAULT_LOGO;
+  return (
+    <span className={`life-taskbar-user-logo${large ? ' is-large' : ''}${src === photo ? ' is-photo' : ''}`} aria-hidden="true">
+      <img src={src} alt="" onError={() => setMissing((files) => (src === DEFAULT_LOGO || files.includes(src) ? files : [...files, src]))} />
+    </span>
+  );
+};
 
 const AccountShell: React.FC = () => {
   const { lang, setLang } = useLanguage();
@@ -647,9 +652,9 @@ const AccountShell: React.FC = () => {
           )}
 
           <div className="life-start-footer">
-            <img src="/assets/img/logo/logo.png" alt="" />
+            <img src={BRAND.logo} alt="" />
             <span>
-              <strong>PL Lao Development</strong>
+              <strong>{BRAND.company}</strong>
               <small>{t('accountWorkspaceTitle')}</small>
             </span>
           </div>
@@ -763,8 +768,6 @@ const AccountShell: React.FC = () => {
           {/* ທົດລອງໃຊ້ / ໃກ້ໝົດອາຍຸ / ໝົດອາຍຸ — ບໍ່ຂຶ້ນເມື່ອແພັກເກດບໍ່ມີວັນໝົດອາຍຸ */}
           <PlanBadge />
           <MySpaceTray menus={myMenus} onOpenMenu={openShortcut} openIds={MY_WINDOW_IDS.filter((id) => popupWindows[id]?.open)} />
-          {/* ໜ້າຕ່າງ "ລໍຖ້າບັນຊີ" — ເປີດຈາກກ່ອງເຫຼືອງໃນ desktop ຫຼື ແຈ້ງເຕືອນ (ບໍ່ມີປຸ່ມຂອງມັນເອງ) */}
-          <AccountingDesk />
           {TRAY_APPS.filter((id) => menuOf(id)).map((id) => (
             <button
               key={id}

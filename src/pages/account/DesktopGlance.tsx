@@ -12,7 +12,7 @@ import { useAccountMenusLoaded, type AccountMenu } from './accountMenus';
 import type { ShortcutId } from './DesktopShared';
 import { requestEmployeesTab, type HrPending } from '../hr/hrPending';
 import { requestRailKey } from './windowMemory';
-import { AccountingDeskCards } from './journal/AccountingDesk';
+import { ADVANCE_PAY_PAGE, SALARY_PAY_PAGE, useAccountingPending } from './accountingPending';
 import { BORROWED, type Loan } from './loans/loanApi';
 
 /** ສະຖານະຂອງເມນູຕໍ່ພາບລວມ: ບໍ່ມີສິດ (ບໍ່ສະແດງ) / ລັອກ (ບໍ່ດຶງ ບໍ່ສະແດງຕົວເລກ) / ເປີດ */
@@ -72,6 +72,12 @@ const MAX_BUDGET_LINES = 3;
 const FISCAL_CLOSED = 2;
 /** ໂຫຼດໃໝ່ເອງທຸກໆ 1 ນາທີ (ສະເພາະຕອນເບິ່ງ tab ນີ້ຢູ່) */
 const AUTO_REFRESH_MS = 60_000;
+/** ເມນູທີ່ພາບລວມມີຂໍ້ມູນໃຫ້ເບິ່ງ — ບໍ່ມີຈັກອັນ (ເຊັ່ນ ມີແຕ່ເມນູພາສີ) = ບໍ່ສະແດງພາບລວມ */
+const WATCHED: ShortcutId[] = [
+  'cashBank', 'financialStatements', 'receivables', 'payables', 'budget', 'journal', 'loans', 'creditCollections',
+  'attendance', 'payroll', 'employees', 'hr', 'movements',
+];
+export const hasGlance = (menus: AccountMenu[]) => menus.some((m) => WATCHED.includes(m.id));
 const HIDDEN_KEY = 'accountGlanceHidden';
 /** ຕຳແໜ່ງທີ່ລາກໄປວາງ (px ຈາກມຸມຊ້າຍເທິງຂອງ desktop) — ບໍ່ມີ = ບ່ອນເດີມ (ມຸມຂວາເທິງ) */
 const POSITION_KEY = 'accountGlancePosition';
@@ -485,7 +491,8 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   };
   /** ລາຍຈ່າຍປະຈຳ — ຢູ່ໜ້າຕ່າງ ບັນທຶກບັນຊີປະຈຳວັນ (ບໍ່ມີບັດຂອງຕົນເອງ, ຂຶ້ນແຕ່ໃນ "ຕ້ອງຕິດຕາມ") */
   const journalOpen = accessOf('journal') === 'open';
-  // ຄຳຮ້ອງຂອງ HR ຂຶ້ນໃນ "ຕ້ອງຕິດຕາມ" ສະເພາະເມື່ອເປີດໜ້າຕ່າງນັ້ນໄດ້ (ບໍ່ນັບເຂົ້າ anyOpen — ບໍ່ມີບັດຂອງຕົນເອງ)
+  const desk = useAccountingPending()?.counts;
+  // ຄຳຮ້ອງຂອງ HR ຂຶ້ນໃນ "ຕ້ອງຕິດຕາມ" ສະເພາະເມື່ອເປີດໜ້າຕ່າງນັ້ນໄດ້ (ບໍ່ມີບັດຂອງຕົນເອງ)
   const hrAccess = {
     attendance: accessOf('attendance') === 'open', payroll: accessOf('payroll') === 'open',
     employees: accessOf('employees') === 'open', hr: accessOf('hr') === 'open',
@@ -701,6 +708,14 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   hrTodo('hr-movement', hr?.movement, 'fa-right-left', 'mvPendingTitle', 'movements');
   // ສັນຍາ / ທົດລອງວຽກ / ບັດ / passport ໃກ້ໝົດ — ເປີດໜ້າພະນັກງານທີ່ແຖບ "ໃກ້ໝົດອາຍຸ"
   hrTodo('hr-expiring', hr?.expiring, 'fa-hourglass-end', 'hrExpiringTitle', 'employees', 'hrExpiringSub', () => requestEmployeesTab('expiring'));
+  // ເງິນເດືອນ / ເງິນເບີກ ທີ່ HR ສົ່ງມາ — ບັນຊີເທົ່ານັ້ນທີ່ເຫັນ, ກົດ = ໄປໜ້າຈ່າຍໃນ ບັນທຶກບັນຊີປະຈຳວັນ
+  ([
+    ['desk-payroll', desk?.payrolls, 'fa-money-check-dollar', 'deskPayrollCard', SALARY_PAY_PAGE],
+    ['desk-advance', desk && desk.advances + desk.repayments, 'fa-hand-holding-dollar', 'deskAdvanceCard', ADVANCE_PAY_PAGE],
+  ] as const).forEach(([key, count, icon, title, page]) => {
+    if (!count) return;
+    todos.push({ key, tone: 'warn', icon, title: t(title), sub: t('deskFromHr'), amount: `${count}`, target: 'journal', before: () => requestRailKey('journal', page) });
+  });
   // ລາຍຈ່າຍປະຈຳເດືອນທີ່ຄົບກຳນົດ — ເປີດ ບັນທຶກບັນຊີປະຈຳວັນ → ລາຍຈ່າຍປະຈຳ
   const recurring = isFailed(data?.recurring) ? undefined : data?.recurring;
   if (recurring?.due) {
@@ -743,7 +758,8 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   if (ap) debtTodos('ap', ap.dueSoon, 'warn');
   // ແດງ (ກາຍກຳນົດ / ຕິດລົບ) ຂຶ້ນກ່ອນສະເໝີ — sort ຮັກສາລຳດັບເດີມພາຍໃນແຕ່ລະສີ
   todos.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'danger' ? -1 : 1));
-  const anyOpen = Object.values(access).some((a) => a === 'open');
+  // ເປີດເມນູໄດ້ຢ່າງໜ້ອຍ 1 ອັນ (ການເງິນ, HR, ເງິນກູ້) ຈຶ່ງມີສິ່ງໃຫ້ຕິດຕາມ
+  const anyOpen = accessKey.split('|').includes('open');
 
   return (
     <aside ref={panelRef} className={`acc-glance${dragging ? ' is-dragging' : ''}${resizing ? ' is-resizing' : ''}`} style={style} aria-label={t('glanceTitle')}>
@@ -769,9 +785,6 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
           <i className="fa-solid fa-xmark" />
         </button>
       </header>
-
-      {/* ກ່ອງເຫຼືອງ "ລໍຖ້າບັນຊີ" — ເງິນເດືອນ / ເງິນເບີກທີ່ HR ສົ່ງມາ (ສະເພາະຜູ້ເປັນບັນຊີ) */}
-      <AccountingDeskCards />
 
       <div className="acc-glance-grid">
         {card('cashBank', 'cash', 'sky', 'fa-building-columns', t('accountAppCashBank'), cashBody)}

@@ -13,7 +13,7 @@ import {
   lineAdditions,
   DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
 } from './payrollApi';
-import { useCanPay, useHrPays } from '../../account/accountMenus';
+import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
 import PayrollLineForm from './PayrollLineForm';
@@ -28,7 +28,7 @@ const IBANK_BANK = 'BCEL';
 /** ຮ່າງ (HR ແກ້ໄດ້) / ລໍຖ້າບັນຊີຈ່າຍ / ຈ່າຍແລ້ວ */
 export const PayrollStatusPill = ({ status }: { status: number }) => {
   const t = useT();
-  const pill = payrollState(status);
+  const pill = payrollState(status, useHrPays());
   return (
     <span className={`acs-pill ${pill.tone}`}>
       <i className={`fa-solid ${pill.icon}`} /> {t(pill.label)}
@@ -82,14 +82,13 @@ const IBankChoice = ({ payroll, busy, onClose, onPick }: {
 /**
  * ໃບເງິນເດືອນ 1 ເດືອນ — ຍອດລວມ, ລາຍຄົນ (ກົດ = ແກ້ໄຂ ເມື່ອເປັນຮ່າງ / ເບິ່ງສະລິບ), Excel (ລາຍລະອຽດ + ລາຍຊື່ໂອນເງິນເຂົ້າທະນາຄານ),
  * ໄຟລ໌ i-Bank, ພິມສະລິບທຸກຄົນ. HR (ຄ່າເລີ່ມຕົ້ນ): ຄິດໄລ່ໃໝ່, ສົ່ງໃຫ້ບັນຊີ / ດຶງຄືນ. ບັນຊີ (mode "accounting" — ເປີດຈາກ
- * ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ): ຢືນຢັນຈ່າຍ, ສົ່ງຄືນ HR, ຍົກເລີກການຈ່າຍ. ຜູ້ເປັນທັງສອງ ເຫັນປຸ່ມຂອງບັນຊີໃນໜ້າ HR ນຳ.
+ * ບັນທຶກບັນຊີປະຈຳວັນ → ຈ່າຍເງິນເດືອນ): ຢືນຢັນຈ່າຍ, ສົ່ງຄືນ HR, ຍົກເລີກການຈ່າຍ — ປຸ່ມເງິນບໍ່ຢູ່ໃນໜ້າ HR ເຖິງວ່າຜູ້ໃຊ້ເປັນທັງສອງ.
  * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays): HR ຈ່າຍຈາກໃບຮ່າງຈົບເລີຍ ແລະ ຍົກເລີກການຈ່າຍເອງໄດ້
  */
 const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onBack: () => void; onChanged: () => void; mode?: 'hr' | 'accounting' }) => {
   const t = useT();
   const isAccountingView = mode === 'accounting';
   const hrPays = useHrPays();
-  const payer = useCanPay();
   const { data, settings, loading, setData } = usePayroll(id, isAccountingView);
   const [returning, setReturning] = useState(false);
   const company = useCompany();
@@ -105,8 +104,8 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
 
   const draft = Number(data.status) === DRAFT;
   const submitted = Number(data.status) === SUBMITTED;
-  /** ປຸ່ມເງິນ (ຈ່າຍ / ສົ່ງຄືນ / ຍົກເລີກການຈ່າຍ) — ສະເພາະຝ່າຍບັນຊີ (ບໍ່ມີໂມດູນບັນຊີ = HR) */
-  const canPay = payer && canEdit;
+  /** ປຸ່ມເງິນ (ຈ່າຍ / ສົ່ງຄືນ / ຍົກເລີກການຈ່າຍ) — ສະເພາະໜ້າຂອງບັນຊີ (ບໍ່ມີໂມດູນບັນຊີ = ໜ້າ HR) */
+  const canPay = canEdit && (isAccountingView || hrPays);
   /** ປຸ່ມຂອງ HR (ຄິດໄລ່ໃໝ່, ລຶບ, ສົ່ງ / ດຶງຄືນ) — ບໍ່ສະແດງເມື່ອບັນຊີເປີດຈາກໜ້າຂອງບັນຊີ */
   const hrView = !isAccountingView;
   const lines = data.lines ?? [];
@@ -346,7 +345,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       {submitted && (
         <p className="acc-bg-note pay-submitted-note">
           <i className="fa-solid fa-paper-plane" /> {t('paySubmittedNote')} {data.submittedAt && moment(data.submittedAt).format('DD/MM/YYYY HH:mm')}
-          {hrView && !payer && <> — {t('paySubmittedHrHint')}</>}
+          {hrView && !hrPays && <> — {t('paySubmittedHrHint')}</>}
         </p>
       )}
       {!draft && !submitted && (

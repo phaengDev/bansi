@@ -22,7 +22,11 @@ const PAYROLL_STATES: Record<number, { key: 'draft' | 'submitted' | 'paid'; tone
   [SUBMITTED]: { key: 'submitted', tone: 'is-blue', icon: 'fa-paper-plane', label: 'payStatusSubmitted' },
   [PAID]: { key: 'paid', tone: 'is-green', icon: 'fa-circle-check', label: 'payStatusPaid' },
 };
-export const payrollState = (status: unknown) => PAYROLL_STATES[Number(status)] ?? PAYROLL_STATES[DRAFT];
+/** hrPays = ບໍລິສັດບໍ່ມີໂມດູນບັນຊີ (useHrPays): ໃບທີ່ເຄີຍສົ່ງໃຫ້ບັນຊີ ຂຶ້ນວ່າ "ລໍຖ້າຈ່າຍ" */
+export const payrollState = (status: unknown, hrPays = false) => {
+  const state = PAYROLL_STATES[Number(status)] ?? PAYROLL_STATES[DRAFT];
+  return hrPays && state.key === 'submitted' ? { ...state, label: 'payStatusToPay' } : state;
+};
 
 /**
  * ນະໂຍບາຍສະເພາະຄົນຂອງແຕ່ລະກຸ່ມການຫັກ (deduction_mode, sso_mode, tax_mode) — ກົງກັບ MODE_* ຂອງ backend:

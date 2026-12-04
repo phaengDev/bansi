@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { useT } from '../../context/LanguageContext';
 import { InputField } from '../../utils/inputFields';
 import { PickerField } from '../account/setting/settingKit';
 import { RESIGNED, initialOf, type Bank } from './hrApi';
 
-/** ຮູບພະນັກງານ / ຜູ້ໃຊ້ — ບໍ່ມີຮູບ = ຕົວອັກສອນທຳອິດຂອງຊື່ */
-export const HrAvatar = ({ url, name, size = 'md' }: { url?: string | null; name?: string | null; size?: 'sm' | 'md' | 'lg' }) => (
-  <span className={`hr-avatar is-${size}`}>
-    {url ? <img src={url} alt="" loading="lazy" /> : <b>{initialOf(name)}</b>}
-  </span>
-);
+/** ຮູບພະນັກງານ / ຜູ້ໃຊ້ — ບໍ່ມີຮູບ ຫຼື ໄຟລ໌ຮູບຫາຍ = ຕົວອັກສອນທຳອິດຂອງຊື່ */
+export const HrAvatar = ({ url, name, size = 'md' }: { url?: string | null; name?: string | null; size?: 'sm' | 'md' | 'lg' }) => {
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <span className={`hr-avatar is-${size}`}>
+      {url && url !== broken ? <img src={url} alt="" loading="lazy" onError={() => setBroken(url)} /> : <b>{initialOf(name)}</b>}
+    </span>
+  );
+};
 
 /** ທະນາຄານໃນ picker — ໂລໂກ້ + ຕົວຫຍໍ້ + ຊື່ (item = option ຈາກ useBanks) */
 export const bankLabel = (_: unknown, item: any) => {

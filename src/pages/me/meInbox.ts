@@ -66,7 +66,7 @@ const receive = (raw: MyNotification) => {
   state = { ...state, notifications: { data: [n, ...current.data], unread: current.unread + 1 }, arrived: n };
   emit();
   if (n.type === 'approval' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
-  // HR ສົ່ງວຽກມາໃຫ້ບັນຊີ → ຕົວເລກ / ກ່ອງ "ລໍຖ້າບັນຊີ" ອັບເດດທັນທີ
+  // HR ສົ່ງວຽກມາໃຫ້ບັນຊີ → ຕົວເລກເທິງໄອຄອນ ແລະ ໜ້າຈ່າຍເງິນ ອັບເດດທັນທີ
   if (n.type === 'accounting') refreshAccountingPending();
 };
 

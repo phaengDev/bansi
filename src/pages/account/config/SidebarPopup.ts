@@ -84,6 +84,14 @@ export const JOURNAL_MENU: SidebarPopupGroup[] = [
     ],
   },
   {
+    // ເງິນທີ່ HR ສົ່ງມາໃຫ້ບັນຊີຈ່າຍ / ຮັບ — ບໍລິສັດທີ່ບໍ່ມີໂມດູນ HR ບໍ່ມີກຸ່ມນີ້ (JournalPage)
+    group: 'journalGroupHr',
+    items: [
+      { key: 'salaryPay', icon: 'fa-solid fa-money-check-dollar', label: 'payPaySalary' },
+      { key: 'advancePay', icon: 'fa-solid fa-hand-holding-dollar', label: 'deskAdvanceMenu' },
+    ],
+  },
+  {
     group: 'journalGroupGl',
     items: [
       { key: 'generalEntry', icon: 'fa-solid fa-pen-nib', label: 'glManualEntries' },

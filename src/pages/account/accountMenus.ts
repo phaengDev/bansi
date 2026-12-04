@@ -127,7 +127,7 @@ export const useCanSeeSalary = () => useAccountMenus().some((menu) => menu.id ==
 
 /**
  * ຝ່າຍບັນຊີ = ມີສິດເມນູ ບັນທຶກບັນຊີປະຈຳວັນ (ກົງກັບ requireAccounting ຂອງ backend) — ຈ່າຍເງິນເດືອນ / ເງິນເບີກ,
- * ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນ. HR ພຽງສົ່ງມາ
+ * ຢືນຢັນເງິນທີ່ພະນັກງານສົ່ງຄືນ ຢູ່ໃນໜ້າຕ່າງນັ້ນ (ກຸ່ມ "ວຽກຈາກ HR"). HR ພຽງສົ່ງມາ
  */
 export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id === 'journal');
 
@@ -136,13 +136,6 @@ export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id ==
  * ບໍ່ເລືອກບັນຊີເງິນຄັງ, ບໍ່ລົງບັນຊີ, ບໍ່ບັນທຶກລາຍຈ່າຍ
  */
 export const useHrPays = () => !planHas(useCompanyPlan(), 'accounting');
-
-/** ຜູ້ໃຊ້ນີ້ກົດຈ່າຍ / ຍົກເລີກການຈ່າຍໄດ້ບໍ (ໃຊ້ໃນໜ້າເງິນເດືອນ) — ຝ່າຍບັນຊີ ຫຼື HR ຂອງບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ */
-export const useCanPay = () => {
-  const accounting = useIsAccounting();
-  const hrPays = useHrPays();
-  return accounting || hrPays;
-};
 
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);

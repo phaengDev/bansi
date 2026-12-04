@@ -31,10 +31,23 @@ export const MoneyField = ({ value, onChange, max }: { value: number; onChange: 
   <NumberInput value={value} onChange={(v) => onChange(Math.max(0, Math.min(max ?? Infinity, Number(v) || 0)))} formatter={kipFormatter} controls={false} prefix="₭" min={0} />
 );
 
+const repaidPercent = (row: Pick<SalaryAdvance, 'amount' | 'repaid'>) => (row.amount > 0 ? Math.min(100, Math.round((row.repaid / row.amount) * 100)) : 0);
+
+/** ແຖບນ້ອຍໃນຕາຕະລາງ: ຄືນແລ້ວເທົ່າໃດ */
+export const RepaidBar = ({ row }: { row: Pick<SalaryAdvance, 'amount' | 'repaid'> }) => {
+  const t = useT();
+  return (
+    <span className="adv-repaid">
+      <small>{t('advRepaid')} {kip(row.repaid)}</small>
+      <i><b style={{ width: `${repaidPercent(row)}%` }} /></i>
+    </span>
+  );
+};
+
 /** ຍອດເບີກ / ຄືນແລ້ວ / ຄ້າງ + ແຖບຄວາມຄືບໜ້າການຄືນ */
 export const AdvanceProgress = ({ row }: { row: Pick<SalaryAdvance, 'amount' | 'repaid' | 'balance'> }) => {
   const t = useT();
-  const percent = row.amount > 0 ? Math.min(100, Math.round((row.repaid / row.amount) * 100)) : 0;
+  const percent = repaidPercent(row);
   return (
     <>
       <div className="adv-sum">
@@ -49,8 +62,7 @@ export const AdvanceProgress = ({ row }: { row: Pick<SalaryAdvance, 'amount' | '
 
 /**
  * ບັນຊີຈ່າຍເງິນເບີກ: ເລືອກບັນຊີສະກຸນກີບ + ວັນທີ — ເງິນອອກຈາກບັນຊີ + ລົງບັນຊີອັດຕະໂນມັດ.
- * ໃຊ້ຮ່ວມ: ໜ້າເງິນເບີກ (ຜູ້ເປັນບັນຊີ) ແລະ ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ.
- * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays) = ມີແຕ່ວັນທີ
+ * ໃຊ້ຢູ່ ບັນທຶກບັນຊີປະຈຳວັນ → ເງິນເບີກ / ຮັບຄືນ; ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays) = ຢູ່ໜ້າເງິນເບີກຂອງ HR, ມີແຕ່ວັນທີ
  */
 export const AdvancePayModal = ({ advance, who, onClose, onSaved }: {
   advance: { _uuid: number; amount: number };

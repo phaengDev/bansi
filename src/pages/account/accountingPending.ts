@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { getApi } from '../../utils/configApi';
 import { useIsAccounting } from './accountMenus';
+import { planHas, useCompanyPlan } from './companyPlan';
 
 /** ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ (GET /accounting/pending) */
 export type PendingPayroll = {
@@ -52,7 +53,7 @@ export type AccountingPending = {
 };
 
 /**
- * store ກາງ — ໂຫຼດບ່ອນດຽວ ທຸກບ່ອນທີ່ໃຊ້ (ຕົວເລກເທິງໄອຄອນ, ຕ້ອງຕິດຕາມ, ກ່ອງໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ) ເຫັນພ້ອມກັນ.
+ * store ກາງ — ໂຫຼດບ່ອນດຽວ ທຸກບ່ອນທີ່ໃຊ້ (ຕົວເລກເທິງໄອຄອນ, ຕ້ອງຕິດຕາມ, ໜ້າໃນ ບັນທຶກບັນຊີປະຈຳວັນ) ເຫັນພ້ອມກັນ.
  * ໂຫຼດທຸກນາທີ ຕອນມີຜູ້ໃຊ້, ຕອນກັບມາເບິ່ງແທັບ ແລະ ຫຼັງ refreshAccountingPending() (ຈ່າຍ / ຢືນຢັນ / ແຈ້ງເຕືອນໃໝ່)
  */
 let state: AccountingPending | null = null;
@@ -102,36 +103,13 @@ export const refreshAccountingPending = () => {
 
 const noSubscribe = () => () => undefined;
 
-/** ຜູ້ທີ່ບໍ່ແມ່ນບັນຊີ = null ສະເໝີ (ບໍ່ຖາມ API — ຈະໄດ້ 403) */
+/** ຜູ້ທີ່ບໍ່ແມ່ນບັນຊີ (API ຈະຕອບ 403) ແລະ ບໍລິສັດທີ່ບໍ່ມີໂມດູນ HR = null ສະເໝີ, ບໍ່ຖາມ API */
 export const useAccountingPending = () => {
-  const accounting = useIsAccounting();
+  const isAccounting = useIsAccounting();
+  const accounting = planHas(useCompanyPlan(), 'hr') && isAccounting;
   return useSyncExternalStore(accounting ? subscribe : noSubscribe, () => (accounting ? state : null));
 };
 
-/** ແທັບຂອງກ່ອງ "ລໍຖ້າບັນຊີ" */
-export type DeskTab = 'payroll' | 'advance' | 'repay';
-
-let deskRequest: { tab: DeskTab } | null = null;
-const deskListeners = new Set<() => void>();
-const deskSubscribe = (listener: () => void) => {
-  deskListeners.add(listener);
-  return () => {
-    deskListeners.delete(listener);
-  };
-};
-
-/** ກ່ອງເຫຼືອງໃນ desktop / ກົດແຈ້ງເຕືອນຂອງບັນຊີ (ref acct:*) → ເປີດໜ້າຕ່າງ "ລໍຖ້າບັນຊີ" (<AccountingDesk> ໃນ AccountShell) ທີ່ແທັບນັ້ນ */
-export const openAccountingDesk = (tab: DeskTab) => {
-  deskRequest = { tab };
-  deskListeners.forEach((listener) => listener());
-  refreshAccountingPending();
-};
-
-export const useAccountingDeskRequest = () => useSyncExternalStore(deskSubscribe, () => deskRequest);
-
-/** ເປີດແລ້ວ — ລ້າງສະເພາະຄຳຂໍອັນດຽວກັນ */
-export const clearAccountingDeskRequest = (done: { tab: DeskTab }) => {
-  if (deskRequest !== done) return;
-  deskRequest = null;
-  deskListeners.forEach((listener) => listener());
-};
+/** ໜ້າໃນ ບັນທຶກບັນຊີປະຈຳວັນ ທີ່ຈັດການວຽກເຫຼົ່ານີ້ (key ຂອງ JOURNAL_MENU) */
+export const SALARY_PAY_PAGE = 'salaryPay';
+export const ADVANCE_PAY_PAGE = 'advancePay';

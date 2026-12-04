@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Button, DatePicker, Form, Input, Loader, Modal, NumberInput, SelectPicker } from 'rsuite';
+import { useState } from 'react';
+import { DatePicker, Form, Input, Loader, NumberInput, SelectPicker } from 'rsuite';
 import moment from 'moment';
-import { getApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
-import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
+import { canCreate, canEdit } from '../../../utils/localStorage';
 import { useEmployees } from '../../../utils/selectOption';
 import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
@@ -14,21 +13,28 @@ import { periodLabel, usePostData } from '../attendance/attendanceApi';
 import { FormSection, SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { kip } from './payrollApi';
-import { AdvanceField, AdvancePayModal, AdvanceProgress, AdvanceStatusPill, ConfirmRepaymentModal, MoneyField } from './advanceKit';
+import { AdvanceField, AdvancePayModal, AdvanceStatusPill, MoneyField, RepaidBar } from './advanceKit';
 import {
   ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi,
-  type AdvanceData, type AdvanceRepayment, type SalaryAdvance,
+  type AdvanceData, type SalaryAdvance,
 } from './advanceApi';
-import { useCanPay, useHrPays } from '../../account/accountMenus';
+import ViewSwitch, { type ViewOption } from '../../../components/Elements/ViewSwitch';
+import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
+import AdvanceDetail from './AdvanceDetail';
+import AdvanceRepayments from './AdvanceRepayments';
 
 const MAX_INSTALLMENTS = 36;
-const BY_CASH = 2;
+
+type View = 'advances' | 'repayments';
+const VIEWS: ViewOption<View>[] = [
+  { key: 'advances', icon: 'fa-hand-holding-dollar', label: 'advViewList' },
+  { key: 'repayments', icon: 'fa-clock-rotate-left', label: 'advRepayHistory' },
+];
 
 const toPeriod = (date: Date) => moment(date).format('YYYY-MM');
 const toMonthDate = (period: string) => moment(`${period}-01`).toDate();
 
-const StatusPill = AdvanceStatusPill;
 const Field = AdvanceField;
 
 /** ຈຳນວນງວດ + ເດືອນເລີ່ມຫັກ + ຜົນຫັກຕໍ່ເດືອນ — ໃຊ້ໃນຟອມບັນທຶກແທນ, ອະນຸມັດ ແລະ ປ່ຽນແຜນ */
@@ -67,7 +73,7 @@ const Person = ({ row }: { row: SalaryAdvance }) => {
         <b>{fullName(employee) || '—'}</b>
         <small>{[employee?.emp_code, employee?.department?.depart_name, employee?.position?.position_name].filter(Boolean).join(' · ')}</small>
       </span>
-      <StatusPill status={row.status} />
+      <AdvanceStatusPill status={row.status} />
     </div>
   );
 };
@@ -169,7 +175,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
 
 /**
  * HR ບັນທຶກວ່າພະນັກງານສົ່ງເງິນເບີກຄືນ (ເງິນສົດ / ໂອນ, ບໍ່ຜ່ານເງິນເດືອນ — ເຊັ່ນ ກ່ອນລາອອກ) — ຍັງບໍ່ເຂົ້າບັນຊີ:
- * ບັນຊີເປັນຜູ້ຢືນຢັນວ່າເງິນເຂົ້າບັນຊີໃດ (ກ່ອງ "ລໍຖ້າບັນຊີ" ໃນໜ້າ ບັນທຶກບັນຊີປະຈຳວັນ)
+ * ບັນຊີເປັນຜູ້ຢືນຢັນວ່າເງິນເຂົ້າບັນຊີໃດ (ບັນທຶກບັນຊີປະຈຳວັນ → ເງິນເບີກ / ຮັບຄືນ)
  */
 const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
@@ -245,116 +251,19 @@ const ScheduleModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose:
   );
 };
 
-/** ລາຍລະອຽດ + ປະຫວັດການຄືນ — ຍົກເລີກການຮັບຄືນເງິນສົດໄດ້ (ສ່ວນທີ່ຫັກຈາກເງິນເດືອນ ຍົກເລີກຜ່ານໃບເງິນເດືອນ) */
-const DetailModal = ({ row: initial, onClose, onChanged }: { row: SalaryAdvance; onClose: () => void; onChanged: () => void }) => {
-  const t = useT();
-  const payer = useCanPay();
-  const [row, setRow] = useState(initial);
-  const [loading, setLoading] = useState(true);
-  const [confirming, setConfirming] = useState<AdvanceRepayment | null>(null);
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    getApi(`/advance/${btoa(String(initial._uuid))}`)
-      .then((res) => res.data?.data && setRow(res.data.data))
-      .catch((error) => Notific.error(getErrorMessage(error)))
-      .finally(() => setLoading(false));
-  }, [initial._uuid, version]);
-
-  const removeRepayment = (repayment: AdvanceRepayment) => Notific.confirm(`${t('advRepaymentCancelConfirm')} ₭ ${kip(repayment.amount)}`, async () => {
-    try {
-      setRow(await advanceApi.deleteRepayment(repayment));
-      Notific.success('saveSuccessDone');
-      onChanged();
-    } catch (error) {
-      Notific.error(getErrorMessage(error));
-    }
-  });
-
-  const repayments = row.repayments ?? [];
-
-  return (
-    <Modal open onClose={onClose} size="sm" className="acc-gl-ledger-modal adv-detail">
-      <Modal.Header>
-        <div className="acc-gl-ledger-head">
-          <HrAvatar url={row.employee?.profile_url} name={row.employee?.first_name} />
-          <span>
-            <Modal.Title>{fullName(row.employee) || '—'} <StatusPill status={row.status} /></Modal.Title>
-            <small>{[row.number, row.employee?.emp_code].filter(Boolean).join(' · ')}</small>
-          </span>
-        </div>
-      </Modal.Header>
-      <Modal.Body>
-        <AdvanceProgress row={row} />
-        <dl className="adv-facts">
-          <div><dt>{t('advMonthly')}</dt><dd>₭ {kip(row.monthly_deduction)} · {row.installments} {t('advMonths')}</dd></div>
-          <div><dt>{t('advStartPeriod')}</dt><dd>{periodLabel(row.start_period)}</dd></div>
-          {row.pay_date && <div><dt>{t('payDate')}</dt><dd>{moment(row.pay_date).format('DD/MM/YYYY')}</dd></div>}
-          <div className="is-wide"><dt>{t('advReason')}</dt><dd>{row.reason}</dd></div>
-          {row.review_note && <div className="is-wide"><dt>{t('leaveReviewNote')}</dt><dd>{row.review_note}</dd></div>}
-        </dl>
-        <h6 className="adv-heading"><i className="fa-solid fa-clock-rotate-left" /> {t('advHistory')}</h6>
-        {loading ? <Loader size="sm" content={t('loadingDots')} /> : !repayments.length ? (
-          <p className="acc-arap-empty">{t('advNoRepayments')}</p>
-        ) : (
-          <ul className="adv-repayments">
-            {repayments.map((r) => {
-              const cash = r.kind === BY_CASH;
-              const pending = r.status === REPAY_PENDING;
-              // ລໍຖ້າບັນຊີ = HR ລຶບໄດ້; ເງິນເຂົ້າບັນຊີແລ້ວ = ສະເພາະບັນຊີຍົກເລີກໄດ້
-              const removable = cash && canDelete && (pending || payer);
-              return (
-                <li key={r._uuid} className={pending ? 'is-pending' : ''}>
-                  <i className={`fa-solid ${pending ? 'fa-hourglass-half' : cash ? 'fa-money-bill-wave' : 'fa-money-check-dollar'}`} />
-                  <span>
-                    <b>{cash ? t('advByCash') : `${t('advByPayroll')} ${r.period ? periodLabel(r.period) : ''}`}{pending && <> · <span className="adv-pending">{t('advRepayWaiting')}</span></>}</b>
-                    <small>{moment(r.repay_date).format('DD/MM/YYYY')}{r.note ? ` · ${r.note}` : ''}</small>
-                  </span>
-                  <em>₭ {kip(r.amount)}</em>
-                  {pending && payer && canEdit && (
-                    <button type="button" className="acc-gl-act" title={t('advConfirmRepay')} aria-label={t('advConfirmRepay')} onClick={() => setConfirming(r)}>
-                      <i className="fa-solid fa-check" />
-                    </button>
-                  )}
-                  {removable && (
-                    <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} onClick={() => removeRepayment(r)}>
-                      <i className="fa-solid fa-xmark" />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Modal.Body>
-      <Modal.Footer>
-        <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('close')}</Button>
-      </Modal.Footer>
-      {confirming && (
-        <ConfirmRepaymentModal repayment={{ ...confirming, number: row.number }} who={fullName(row.employee)} onClose={() => setConfirming(null)}
-          onSaved={() => {
-            setVersion((v) => v + 1);
-            refreshAccountingPending();
-            onChanged();
-          }}
-        />
-      )}
-    </Modal>
-  );
-};
-
 type Dialog =
   | { kind: 'create' }
   | { kind: 'approve' | 'reject' | 'pay' | 'repay' | 'schedule' | 'detail'; row: SalaryAdvance };
 
 /**
- * ເງິນເບີກລ່ວງໜ້າ — ພະນັກງານຂໍຜ່ານ app ຫຼື HR ບັນທຶກແທນ; ອະນຸມັດ → ຈ່າຍເງິນ (ອອກຈາກບັນຊີເງິນຄັງ + ລົງບັນຊີ) →
- * ຫັກຄືນອັດຕະໂນມັດຈາກໃບເງິນເດືອນທຸກເດືອນ ຫຼື ຮັບຄືນເປັນເງິນສົດ. ກຳລັງຫັກຄືນ ສະແດງທຸກປີ
+ * ເງິນເບີກລ່ວງໜ້າ (HR) — ພະນັກງານຂໍຜ່ານ app ຫຼື HR ບັນທຶກແທນ; ອະນຸມັດ → ບັນຊີຈ່າຍເງິນ (ບັນທຶກບັນຊີປະຈຳວັນ → ວຽກຈາກ HR) →
+ * ຫັກຄືນອັດຕະໂນມັດຈາກໃບເງິນເດືອນທຸກເດືອນ ຫຼື ພະນັກງານສົ່ງຄືນເອງ. ກຳລັງຫັກຄືນ ສະແດງທຸກປີ; ແຖບ "ປະຫວັດການສົ່ງຄືນ" = ທຸກການຄືນຂອງປີ.
+ * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (hrPays): HR ຈ່າຍ / ຮັບຄືນ ຢູ່ໜ້ານີ້ຈົບເລີຍ
  */
 const AdvancePage = () => {
   const t = useT();
-  const payer = useCanPay();
   const hrPays = useHrPays();
+  const [view, setView] = useState<View>('advances');
   const [year, setYear] = useState(moment().year());
   /** 0 = ທັງໝົດ */
   const [status, setStatus] = useState(ADV_PENDING);
@@ -400,6 +309,7 @@ const AdvancePage = () => {
         <div className="acc-rp-filter-row">
           <div className="att-nav">
             <YearStepper year={year} onChange={setYear} max={moment().year()} />
+            <ViewSwitch views={VIEWS} value={view} onChange={setView} label="payViewLabel" />
           </div>
           <div className="acc-rp-actions">
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
@@ -413,7 +323,7 @@ const AdvancePage = () => {
       </div>
       <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t(hrPays ? 'advNoteHr' : 'advNote')}</p>
 
-      {!data ? (
+      {view === 'repayments' ? <AdvanceRepayments year={year} handlesMoney={hrPays} onChanged={reload} /> : !data ? (
         <div className="text-center py-5">
           {loading ? <Loader size="md" content={t('loadingDots')} vertical /> : <p className="acc-gl-ref">{t('noData')}</p>}
         </div>
@@ -490,13 +400,18 @@ const AdvancePage = () => {
                           <b>{kip(r.monthly_deduction)}</b> × {r.installments}
                           <small className="acc-gl-ref d-block">{t('advStartPeriod')} {periodLabel(r.start_period)}</small>
                         </td>
-                        <td className={`is-num${r.status === ADV_ACTIVE ? ' pay-minus' : ''}`}>{r.status === ADV_ACTIVE ? kip(r.balance) : '—'}</td>
+                        <td className={`is-num${r.status === ADV_ACTIVE ? ' pay-minus' : ''}`}>
+                          {r.status === ADV_ACTIVE || r.status === ADV_SETTLED ? <>{r.balance > 0 ? kip(r.balance) : '0'}<RepaidBar row={r} /></> : '—'}
+                        </td>
                         <td className="att-note">{r.reason}</td>
                         <td>
-                          <StatusPill status={r.status} />
+                          <AdvanceStatusPill status={r.status} />
                           {r.number && <small className="acc-gl-ref d-block">{r.number}</small>}
                         </td>
                         <td className="lv-actions" onClick={(e) => e.stopPropagation()}>
+                          {(r.status === ADV_ACTIVE || r.status === ADV_SETTLED) && (
+                            <button type="button" className="lv-act" title={t('advRepayHistory')} onClick={() => open('detail', r)}><i className="fa-solid fa-clock-rotate-left" /> {t('advHistoryShort')}</button>
+                          )}
                           {canEdit && r.status === ADV_PENDING && (
                             <>
                               <button type="button" className="lv-act is-approve" onClick={() => open('approve', r)}><i className="fa-solid fa-check" /> {t('advApprove')}</button>
@@ -506,7 +421,7 @@ const AdvancePage = () => {
                           {canEdit && r.status === ADV_APPROVED && (
                             <>
                               {/* ຈ່າຍເງິນ = ບັນຊີ; HR ເຫັນວ່າລໍຖ້າບັນຊີ */}
-                              {payer
+                              {hrPays
                                 ? <button type="button" className="lv-act is-approve" onClick={() => open('pay', r)}><i className="fa-solid fa-money-bill-transfer" /> {t('advPay')}</button>
                                 : <span className="adv-waiting"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>}
                               <button type="button" className="lv-act is-reject" title={t('cancel')} aria-label={t('cancel')} onClick={() => cancel(r)}><i className="fa-solid fa-xmark" /></button>
@@ -516,7 +431,7 @@ const AdvancePage = () => {
                             <>
                               <button type="button" className="lv-act is-approve" onClick={() => open('repay', r)}><i className="fa-solid fa-hand-holding-dollar" /> {t('advRepay')}</button>
                               <button type="button" className="lv-act" title={t('advReschedule')} aria-label={t('advReschedule')} onClick={() => open('schedule', r)}><i className="fa-solid fa-calendar-days" /></button>
-                              {payer && r.repaid === 0 && (
+                              {hrPays && r.repaid === 0 && (
                                 <button type="button" className="lv-act is-reject" title={t('advUnpay')} aria-label={t('advUnpay')} onClick={() => unpay(r)}><i className="fa-solid fa-rotate-left" /></button>
                               )}
                             </>
@@ -537,7 +452,9 @@ const AdvancePage = () => {
       {dialog?.kind === 'pay' && <AdvancePayModal advance={dialog.row} who={fullName(dialog.row.employee)} onClose={() => setDialog(null)} onSaved={reload} />}
       {dialog?.kind === 'repay' && <RepayModal row={dialog.row} onClose={() => setDialog(null)} onSaved={reload} />}
       {dialog?.kind === 'schedule' && <ScheduleModal row={dialog.row} onClose={() => setDialog(null)} onSaved={reload} />}
-      {dialog?.kind === 'detail' && <DetailModal row={dialog.row} onClose={() => setDialog(null)} onChanged={reload} />}
+      {dialog?.kind === 'detail' && (
+        <AdvanceDetail id={dialog.row._uuid} initial={dialog.row} handlesMoney={hrPays} onClose={() => setDialog(null)} onChanged={reload} />
+      )}
     </div>
   );
 };

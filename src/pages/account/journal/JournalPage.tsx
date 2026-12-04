@@ -8,7 +8,11 @@ import EntryReport from './EntryReport';
 import GeneralJournalPage from '../gl/GeneralJournalPage';
 import JournalOverview from './JournalOverview';
 import RecurringExpensePage from './RecurringExpensePage';
+import SalaryPayPage from './SalaryPayPage';
+import AdvancePayPage from './AdvancePayPage';
 import { useRailKey } from '../windowMemory';
+import { planHas, useCompanyPlan } from '../companyPlan';
+import { useAccountingPending } from '../accountingPending';
 
 /**
  * ໜ້າຕ່າງ ບັນທຶກບັນຊີປະຈຳວັນ — ແຖບເມນູຊ້າຍ (ພາບລວມ / ລາຍຮັບ / ລາຍຈ່າຍ …) ປ່ຽນເນື້ອຫາຢູ່ໃນໜ້າຕ່າງເລີຍ ແບບດຽວກັບ ຕັ້ງຄ່າບັນຊີ.
@@ -21,14 +25,23 @@ const PAGES: Record<string, ReactNode> = {
   generalEntry: <GeneralJournalPage key="manual" manualOnly />,
   journalBook: <GeneralJournalPage key="book" />,
   recurring: <RecurringExpensePage />,
+  salaryPay: <SalaryPayPage />,
+  advancePay: <AdvancePayPage />,
 };
+const WITHOUT_HR = JOURNAL_MENU.filter(({ group }) => group !== 'journalGroupHr');
 
 const JournalPage = () => {
   const t = useT();
-  const [activeKey, setActiveKey] = useRailKey('journal', JOURNAL_MENU);
+  const menu = planHas(useCompanyPlan(), 'hr') ? JOURNAL_MENU : WITHOUT_HR;
+  const [activeKey, setActiveKey] = useRailKey('journal', menu);
+  const waiting = useAccountingPending()?.counts;
   /** > 0 = ເປີດໜ້າລາຍຮັບ/ລາຍຈ່າຍ ພ້ອມຟອມໃໝ່ (ຄ່າໃໝ່ທຸກຄັ້ງ ໃຫ້ໜ້າສ້າງໃໝ່) */
   const [createNonce, setCreateNonce] = useState(0);
-  const railNav = useMemo(() => toRailNav(JOURNAL_MENU, t), [t]);
+  // ຕົວເລກສີແດງ = ວຽກທີ່ HR ສົ່ງມາ ລໍຖ້າບັນຊີ
+  const railNav = useMemo(() => toRailNav(menu, t).map((item) => ({
+    ...item,
+    badge: item.key === 'salaryPay' ? waiting?.payrolls : item.key === 'advancePay' ? (waiting?.advances ?? 0) + (waiting?.repayments ?? 0) : undefined,
+  })), [menu, t, waiting]);
   const active = railNav.find((item) => item.key === activeKey);
   const select = (key: string) => {
     setActiveKey(key);

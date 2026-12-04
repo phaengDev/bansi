@@ -22,6 +22,9 @@ export const ADVANCE_STATUSES: Record<number, { label: string; tone: string; ico
   [ADV_CANCELLED]: { label: 'advStatusCancelled', tone: 'is-off', icon: 'fa-ban' },
 };
 
+/** ວິທີສົ່ງຄືນ: 2 = ພະນັກງານສົ່ງຄືນເອງ (ເງິນສົດ / ໂອນ), 1 = ຫັກຈາກເງິນເດືອນ */
+export const BY_CASH = 2;
+
 export type AdvanceRepayment = {
   _uuid: number;
   /** 1 ຫັກຈາກເງິນເດືອນ, 2 ຮັບຄືນເງິນສົດ/ໂອນ */
@@ -35,6 +38,17 @@ export type AdvanceRepayment = {
 };
 
 export const REPAY_PENDING = 2;
+
+/** ແຖວຂອງປະຫວັດການສົ່ງຄືນ (POST /advance/repayment/fetch) */
+export type RepaymentRow = AdvanceRepayment & {
+  advance_id: number;
+  number: string | null;
+  employee: EmployeeRef | null;
+  account?: PayrollAccount | null;
+  recorded_by: string | null;
+  confirmed_by: string | null;
+  confirmedAt: string | null;
+};
 
 export type SalaryAdvance = {
   _uuid: number;
@@ -61,6 +75,12 @@ export type SalaryAdvance = {
   repayments?: AdvanceRepayment[];
 };
 
+/** ເງິນເບີກທີ່ບັນຊີຈ່າຍແລ້ວ (POST /accounting/advance/fetch) */
+export type PaidAdvance = Pick<SalaryAdvance, '_uuid' | 'number' | 'employee_id' | 'amount' | 'repaid' | 'balance' | 'status' | 'pay_date' | 'account'> & {
+  employee: EmployeeRef | null;
+  paid_by: string | null;
+};
+
 export type AdvanceData = {
   data: SalaryAdvance[];
   summary: { pending: number; approved: number; active: number; settled: number; rejected: number; cancelled: number; outstanding: number };
@@ -75,7 +95,7 @@ export const advanceApi = {
   reject: (row: SalaryAdvance, note: string) => putApi(`/advance/reject/${idOf(row)}`, { note }).then(dataOf),
   cancel: (row: SalaryAdvance) => putApi(`/advance/cancel/${idOf(row)}`, {}).then(dataOf),
   pay: (row: SalaryAdvance, body: Record<string, unknown>) => putApi(`/advance/pay/${idOf(row)}`, body).then(dataOf),
-  unpay: (row: SalaryAdvance) => putApi(`/advance/unpay/${idOf(row)}`, {}).then(dataOf),
+  unpay: (row: { _uuid: number }) => putApi(`/advance/unpay/${idOf(row)}`, {}).then(dataOf),
   schedule: (row: SalaryAdvance, body: Record<string, unknown>) => putApi(`/advance/schedule/${idOf(row)}`, body).then(dataOf),
   repay: (row: SalaryAdvance, body: Record<string, unknown>) => postApi(`/advance/repay/${idOf(row)}`, body).then(dataOf),
   deleteRepayment: (repayment: AdvanceRepayment) => deleteApi(`/advance/repayment/${idOf(repayment)}`).then(dataOf),

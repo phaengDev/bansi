@@ -17,7 +17,7 @@ import { cycleOfPeriod, kip, type Payroll } from './payrollApi';
  * ລົງບັນຊີຄູ່ອັດຕະໂນມັດ (ຕາມການຜູກບັນຊີ ຜັງບັນຊີ → ຜູກບັນຊີ). ຕິກ "ບັນທຶກເປັນລາຍຈ່າຍ" = ສ້າງລາຍຈ່າຍຄູ່ (ປະເພດ → ລາຍການຍ່ອຍ)
  * ໃຫ້ເຫັນໃນໜ້າລາຍຈ່າຍ / ລາຍງານ — ບໍ່ຫັກເງິນ ຫຼື ລົງບັນຊີຊ້ຳ. ຄ່າຕັ້ງຕົ້ນ = ຕາມການຈ່າຍເທື່ອກ່ອນ
  */
-/** ຍອດລວມທີ່ຟອມຈ່າຍໃຊ້ — ໃບເງິນເດືອນເຕັມ ຫຼື ລາຍການໃນກ່ອງ "ລໍຖ້າບັນຊີ" */
+/** ຍອດລວມທີ່ຟອມຈ່າຍໃຊ້ — ໃບເງິນເດືອນເຕັມ ຫຼື ລາຍການໃນໜ້າຈ່າຍເງິນເດືອນຂອງບັນຊີ */
 export type PayrollTotals = Pick<Payroll, '_uuid' | 'period' | 'start_date' | 'end_date' | 'employees' | 'total_net' | 'total_gross' | 'total_tax'
   | 'total_sso_employee' | 'total_sso_employer' | 'total_other_deduction' | 'total_advance_deduction'>;
 

@@ -4,13 +4,8 @@ import axios from 'axios';
 import { CONFIG, isTokenExpired } from '../../utils/configApi';
 import { type LangCode, useLanguage, useT } from '../../context/LanguageContext';
 import { langLabels, localeByLanguage } from '../account/DesktopShared';
-
-/** ໂມດູນຫຼັກທີ່ສະແດງໃຕ້ໂມງ — ຊື່ໃຊ້ key ດຽວກັບໄອຄອນໃນ desktop */
-const FEATURES = [
-    { icon: 'fa-pen-to-square', label: 'accountAppJournal' },
-    { icon: 'fa-book', label: 'accountAppGeneralLedger' },
-    { icon: 'fa-chart-pie', label: 'accountAppFinancialStatements' },
-];
+import { BRAND } from '../../utils/brand';
+import { PLAN_MODULES } from '../account/companyPlan';
 
 // Intl ຂອງ browser ສ່ວນໃຫຍ່ບໍ່ມີຂໍ້ມູນພາສາລາວ (lo-LA ຕົກເປັນອັງກິດ) — ວັນທີລາວຈຶ່ງປະກອບເອງ
 const LAO_WEEKDAYS = ['ວັນອາທິດ', 'ວັນຈັນ', 'ວັນອັງຄານ', 'ວັນພຸດ', 'ວັນພະຫັດ', 'ວັນສຸກ', 'ວັນເສົາ'];
@@ -109,10 +104,10 @@ const LoginPage: React.FC = () => {
         <div className="bansi-login">
             <header className="bansi-login-top">
                 <span className="bansi-login-mark">
-                    <img src="/assets/img/logo/logo.png" alt="" />
+                    <img src={BRAND.logo} alt="" />
                 </span>
                 <span>
-                    <strong>PL Lao Development</strong>
+                    <strong>{BRAND.company}</strong>
                     <small>{t('accountWorkspaceTitle')}</small>
                 </span>
             </header>
@@ -122,9 +117,10 @@ const LoginPage: React.FC = () => {
                 <div className="bansi-login-date">{date}</div>
                 <p className="bansi-login-tagline">{t('login.tagline')}</p>
                 <ul className="bansi-login-features">
-                    {FEATURES.map((feature) => (
-                        <li key={feature.label}>
-                            <i className={`fa-solid ${feature.icon}`} aria-hidden="true" /> {t(feature.label)}
+                    {/* ໂມດູນທີ່ມີ — ເພີ່ມໃນ PLAN_MODULES ແລ້ວຂຶ້ນບ່ອນນີ້ເອງ */}
+                    {PLAN_MODULES.map((module) => (
+                        <li key={module.code}>
+                            <i className={`fa-solid ${module.icon}`} aria-hidden="true" /> {t(module.label)}
                         </li>
                     ))}
                 </ul>
@@ -133,7 +129,7 @@ const LoginPage: React.FC = () => {
             <main className="bansi-login-panel">
                 <form className="bansi-login-card" onSubmit={handleLogin} aria-busy={loading}>
                     <span className="bansi-login-avatar">
-                        <img src="/assets/img/logo/logo.png" alt="PL Lao Development" />
+                        <img src={BRAND.logo} alt={BRAND.name} />
                     </span>
                     <h1>{t('login.welcome')}</h1>
                     <p className="bansi-login-subtitle">{t('login.subtitle')}</p>
@@ -214,7 +210,7 @@ const LoginPage: React.FC = () => {
                 </form>
 
                 <footer className="bansi-login-footer">
-                    PL Lao Development &copy; {now.getFullYear()} · v2.0
+                    {BRAND.name} &copy; {now.getFullYear()} · v2.0
                 </footer>
             </main>
 

@@ -29,7 +29,7 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const t = useT();
   const hrPays = useHrPays();
   const { monthName } = useDateNames();
-  const state = payrollState(run.status);
+  const state = payrollState(run.status, hrPays);
   const paid = state.key === 'paid';
   const cycle = cycleOfPeriod(run.period, 0, run);
   const deductions = employeeDeductions(run);
@@ -55,7 +55,7 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
       <span className="pay-book-foot">
         {paid
           ? <><i className="fa-solid fa-calendar-check" /> {moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <> · {accountText(run.account)}</>}</>
-          : Number(run.status) === SUBMITTED
+          : Number(run.status) === SUBMITTED && !hrPays
             ? <><i className="fa-solid fa-building-columns" /> {t('paySubmittedHrHint')}</>
             : <><i className="fa-solid fa-hand-pointer" /> {t(hrPays ? 'payOpenToPayHr' : 'payOpenToPay')}</>}
       </span>
@@ -213,7 +213,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                     </tr>
                   );
                 }
-                const state = payrollState(run.status);
+                const state = payrollState(run.status, hrPays);
                 const deductions = employeeDeductions(run);
                 return (
                   <tr key={cell.period} className="is-click" onClick={() => onOpen(run._uuid)}>
@@ -234,7 +234,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                     <td>
                       {state.key === 'paid'
                         ? <>{moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <small>{accountText(run.account)}</small>}</>
-                        : state.key === 'submitted'
+                        : state.key === 'submitted' && !hrPays
                           ? <span className="pay-yr-muted"><i className="fa-solid fa-building-columns" /> {t('advWaitAccounting')}</span>
                           : <span className="pay-yr-muted"><i className="fa-solid fa-hand-pointer" /> {t(hrPays ? 'payOpenToPayHr' : 'payOpenToPay')}</span>}
                     </td>

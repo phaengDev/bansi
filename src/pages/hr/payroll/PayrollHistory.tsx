@@ -1,11 +1,11 @@
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { useDateNames } from '../../../utils/dateNames';
-import { PAID, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, kip, type Payroll } from './payrollApi';
+import { PAID, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, kip, type Payroll } from './payrollApi';
 
 /**
- * ປະຫວັດການຈ່າຍເງິນເດືອນຂອງປີ (ຈ່າຍແລ້ວເທົ່ານັ້ນ, ໃໝ່ສຸດກ່ອນ) — ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ ໃຊ້ເປັນຫຼັກຖານການຈ່າຍແທນລາຍຈ່າຍ.
- * ກົດແຖວ = ເປີດໃບເງິນເດືອນ (ລາຍຄົນ, ສະລິບ, Excel)
+ * ປະຫວັດການຈ່າຍເງິນເດືອນຂອງປີ (ຈ່າຍແລ້ວເທົ່ານັ້ນ, ໃໝ່ສຸດກ່ອນ) — ໃຊ້ຮ່ວມ: ໜ້າຈ່າຍເງິນເດືອນຂອງບັນຊີ ແລະ ໜ້າເງິນເດືອນຂອງ HR
+ * ໃນບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (ບໍ່ມີບັນຊີທີ່ຈ່າຍ = ບໍ່ມີຖັນນັ້ນ). ກົດແຖວ = ເປີດໃບເງິນເດືອນ (ລາຍຄົນ, ສະລິບ, Excel)
  */
 const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number) => void }) => {
   const t = useT();
@@ -13,6 +13,8 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
   const paid = rows.filter((r) => Number(r.status) === PAID)
     .sort((a, b) => String(b.pay_date).localeCompare(String(a.pay_date)) || b.period.localeCompare(a.period));
   const sum = (pick: (r: Payroll) => number) => paid.reduce((n, r) => n + (Number(pick(r)) || 0), 0);
+
+  const hasAccount = paid.some((r) => r.account);
 
   if (!paid.length) return <div className="acc-class-empty"><i className="fa-solid fa-clock-rotate-left" /><p>{t('payHistNone')}</p></div>;
   return (
@@ -28,7 +30,8 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
                 <th>{t('payGross')}</th>
                 <th>{t('payDeductionTotal')}</th>
                 <th>{t('payNet')}</th>
-                <th>{t('payHistBy')}</th>
+                {hasAccount && <th className="is-text">{t('payHistAccount')}</th>}
+                <th className="is-text">{t('payHistBy')}</th>
               </tr>
             </thead>
             <tbody>
@@ -43,7 +46,8 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
                     <td>{kip(r.total_gross)}</td>
                     <td className="is-minus">{deductions ? `−${kip(deductions)}` : '0'}</td>
                     <td className="is-net">₭ {kip(r.total_net)}</td>
-                    <td>{r.paid_by ?? '—'}{r.paidAt && <small>{moment(r.paidAt).format('DD/MM/YYYY HH:mm')}</small>}</td>
+                    {hasAccount && <td className="is-text">{accountText(r.account) || '—'}</td>}
+                    <td className="is-text">{r.paid_by ?? '—'}{r.paidAt && <small>{moment(r.paidAt).format('DD/MM/YYYY HH:mm')}</small>}</td>
                   </tr>
                 );
               })}
@@ -54,7 +58,7 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
                 <td>{kip(sum((r) => r.total_gross))}</td>
                 <td className="is-minus">−{kip(sum(employeeDeductions))}</td>
                 <td className="is-net">₭ {kip(sum((r) => r.total_net))}</td>
-                <td />
+                <td colSpan={hasAccount ? 2 : 1} />
               </tr>
             </tfoot>
           </table>

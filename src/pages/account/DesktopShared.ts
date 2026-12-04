@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountMenu } from './accountMenus';
-import { useHrPending } from '../hr/hrPending';
 import { useIsTablet } from '../../utils/hook/useMediaQuery';
 import { type LangCode } from '../../context/LanguageContext';
 import type { AppWindowHandle } from '../../components/Elements/AppWindow';
@@ -292,6 +291,13 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 export const menuGroupOf = (path: string): MenuGroupKey => MENU_GROUPS.find((group) => group.match(path))!.key;
 export const menuGroupByKey = (key: MenuGroupKey): MenuGroup => MENU_GROUPS.find((group) => group.key === key)!;
 const groupOfShortcut = (id: ShortcutId) => menuGroupOf(shortcuts.find((shortcut) => shortcut.id === id)?.path ?? '');
+/** ເມນູພື້ນຖານທີ່ທຸກບໍລິສັດມີ (ບໍ່ຢູ່ໃນໂມດູນໃດ — MODULES ຂອງ api) — ບໍ່ນັບເປັນໂມດູນ */
+const BASE_MENUS: ShortcutId[] = ['settings', 'hr', 'calendar'];
+/** ເຫັນໂມດູນດຽວ = ທຸກໄອຄອນຢູ່ພື້ນທີ່ດຽວກັນ ບໍ່ມີກອບ (ກັບຄືນກຸ່ມນັ້ນ); 2 ໂມດູນຂຶ້ນໄປ = null ແຍກກອບຕາມກຸ່ມ */
+const soleGroupOf = (menuIds: ShortcutId[]): MenuGroupKey | null => {
+  const groups = new Set(menuIds.filter((id) => !BASE_MENUS.includes(id)).map(groupOfShortcut));
+  return groups.size > 1 ? null : [...groups][0] ?? 'other';
+};
 const isGroupKey = (value: unknown): value is MenuGroupKey => MENU_GROUPS.some((group) => group.key === value);
 
 /**
@@ -322,6 +328,7 @@ const FOLDERS_STORAGE_KEY = 'accountDesktopFolders';
 /** ກອບກຸ່ມທີ່ຜູ້ໃຊ້ປິດໄວ້ (ຄລິກຂວາ → ປິດກຸ່ມ) — ໄປຢູ່ເປັນປຸ່ມໃນ taskbar ທາງຊ້າຍ ກົດແລ້ວກັບມາ */
 const CLOSED_SECTIONS_STORAGE_KEY = 'accountDesktopClosedSections';
 const FOLDER_ID_PREFIX = 'folder-';
+const makeFolderId = () => `${FOLDER_ID_PREFIX}${Date.now()}`;
 
 export const isFolderId = (id: string) => id.startsWith(FOLDER_ID_PREFIX);
 
@@ -440,16 +447,16 @@ const withoutCells = (cells: Cells, ...ids: string[]): Cells =>
  * ສິ່ງທີ່ຢູ່ເທິງ desktop ຕາມລຳດັບເມນູ — ກຸ່ມຢູ່ບ່ອນຂອງສະມາຊິກທຳອິດ ແລະ ຢູ່ໃນກອບທີ່ສ້າງມັນ.
  * ເມນູທີ່ຜູ້ໃຊ້ບໍ່ເຫັນ (ບໍ່ມີໃນ `menuIds`) ບໍ່ສະແດງ ແຕ່ຍັງຢູ່ໃນກຸ່ມທີ່ບັນທຶກໄວ້
  */
-const listItems = (menuIds: ShortcutId[], folders: DesktopFolder[]): Omit<DesktopItem, 'position'>[] => {
+const listItems = (menuIds: ShortcutId[], folders: DesktopFolder[], sole: MenuGroupKey | null): Omit<DesktopItem, 'position'>[] => {
   const placed = new Set<string>();
   return menuIds.flatMap<Omit<DesktopItem, 'position'>>((id) => {
     const folder = folders.find((item) => item.items.includes(id));
-    if (!folder) return [{ id, section: groupOfShortcut(id) }];
+    if (!folder) return [{ id, section: sole ?? groupOfShortcut(id) }];
     if (placed.has(folder.id)) return [];
     placed.add(folder.id);
     return [{
       id: folder.id,
-      section: folder.section ?? groupOfShortcut(id),
+      section: sole ?? folder.section ?? groupOfShortcut(id),
       folder: { ...folder, items: folder.items.filter((member) => menuIds.includes(member)) },
     }];
   });
@@ -567,6 +574,10 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   /** ພື້ນທີ່ວາງໄອຄອນ — ຄາດຄະເນໄວ້ກ່ອນ ແລ້ວ <DesktopMenu> ວັດແທ້ສົ່ງມາທັບຕອນ mount/ປ່ຽນຂະໜາດ */
   const [area, setArea] = useState<DesktopArea>(estimateArea);
   const grid = useIsTablet() ? COMPACT_GRID : WIDE_GRID;
+  const sole = soleGroupOf(menuIds);
+  const sectionOf = (id: ShortcutId) => sole ?? groupOfShortcut(id);
+  /** ບໍ່ມີກອບ = ບໍ່ມີກອບທີ່ປິດໄວ້ */
+  const hiddenSections = sole ? [] : closedSections;
 
   useEffect(() => {
     localStorage.setItem(CELLS_STORAGE_KEY, JSON.stringify(layout.cells));
@@ -582,7 +593,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
 
   /** ກອບທີ່ປິດໄວ້ບໍ່ຖືກຈັດວາງ — ກອບອື່ນເລື່ອນມາແທນບ່ອນ */
   const place = (current: DesktopLayout) =>
-    placeLayout(listItems(menuIds, current.folders).filter((item) => !closedSections.includes(item.section)), current.cells, area, grid);
+    placeLayout(listItems(menuIds, current.folders, sole).filter((item) => !hiddenSections.includes(item.section)), current.cells, area, grid);
   /** ປັກຊ່ອງຂອງທຸກອັນທີ່ເຫັນຢູ່ — ບວກຊ່ອງທີ່ເກັບໄວ້ຂອງອັນທີ່ບໍ່ເຫັນ (ກອບທີ່ປິດ) ບໍ່ໃຫ້ຫາຍ */
   const pinnedCells = (current: DesktopLayout, placement: Placement): Cells => ({ ...current.cells, ...placement.cellOf });
 
@@ -620,7 +631,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
    * ປັກຊ່ອງຂອງທຸກອັນໄວ້ກ່ອນ — ຈຳນວນປ່ຽນ ອັນທີ່ບໍ່ກ່ຽວຂ້ອງຈະບໍ່ເລື່ອນໜີຈາກບ່ອນເກົ່າ
    */
   const dropItem = (id: string, targetId: string | null) => {
-    const newFolderId = `${FOLDER_ID_PREFIX}${Date.now()}`;
+    const newFolderId = makeFolderId();
 
     setLayout((current) => {
       const placement = place(current);
@@ -664,7 +675,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       const folder = current.folders.find((item) => item.id === folderId);
       if (!folder) return current;
       const placement = place(current);
-      const cells: Cells = { ...pinnedCells(current, placement), [id]: cellNear(placement, groupOfShortcut(id), position, id) };
+      const cells: Cells = { ...pinnedCells(current, placement), [id]: cellNear(placement, sectionOf(id), position, id) };
       const remaining = folder.items.filter((member) => member !== id);
       const drag = { id, position };
 
@@ -677,7 +688,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       }
 
       const folderSection = placement.items.find((item) => item.id === folderId)?.section;
-      const keepsCell = remaining.length === 1 && groupOfShortcut(remaining[0]) === folderSection && cells[folderId];
+      const keepsCell = remaining.length === 1 && sectionOf(remaining[0]) === folderSection && cells[folderId];
       return {
         cells: { ...withoutCells(cells, folderId), ...(keepsCell ? { [remaining[0]]: cells[folderId] } : {}) },
         drag,
@@ -720,8 +731,8 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
    * ກອບທີ່ປິດໄວ້ ຕາມລຳດັບທີ່ປິດ (ອັນສຸດທ້າຍ = ຫາກໍ່ປິດ) ແລະ ເມນູທີ່ຢູ່ໃນມັນ (ລວມສະມາຊິກຂອງກຸ່ມໄອຄອນ) —
    * ກອບທີ່ບໍ່ມີເມນູໃຫ້ເຫັນ ບໍ່ນັບ
    */
-  const allItems = listItems(menuIds, layout.folders);
-  const closed = closedSections.flatMap((key) => {
+  const allItems = listItems(menuIds, layout.folders, sole);
+  const closed = hiddenSections.flatMap((key) => {
     const group = menuGroupByKey(key);
     const ids = allItems
       .filter((item) => item.section === group.key)
@@ -731,6 +742,8 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   return {
     items: drag ? placement.items.map((item) => (item.id === drag.id ? { ...item, position: drag.position } : item)) : placement.items,
     sections: placement.sections,
+    /** ມີກອບອ້ອມກຸ່ມ (2 ໂມດູນຂຶ້ນໄປ) */
+    framed: !sole,
     closed,
     closeSection,
     openSection,
@@ -774,24 +787,6 @@ export const usePopupWindow = () => {
   };
 
   return { windowRef, open, setOpen, minimized, setMinimized, show, toggleFromTaskbar };
-};
-
-/**
- * ຕົວເລກສີແດງຂອງເມນູ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ;
- * ການເຄື່ອນໄຫວ). ໂຫຼດຢູ່ <AccountShell> ບ່ອນດຽວ — ໄອຄອນເທິງ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar ໃຊ້ຮ່ວມກັນ.
- * ວຽກທີ່ລໍຖ້າບັນຊີ ຢູ່ກ່ອງເຫຼືອງໃນພາບລວມຂອງ desktop (AccountingDeskCards).
- * ຂອງຂ້ອຍ (ລໍອະນຸມັດ / ແຈ້ງເຕືອນ) ບອກຢູ່ປຸ່ມ "ຂອງຂ້ອຍ" ໃນ taskbar (MySpaceTray)
- */
-export const useMenuBadges = () => {
-  const pending = useHrPending();
-  return (id: ShortcutId) => {
-    if (!pending) return 0;
-    if (id === 'attendance') return pending.leave + pending.correction;
-    // ເງິນເດືອນ = ເບີກເງິນລໍຖ້າ HR ອະນຸມັດ (ການຈ່າຍເປັນວຽກຂອງບັນຊີ)
-    if (id === 'payroll') return pending.advance;
-    if (id === 'movements') return pending.movement ?? 0;
-    return 0;
-  };
 };
 
 /** What DesktopMenu (and any other `life/*` page) reads via useOutletContext() from <LifeShell>. */

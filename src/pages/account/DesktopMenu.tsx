@@ -3,8 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { useT } from '../../context/LanguageContext';
 import { isFolderId, menuGroupByKey, type DesktopFolder, type LifeOutletContext, type MenuGroupKey, type ShortcutId } from './DesktopShared';
 import type { AccountMenu } from './accountMenus';
-import DesktopGlance, { useGlanceHidden } from './DesktopGlance';
-import { useAccountingPending } from './accountingPending';
+import DesktopGlance, { hasGlance, useGlanceHidden } from './DesktopGlance';
 import ContextMenu from './ContextMenu';
 import FullscreenToggle from './FullscreenToggle';
 
@@ -49,9 +48,8 @@ const dropTargetAt = (x: number, y: number, draggedId: string, attribute: 'dropI
 const AccountDesktopMenu: React.FC = () => {
   const { openShortcut, desktopLayout, menus, openWindows, badgeOf } = useOutletContext<LifeOutletContext>();
   const [glanceHidden, setGlanceHidden] = useGlanceHidden();
-  /** ວຽກທີ່ລໍຖ້າບັນຊີ — ເຊື່ອງພາບລວມໄວ້ ກໍ່ຍັງເຫັນຈຳນວນຢູ່ປຸ່ມ */
-  const deskWaiting = useAccountingPending()?.counts.total ?? 0;
-  const { items, sections, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection } = desktopLayout;
+  const glance = hasGlance(menus);
+  const { items, sections, framed, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection } = desktopLayout;
   const t = useT();
   const containerRef = useRef<HTMLElement>(null);
   const folderPanelRef = useRef<HTMLElement>(null);
@@ -238,6 +236,7 @@ const AccountDesktopMenu: React.FC = () => {
 
   /** ຄລິກຂວາໃນກອບໃດ (ພື້ນກອບ ຫຼື ໄອຄອນໃນມັນ) = ເມນູຂອງກອບນັ້ນ; ນອກກອບ = ເມນູປົກກະຕິຂອງ browser */
   const openGroupMenu = (event: React.MouseEvent<HTMLElement>) => {
+    if (!framed) return;
     const container = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - container.left + event.currentTarget.scrollLeft;
     const y = event.clientY - container.top + event.currentTarget.scrollTop;
@@ -272,22 +271,21 @@ const AccountDesktopMenu: React.FC = () => {
     <>
       <FullscreenToggle />
       {/* ພາບລວມຢູ່ຂວາ — ຕອນສະແດງ ພື້ນທີ່ວາງໄອຄອນແຄບລົງ (has-glance) ບໍ່ໃຫ້ໄອຄອນໄປຢູ່ກ້ອງມັນ */}
-      {glanceHidden ? (
+      {glance && (glanceHidden ? (
         <button type="button" className="acc-glance-pill" onClick={() => setGlanceHidden(false)}>
           <i className="fa-solid fa-chart-simple" /> {t('glanceShow')}
-          {deskWaiting > 0 && <em className="acc-glance-pill-count" title={t('deskTitle')}>{deskWaiting}</em>}
         </button>
       ) : (
         <DesktopGlance menus={menus} openShortcut={openShortcut} openWindows={openWindows} onHide={() => setGlanceHidden(true)} />
-      )}
+      ))}
       <nav
         ref={containerRef}
-        className={`life-desktop-shortcuts${glanceHidden ? '' : ' has-glance'}${settled ? ' is-settled' : ''}`}
+        className={`life-desktop-shortcuts${glance && !glanceHidden ? ' has-glance' : ''}${settled ? ' is-settled' : ''}`}
         aria-label={t('lifeShortcutsAriaLabel')}
         onContextMenu={openGroupMenu}
       >
-        {/* ກອບຂອງແຕ່ລະກຸ່ມເມນູ — ຢູ່ຫຼັງໄອຄອນ, ບໍ່ຮັບການຄລິກ (ລາກ/ຄລິກໄອຄອນຄືເກົ່າ) */}
-        {sections.map((section, index) => (
+        {/* ກອບຂອງແຕ່ລະກຸ່ມເມນູ — ຢູ່ຫຼັງໄອຄອນ, ບໍ່ຮັບການຄລິກ (ລາກ/ຄລິກໄອຄອນຄືເກົ່າ); ໂມດູນດຽວ = ບໍ່ມີກອບ */}
+        {framed && sections.map((section, index) => (
           <div
             key={section.key}
             className={`life-desktop-section is-${section.key}${groupMenu?.key === section.key ? ' is-context' : ''}`}

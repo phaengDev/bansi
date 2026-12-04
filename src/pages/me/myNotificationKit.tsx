@@ -3,7 +3,7 @@ import { putApi } from '../../utils/configApi';
 import { markReadLocally, refreshMyInbox } from './meInbox';
 import { idOf, type MyIntent, type MyNotification, type MyOpen } from './meApi';
 import { openCreditApplication } from '../credit/creditNav';
-import { openAccountingDesk, type DeskTab } from '../account/accountingPending';
+import { ADVANCE_PAY_PAGE, SALARY_PAY_PAGE, refreshAccountingPending } from '../account/accountingPending';
 import { openWindowPage } from '../account/windowMemory';
 
 /** ໄອຄອນ + ສີ ຕາມປະເພດແຈ້ງເຕືອນ (type ຈາກ notify() ຂອງ backend) */
@@ -27,10 +27,9 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
 const metaOf = (type: string) => TYPE_META[type] ?? { icon: 'fa-bell', tone: 'is-slate' };
 
 const CREDIT_APP = 'credit-app';
-/** ໜ້າຕ່າງນອກພື້ນທີ່ຂອງຂ້ອຍ: ກ່ອງ "ລໍຖ້າບັນຊີ" ແລະ ໜ້າຕ່າງເງິນເດືອນຂອງ HR */
-const ACCOUNTING_DESK = 'accounting-desk';
+/** ໜ້າຕ່າງນອກພື້ນທີ່ຂອງຂ້ອຍ: ບັນທຶກບັນຊີປະຈຳວັນ (ວຽກຈາກ HR) ແລະ ໜ້າຕ່າງເງິນເດືອນຂອງ HR */
+const ACCOUNTING = 'accounting-window';
 const HR_PAYROLL = 'hr-payroll-window';
-const DESK_TABS: Record<string, DeskTab> = { payroll: 'payroll', advance: 'advance', repay: 'repay' };
 
 /** ແຈ້ງເຕືອນ → ໜ້າຂອງພື້ນທີ່ຂອງຂ້ອຍທີ່ກ່ຽວຂ້ອງ (ref = "<ປະເພດ>:<id>…"); null = ອ່ານຢ່າງດຽວ (ເຊັ່ນ ແຈ້ງການ) */
 export const notificationTarget = (n: MyNotification): { key: string; intent?: MyIntent } | null => {
@@ -49,8 +48,8 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'wish': return { key: 'team' };
     // ຄຳຮ້ອງຂໍກູ້ລໍທ່ານພິຈາລະນາ → ໜ້າຕ່າງ ຄຳຮ້ອງຂໍກູ້ (ບໍ່ແມ່ນໜ້າຂອງຂ້ອຍ)
     case 'credit-app': return Number(a) > 0 ? { key: CREDIT_APP, intent: { action: 'open', id: Number(a) } } : null;
-    // HR ສົ່ງມາ → ກ່ອງ "ລໍຖ້າບັນຊີ" (acct:<payroll|advance|repay>:<id>)
-    case 'acct': return { key: ACCOUNTING_DESK, intent: { action: 'tab', tab: DESK_TABS[a] ?? 'payroll' } };
+    // HR ສົ່ງມາ → ໜ້າຈ່າຍເງິນເດືອນ / ເງິນເບີກ ຂອງບັນຊີ (acct:<payroll|advance|repay>:<id>)
+    case 'acct': return { key: ACCOUNTING, intent: { action: 'tab', tab: a === 'advance' || a === 'repay' ? ADVANCE_PAY_PAGE : SALARY_PAY_PAGE } };
     // ບັນຊີຈ່າຍ / ສົ່ງຄືນ / ຢືນຢັນ → ໜ້າຕ່າງເງິນເດືອນຂອງ HR
     case 'hr-payroll': return { key: HR_PAYROLL, intent: { action: 'tab', tab: 'runs' } };
     case 'hr-advance': return { key: HR_PAYROLL, intent: { action: 'tab', tab: 'advances' } };
@@ -68,7 +67,10 @@ export const openNotification = (n: MyNotification, onOpen: MyOpen) => {
   const target = notificationTarget(n);
   const tab = target?.intent?.action === 'tab' ? String(target.intent.tab) : '';
   if (target?.key === CREDIT_APP) openCreditApplication(target.intent?.action === 'open' ? Number(target.intent.id) : 0);
-  else if (target?.key === ACCOUNTING_DESK) openAccountingDesk((tab || 'payroll') as DeskTab);
+  else if (target?.key === ACCOUNTING) {
+    refreshAccountingPending();
+    openWindowPage('journal', tab);
+  }
   else if (target?.key === HR_PAYROLL) openWindowPage('payroll', tab || 'runs');
   else if (target) onOpen(target.key, target.intent);
 };
