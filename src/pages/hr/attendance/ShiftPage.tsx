@@ -73,8 +73,10 @@ const ShiftPage = () => {
               meta={
                 <>
                   <MetaChip icon="fa-clock">{workHours(r.work_start, r.work_end, r.break_start, r.break_end, true)} {t('hrCompanyHoursPerDay')}</MetaChip>
-                  <MetaChip icon="fa-mug-hot" tone={r.days_off ? 'violet' : undefined}>
-                    {r.days_off ? daysOffText(r.days_off, t) || t('brNoDayOff') : t('shDaysOffFollow')}
+                  <MetaChip icon={r.weekly_off ? 'fa-shuffle' : 'fa-mug-hot'} tone={r.days_off ? 'violet' : undefined}>
+                    {r.weekly_off
+                      ? t('shRotatingChip').replace('{n}', String(r.weekly_off))
+                      : r.days_off ? daysOffText(r.days_off, t) || t('brNoDayOff') : t('shDaysOffFollow')}
                   </MetaChip>
                   {r.allowance > 0 && <MetaChip icon="fa-coins" tone="gold">{kip(r.allowance)} ₭ / {t('shDay')}</MetaChip>}
                   <MetaChip icon="fa-users" tone="green">{r.staff ?? 0} {t('hrPeople')}</MetaChip>

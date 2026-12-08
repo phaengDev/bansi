@@ -52,6 +52,8 @@ export type BranchOption = { _uuid: number; branch_code: string; name: string; s
 export type ShiftOption = {
   _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string;
   break_start: string | null; break_end: string | null; days_off: number[] | null; allowance: number; overnight: boolean; status: number;
+  /** ພັກໝູນ: ມື້ພັກຕໍ່ອາທິດ ທີ່ໝາຍໃນຕາຕະລາງກະ (null = ບໍ່ແມ່ນກະພັກໝູນ) */
+  weekly_off?: number | null;
 };
 /** ພະນັກງານທີ່ເຮັດວຽກຢູ່ — user_id = ບັນຊີຜູ້ໃຊ້ທີ່ຜູກແລ້ວ (null = ຍັງບໍ່ມີ) */
 export type EmployeeOption = {

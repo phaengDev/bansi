@@ -359,3 +359,93 @@
   .hr-work-setup-row { flex-wrap: wrap; }
   .hr-work-setup-row .hr-work-setup-go { width: 100%; justify-content: center; }
 }
+
+// ---- ຕົວນັບຂອງຕາຕະລາງກະ: ຖັນມື້ພັກຕໍ່ອາທິດ + ແຖວລຸ່ມ ຈຳນວນຄົນຕໍ່ມື້ ----
+.sh-grid {
+  thead th.sh-week-col {
+    min-width: 38px;
+    color: #a8620a;
+    background: #fbf4e8;
+    box-shadow: inset 1px 0 0 #efdcbc, inset -1px 0 0 #efdcbc;
+
+    b { color: #a8620a; font-size: 11px; }
+  }
+
+  td.sh-week-cell { box-shadow: inset 1px 0 0 #efdcbc, inset -1px 0 0 #efdcbc; }
+
+  tfoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+
+    td {
+      padding: 3px 1px;
+      background: #f7f9fb;
+      border-bottom: 0;
+    }
+
+    tr.is-first td { box-shadow: inset 0 2px 0 #dfe6ec; }
+    tr.is-first td.sh-week-cell { box-shadow: inset 0 2px 0 #dfe6ec, inset 1px 0 0 #efdcbc, inset -1px 0 0 #efdcbc; }
+    tr.is-off td { background: #fbf4e8; }
+    .att-grid-person { z-index: 3; padding: 3px 10px; background: #f7f9fb; }
+    tr.is-off .att-grid-person { background: #fbf4e8; }
+  }
+
+  tbody tr:hover td.sh-week-cell { background: #f6faff; }
+}
+
+.sh-week-cell {
+  min-width: 38px;
+  color: #7b8a97;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  small { font-size: 10px; font-weight: 700; opacity: 0.75; }
+  > span { display: inline-block; padding: 2px 6px; border-radius: 7px; }
+
+  &.is-ok { color: #0e7a52; }
+  &.is-short > span,
+  &.is-short:is(span) { color: #a8620a; background: #fff1d6; }
+  &.is-over > span,
+  &.is-over:is(span) { color: #c4343a; background: #fdecec; }
+  &.is-partial,
+  &.is-plain { color: #5b6f80; }
+}
+
+.sh-grid tfoot .sh-week-cell.is-short { color: #c4343a; }
+
+.sh-legend-week { display: inline-block; padding: 2px 6px; border-radius: 7px; }
+
+.sh-foot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #14314d;
+  font-size: 12px;
+  font-weight: 700;
+
+  > i { width: 22px; text-align: center; }
+}
+
+.sh-foot-cell {
+  color: #14314d;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sh-grid tfoot tr.is-off .sh-foot-cell { color: #a8620a; }
+
+.sh-rotating-note {
+  margin: 0;
+  padding: 8px 12px;
+  color: #7a4a06;
+  background: #fbf4e8;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+
+  i { margin-right: 6px; }
+}

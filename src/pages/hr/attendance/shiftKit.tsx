@@ -24,7 +24,7 @@ export const ShiftChip = ({ shift, solid = true, title }: { shift: Pick<ShiftOpt
   <span className={`sh-chip${solid ? ' is-solid' : ''}`} style={shiftStyle(shift)} title={title}>{shift.code}</span>
 );
 
-/** POST /shift/roster — ຕາຕະລາງກະຂອງຊ່ວງ (ລຽງຕາມ days) */
+/** POST /shift/roster — ຕາຕະລາງກະຂອງຊ່ວງ (ລຽງຕາມ days); shifts[].weekly_off = ເປົ້າໝາຍມື້ພັກຕໍ່ອາທິດຂອງກະພັກໝູນ */
 export type RosterData = {
   start: string;
   end: string;
@@ -45,6 +45,8 @@ export type RosterData = {
     workdays: boolean[];
     /** ມາຈາກຕາຕະລາງກະ (ບໍ່ແມ່ນກະປະຈຳ / ເວລາປົກກະຕິ) */
     rostered: boolean[];
+    /** ເຮັດວຽກບໍ່ ຖ້າບໍ່ມີຕາຕະລາງ (ທາສີ "ຕາມປົກກະຕິ") — API ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+    base_workdays?: boolean[];
   }[];
 };
 

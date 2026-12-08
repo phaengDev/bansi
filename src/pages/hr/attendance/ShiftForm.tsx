@@ -5,15 +5,20 @@ import { InputField } from '../../../utils/inputFields';
 import { createModel, requiredField } from '../../../utils/validate';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
-import { ChoiceTiles, FormStep, SettingModal } from '../../account/setting/settingKit';
+import { ChoiceTiles, FormStep, PickerField, SettingModal } from '../../account/setting/settingKit';
 import { runSave, saveSetting } from '../../account/setting/settingApi';
 import { kipFormatter } from '../payroll/payrollApi';
 import { workHours } from '../hrApi';
 import { WeekDays, WorkTimeFields, toHHmm, toTime, toggleDayOff } from '../workTimeKit';
 import { DEFAULT_SHIFT_COLOR, SHIFT_COLORS, ShiftChip, type Shift } from './shiftKit';
 
+/** ວັນພັກຂອງກະ: 0 ຕາມສາຂາ/ບໍລິສັດ, 1 ວັນພັກປະຈຳອາທິດຂອງກະເອງ, 2 ພັກໝູນ N ມື້/ອາທິດ ຕາມຕາຕະລາງກະ */
+type DaysOffMode = 0 | 1 | 2;
+const WEEKLY_OFF_CHOICES = [1, 2, 3, 4, 5, 6];
+
 /**
- * ຟອມກະ (3 ຂັ້ນ) — 1 ລະຫັດ + ຊື່ + ສີ, 2 ເວລາ (ຂ້າມທ່ຽງຄືນໄດ້) + ເວລາພັກ + ວັນພັກປະຈຳອາທິດ, 3 ເງິນອຸດໜູນຕໍ່ມື້
+ * ຟອມກະ (3 ຂັ້ນ) — 1 ລະຫັດ + ຊື່ + ສີ, 2 ເວລາ (ຂ້າມທ່ຽງຄືນໄດ້) + ເວລາພັກ + ວັນພັກ (ຕາມບໍລິສັດ / ປະຈຳອາທິດ / ພັກໝູນ),
+ * 3 ເງິນອຸດໜູນຕໍ່ມື້
  */
 const ShiftForm = ({ data, count, onClose, onSaved }: {
   data: Shift | null;
@@ -27,7 +32,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [color, setColor] = useState(data?.color || SHIFT_COLORS[count % SHIFT_COLORS.length] || DEFAULT_SHIFT_COLOR);
   const [rest, setRest] = useState(!!data?.break_start && !!data?.break_end);
-  const [customDays, setCustomDays] = useState(!!data && data.days_off !== null);
+  const [offMode, setOffMode] = useState<DaysOffMode>(data?.weekly_off ? 2 : data && data.days_off !== null ? 1 : 0);
   const [daysOff, setDaysOff] = useState<number[]>(data?.days_off ?? [0]);
   const [inputs, setInputs] = useState<any>({
     code: data?.code ?? '',
@@ -37,6 +42,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
     break_start: toTime(data?.break_start, '12:00'),
     break_end: toTime(data?.break_end, '13:00'),
     allowance: data?.allowance ?? 0,
+    weekly_off: data?.weekly_off ?? 2,
   });
   const model = createModel<any>({
     code: requiredField(t('inputRequired'), 'string'),
@@ -67,8 +73,9 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
       work_end: end,
       break_start: breakStart,
       break_end: breakEnd,
-      own_days_off: customDays ? 1 : 0,
+      own_days_off: offMode,
       days_off: daysOff.join(','),
+      weekly_off: offMode === 2 ? Number(inputs.weekly_off) : null,
       allowance: Math.max(0, Math.round(Number(inputs.allowance) || 0)),
       ...(data ? {} : { status: 1, sort: count + 1 }),
     };
@@ -113,20 +120,31 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
               <i className="fa-solid fa-moon" /> {t('shOvernightNote').replace('{start}', start).replace('{end}', end)}
             </p>
           )}
-          <ChoiceTiles<number>
+          <ChoiceTiles<DaysOffMode>
             className="is-wide"
             label={t('hrCompanyDaysOff')}
-            value={customDays ? 1 : 0}
-            onChange={(value) => setCustomDays(value === 1)}
+            value={offMode}
+            onChange={setOffMode}
             options={[
               { value: 0, label: t('shDaysOffFollow'), icon: 'fa-building', hint: t('shDaysOffFollowHint') },
               { value: 1, label: t('shDaysOffOwn'), icon: 'fa-calendar-week', hint: t('shDaysOffOwnHint') },
+              { value: 2, label: t('shDaysOffRotating'), icon: 'fa-shuffle', hint: t('shDaysOffRotatingHint') },
             ]}
           />
-          {customDays && (
+          {offMode === 1 && (
             <div className="is-wide">
               <WeekDays daysOff={daysOff} onToggle={toggleDay} />
             </div>
+          )}
+          {offMode === 2 && (
+            <>
+              <PickerField name="weekly_off" label={t('shWeeklyOff')} searchable={false} cleanable={false}
+                data={WEEKLY_OFF_CHOICES.map((n) => ({ label: `${n} ${t('shDaysPerWeek')}`, value: n }))}
+              />
+              <p className="is-wide hr-note sh-rotating-note">
+                <i className="fa-solid fa-shuffle" /> {t('shRotatingNote').replace('{n}', String(inputs.weekly_off))}
+              </p>
+            </>
           )}
         </FormStep>
 
