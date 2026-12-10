@@ -59,21 +59,25 @@ export const quoteTemplate = (opts: {
   const headStyle = { font: font({ bold: true, color: { rgb: '14314D' } }), fill: { fgColor: { rgb: 'E8F1F8' } }, alignment: center, border: box };
   head.forEach((text, i) => put(`${'ABCDEF'[i]}11`, { v: text, s: headStyle }));
   const money = '#,##0';
+  const right = { horizontal: 'right', vertical: 'center' };
   for (let i = 0; i < ITEM_ROWS; i += 1) {
     const r = 12 + i;
     put(`A${r}`, { v: i + 1, s: { font: font(), alignment: center, border: box } });
     put(`B${r}`, { v: '', s: { font: font(), border: box } });
     put(`C${r}`, { v: '', s: { font: font(), alignment: center, border: box } });
     put(`D${r}`, { v: '', s: { font: font(), alignment: center, border: box } });
-    put(`E${r}`, { v: '', z: money, s: { font: font(), border: box, numFmt: money } });
+    put(`E${r}`, { v: '', z: money, s: { font: font(), alignment: right, border: box, numFmt: money } });
     // ແຖວທີ່ຍັງບໍ່ໄດ້ຂຽນ = ວ່າງ. ຕາຕະລາງຄິດໄລ່ທຸກທາງຂອງ IF ແລະ ຊ່ອງວ່າງ × ຊ່ອງວ່າງ = #VALUE! → ຄູນຜ່ານ SUM (ຊ່ອງວ່າງ = 0)
     const product = `SUM(C${r})*SUM(E${r})`;
-    put(`F${r}`, { f: `IF(${product}=0,"",${product})`, z: money, s: { font: font(), border: box, numFmt: money } });
+    put(`F${r}`, { f: `IF(${product}=0,"",${product})`, z: money, s: { font: font(), alignment: right, border: box, numFmt: money } });
   }
   const totalRow = 12 + ITEM_ROWS;
   put(`A${totalRow}`, { v: 'ລວມທັງໝົດ (Total)', s: { font: font({ bold: true }), alignment: { horizontal: 'right' }, border: box } });
   merge(`A${totalRow}`, `E${totalRow}`);
-  put(`F${totalRow}`, { f: `SUM(F12:F${totalRow - 1})`, z: money, s: { font: font({ bold: true }), fill: { fgColor: { rgb: 'F6F8FA' } }, border: box, numFmt: money } });
+  put(`F${totalRow}`, {
+    f: `SUM(F12:F${totalRow - 1})`, z: money,
+    s: { font: font({ bold: true }), fill: { fgColor: { rgb: 'F6F8FA' } }, alignment: right, border: box, numFmt: money },
+  });
 
   put(`A${totalRow + 2}`, { v: 'ເງື່ອນໄຂ / ໝາຍເຫດ:', s: label });
   put(`B${totalRow + 6}`, { v: 'ຜູ້ສະເໜີ (Proposed by)', s: { font: font({ bold: true }), alignment: center } });

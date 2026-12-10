@@ -5173,6 +5173,8 @@ export const laoDict = {
   crmEditingUnsaved: { la: 'ຍັງບໍ່ໄດ້ບັນທຶກ', en: 'Not saved yet', cn: '尚未保存' },
   crmImportExcel: { la: 'ນຳເຂົ້າ Excel', en: 'Import Excel', cn: '导入 Excel' },
   crmImportExcelHint: { la: 'ເປີດໄຟລ໌ .xlsx ຈາກເຄື່ອງ ມາແທນເນື້ອໃນປັດຈຸບັນ', en: 'Open an .xlsx file from your computer to replace the current content', cn: '从电脑打开 .xlsx 文件替换当前内容' },
+  crmPrintHint: { la: 'ພິມເນື້ອໃນ Excel ໃສ່ເຈ້ຍ A4 (ກວ້າງເກີນ = ພິມໜ້ານອນ / ຫຍໍ້ໃຫ້ພໍດີ) ຫຼື ບັນທຶກເປັນ PDF', en: 'Print the sheet on A4 (wide sheets print landscape / shrink to fit) or save as PDF', cn: '将表格打印到 A4（过宽自动横向/缩放），或另存为 PDF' },
+  crmNothingToPrint: { la: 'ແຜ່ນນີ້ຍັງບໍ່ມີເນື້ອໃນໃຫ້ພິມ', en: 'This sheet has nothing to print yet', cn: '此表格暂无可打印内容' },
   crmDownloadExcel: { la: 'ດາວໂຫຼດ Excel', en: 'Download Excel', cn: '下载 Excel' },
   crmOnlyXlsx: { la: 'ນຳເຂົ້າໄດ້ສະເພາະໄຟລ໌ Excel (.xlsx)', en: 'Only Excel (.xlsx) files can be imported', cn: '仅可导入 Excel (.xlsx) 文件' },
   crmLeaveUnsaved: { la: 'ມີສິ່ງທີ່ແກ້ແຕ່ຍັງບໍ່ບັນທຶກ — ອອກໂດຍບໍ່ບັນທຶກບໍ?', en: 'You have unsaved changes — leave without saving?', cn: '有未保存的修改——确定不保存就离开吗？' },

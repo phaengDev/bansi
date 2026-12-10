@@ -5,11 +5,14 @@ import { update as formatValue, type Cell, type Sheet } from '@fortune-sheet/cor
 import '@fortune-sheet/react/dist/index.css';
 import { transformExcelToFortune, transformFortuneToExcel } from '@corbe30/fortune-excel';
 import { useT } from '../../context/LanguageContext';
+import { printSheet } from './quotePrint';
 
-/** ສິ່ງທີ່ໜ້າເອກະສານເອີ້ນໃຊ້: ສົ່ງອອກເປັນ .xlsx (ຕອນບັນທຶກ / ດາວໂຫຼດ) ແລະ ນຳເຂົ້າໄຟລ໌ Excel ແທນເນື້ອໃນ */
+/** ສິ່ງທີ່ໜ້າເອກະສານເອີ້ນໃຊ້: ສົ່ງອອກເປັນ .xlsx (ຕອນບັນທຶກ / ດາວໂຫຼດ), ນຳເຂົ້າໄຟລ໌ Excel ແທນເນື້ອໃນ, ພິມ */
 export type QuoteSheetHandle = {
   toXlsx: () => Promise<Blob>;
   importFile: (file: File) => Promise<void>;
+  /** ພິມແຜ່ນທີ່ເປີດຢູ່ — false = ແຜ່ນເປົ່າ / ຍັງບໍ່ພ້ອມ */
+  print: () => boolean;
 };
 
 /** ເຄື່ອງມືຂອງແຖບເທິງ — ຕັດອັນທີ່ບໍ່ໃຊ້ໃນເອກະສານ (pivot, ຕົວກັ່ນ, ຮູບໜ້າຈໍ…) ອອກ ບໍ່ໃຫ້ແຖບຍາວເກີນ */
@@ -173,6 +176,7 @@ const QuoteSheet = forwardRef<QuoteSheetHandle, { source: Blob | null; editable:
       // ຕົວສົ່ງອອກໃຊ້ແຕ່ getAllSheets — ສົ່ງສຳເນົາທີ່ແກ້ປະເພດຕົວເລກແລ້ວ
       return transformFortuneToExcel({ current: { getAllSheets: () => api.getAllSheets().map(numericCells) } }, XLSX_TYPE, false);
     },
+    print: () => !!sheetRef.current && printSheet(sheetRef.current),
     importFile: async (file: File) => {
       const next = await parseXlsx(file);
       setSheets(next.length ? next : blankSheets());

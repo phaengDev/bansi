@@ -216,6 +216,9 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
       Notific.error('hrDownloadFailed');
     }
   };
+  const print = () => {
+    if (!sheetRef.current?.print()) Notific.warning('crmNothingToPrint');
+  };
   const remove = () => {
     if (!quote) return;
     Notific.confirm(`${t('crmDeleteConfirm')} ${quote.quote_no}?`, async () => {
@@ -260,6 +263,7 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
                 <i className="fa-solid fa-file-import" /> {t('crmImportExcel')}
               </button>
               <button type="button" className="acc-rp-btn" onClick={download}><i className="fa-solid fa-download" /> {t('crmDownloadExcel')}</button>
+              <button type="button" className="acc-rp-btn" onClick={print} title={t('crmPrintHint')}><i className="fa-solid fa-print" /> {t('print')}</button>
               <button type="button" className="acc-rp-btn" onClick={cancelEdit}>{t('cancel')}</button>
               <button type="button" className="acc-class-add" disabled={saving || (!quoteId ? !canCreate : !canEdit)} onClick={save}>
                 <i className={`fa-solid ${saving ? 'fa-spinner fa-spin' : 'fa-check'}`} /> {t('save')}
@@ -268,6 +272,7 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
           ) : (
             <>
               <button type="button" className="acc-rp-btn" disabled={!quote} onClick={download}><i className="fa-solid fa-download" /> {t('crmDownloadExcel')}</button>
+              <button type="button" className="acc-rp-btn" disabled={!quote || source === undefined} onClick={print} title={t('crmPrintHint')}><i className="fa-solid fa-print" /> {t('print')}</button>
               {status === QUOTE_DRAFT && quote && (
                 <button type="button" className="acc-rp-btn is-danger" disabled={!canDelete} onClick={remove}><i className="fa-solid fa-trash-can" /> {t('delete')}</button>
               )}
