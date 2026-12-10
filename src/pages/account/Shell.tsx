@@ -12,6 +12,7 @@ import WindowContent from './WindowContent';
 import { MY_WINDOWS, useMyPageRequest } from '../me/meNav';
 import MySpaceTray from '../me/MySpaceTray';
 import { useCreditAppRequest } from '../credit/creditNav';
+import QuoteHost from '../crm/QuoteHost';
 import MenuUnlockModal from './MenuUnlockModal';
 import { PlanBadge } from './PlanSummary';
 import MenuContextMenu from './MenuContextMenu';
@@ -145,6 +146,8 @@ const AccountShell: React.FC = () => {
   const creditClassificationWindow = usePopupWindow();
   const creditReportsWindow = usePopupWindow();
   const creditSettingsWindow = usePopupWindow();
+  const crmOverviewWindow = usePopupWindow();
+  const crmQuotesWindow = usePopupWindow();
   const employeesWindow = usePopupWindow();
   const movementsWindow = usePopupWindow();
   const tasksWindow = usePopupWindow();
@@ -180,6 +183,8 @@ const AccountShell: React.FC = () => {
     creditClassification: creditClassificationWindow,
     creditReports: creditReportsWindow,
     creditSettings: creditSettingsWindow,
+    crmOverview: crmOverviewWindow,
+    crmQuotes: crmQuotesWindow,
     employees: employeesWindow,
     movements: movementsWindow,
     tasks: tasksWindow,
@@ -501,6 +506,9 @@ const AccountShell: React.FC = () => {
           </AppWindow>
         );
       })}
+
+      {/* ຜູ້ຕິດຕາມເອກະສານ CRM ທີ່ບໍ່ມີເມນູໃບສະເໜີລາຄາ — ກົດແຈ້ງເຕືອນແລ້ວເປີດເອກະສານໃນໜ້າຕ່າງຂອງມັນເອງ */}
+      {menusLoaded && !menuOf('crmQuotes') && <QuoteHost desktopRef={desktopRef} labels={windowLabels} />}
 
       {unlocking && menuOf(unlocking) && (
         <MenuUnlockModal

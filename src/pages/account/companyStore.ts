@@ -42,6 +42,12 @@ export const setCompanyData = (next: Company | null) => {
   notify();
 };
 
+/** ລໍຖ້າຂໍ້ມູນບໍລິສັດ (ໂຫຼດແລ້ວ = ໃຊ້ຄ່າທີ່ມີ ບໍ່ດຶງໃໝ່) — ສຳລັບບ່ອນທີ່ຕ້ອງການຄ່າເທື່ອດຽວຕອນເລີ່ມ (ແບບຟອມເອກະສານ) */
+export const companyReady = async (): Promise<Company | null> => {
+  if (company === undefined) await refreshCompany();
+  return company ?? null;
+};
+
 /** ຂໍ້ມູນບໍລິສັດ — null = ຍັງບໍ່ໂຫຼດ / ຍັງບໍ່ໄດ້ຕັ້ງ */
 export const useCompany = () => {
   useEffect(() => {

@@ -1,1 +1,0 @@
-import{Da as e}from"./index-C0OAuXZ3.js";function t(t,n,r){let[i,a]=e(r?.in,t,n);return i.getFullYear()===a.getFullYear()&&i.getMonth()===a.getMonth()}export{t};

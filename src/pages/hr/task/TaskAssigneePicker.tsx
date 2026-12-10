@@ -8,16 +8,24 @@ import { TaskPager, slicePage } from './TaskBits';
 import { MAX_TASK_ASSIGNEES, assigneeName, type TaskPerson } from './taskApi';
 
 /**
- * ເລືອກຜູ້ຮັບຜິດຊອບ — ຄົ້ນຫາ, ກັ່ນຕາມພະແນກ, ຕິກຫຼາຍຄົນ (ກົດແຖວໄດ້), ຕິກຫົວຕາຕະລາງ = ທຸກຄົນທີ່ກັ່ນໄດ້.
- * ກົດມົງກຸດຂອງຄົນທີ່ເລືອກແລ້ວ = ຫົວໜ້າວຽກ. ການເລືອກມີຜົນທັນທີ (ຟອມຍັງບໍ່ບັນທຶກຈົນກວ່າຈະກົດບັນທຶກ)
+ * ເລືອກພະນັກງານຫຼາຍຄົນ — ຄົ້ນຫາ, ກັ່ນຕາມພະແນກ, ຕິກຫຼາຍຄົນ (ກົດແຖວໄດ້), ຕິກຫົວຕາຕະລາງ = ທຸກຄົນທີ່ກັ່ນໄດ້.
+ * ໃຊ້ຮ່ວມ: ຜູ້ຮັບຜິດຊອບວຽກ (onLead = ກົດມົງກຸດຂອງຄົນທີ່ເລືອກແລ້ວ = ຫົວໜ້າວຽກ), ຜູ້ຕິດຕາມໃບສະເໜີລາຄາ (CRM — title/hint/max ຂອງຕົນ).
+ * ການເລືອກມີຜົນທັນທີ (ຟອມຍັງບໍ່ບັນທຶກຈົນກວ່າຈະກົດບັນທຶກ)
  */
-const TaskAssigneePicker = ({ people, value, lead, onChange, onLead, onClose }: {
+const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onClose, title, hint, max = MAX_TASK_ASSIGNEES, maxWarning = 'taskAssigneeMax' }: {
   people: TaskPerson[];
   value: number[];
-  lead: number | null;
+  lead?: number | null;
   onChange: (ids: number[]) => void;
-  onLead: (id: number) => void;
+  /** ບໍ່ສົ່ງ = ບໍ່ມີມົງກຸດ (ບໍ່ມີຫົວໜ້າ) */
+  onLead?: (id: number) => void;
   onClose: () => void;
+  /** ຫົວຂໍ້ / ຄຳແນະນຳຂອງກ່ອງ (ຂໍ້ຄວາມທີ່ແປແລ້ວ) — ບໍ່ສົ່ງ = ຂອງຜູ້ຮັບຜິດຊອບວຽກ */
+  title?: string;
+  hint?: string;
+  max?: number;
+  /** key ຂອງຄຳເຕືອນເມື່ອເລືອກເກີນ max */
+  maxWarning?: string;
 }) => {
   const t = useT();
   const [keyword, setKeyword] = useState('');
@@ -35,7 +43,7 @@ const TaskAssigneePicker = ({ people, value, lead, onChange, onLead, onClose }: 
   const filtered = !!q || !!department;
 
   const select = (ids: number[]) => {
-    if (ids.length > MAX_TASK_ASSIGNEES) return Notific.warning('taskAssigneeMax');
+    if (ids.length > max) return Notific.warning(maxWarning);
     onChange(ids);
   };
   const toggle = (id: number) => select(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
@@ -53,8 +61,8 @@ const TaskAssigneePicker = ({ people, value, lead, onChange, onLead, onClose }: 
         <div className="acc-gl-ledger-head">
           <span className="acc-gl-group-icon acc-tone is-violet"><i className="fa-solid fa-user-plus" /></span>
           <span>
-            <Modal.Title>{t('taskAssignees')}</Modal.Title>
-            <small>{t('taskAssigneeHint')}</small>
+            <Modal.Title>{title ?? t('taskAssignees')}</Modal.Title>
+            <small>{hint ?? t('taskAssigneeHint')}</small>
           </span>
         </div>
       </Modal.Header>
@@ -95,7 +103,7 @@ const TaskAssigneePicker = ({ people, value, lead, onChange, onLead, onClose }: 
                         <td>
                           <span className="hr-person">
                             <span className={`task-avatar${Number(p.work_status) === 2 ? ' is-resigned' : ''}`}>
-                              {on && (
+                              {on && onLead && (
                                 <button type="button" className={`task-crown-btn${isLead ? ' is-on' : ''}`} title={t(isLead ? 'taskLead' : 'taskMakeLead')} aria-label={t('taskMakeLead')} aria-pressed={isLead}
                                   onClick={(e) => { e.stopPropagation(); onLead(p.employee_id); }}
                                 >

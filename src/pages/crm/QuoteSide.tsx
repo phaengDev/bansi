@@ -1,0 +1,187 @@
+import { useMemo, useState } from 'react';
+import moment from 'moment';
+import { deleteApi, putApi } from '../../utils/configApi';
+import { getErrorMessage } from '../../utils/useCRUD';
+import { Notific } from '../../utils/Notification';
+import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
+import { useEmployees } from '../../utils/selectOption';
+import { useT } from '../../context/LanguageContext';
+import { HrAvatar } from '../hr/hrKit';
+import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
+import type { TaskPerson } from '../hr/task/taskApi';
+import {
+  ACTIVITY_KINDS, DOC_TYPES, OUTCOMES, QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_ON_HOLD, QUOTE_STATUSES, QUOTE_WON, isOpenQuote, personName,
+  quoteIdOf, quoteMoney, type Quote, type QuoteActivity,
+} from './crmApi';
+import { FollowUpBadge } from './crmKit';
+import FollowUpForm from './FollowUpForm';
+import QuoteStatusForm, { type QuoteAction } from './QuoteStatusForm';
+
+const MAX_FOLLOWERS = 30;
+const SYSTEM_KINDS = ['create', 'send', 'status'];
+
+/** ແຖວໜຶ່ງຂອງປະຫວັດ — ການຕິດຕາມ (ໂທ, ພົບ…) ຫຼື ການປ່ຽນສະຖານະ */
+const ActivityItem = ({ a, onDelete }: { a: QuoteActivity; onDelete?: () => void }) => {
+  const t = useT();
+  const kind = ACTIVITY_KINDS[a.kind] ?? ACTIVITY_KINDS.note;
+  const outcome = a.outcome ? OUTCOMES[a.outcome] : null;
+  const status = a.status ? QUOTE_STATUSES[a.status] : null;
+  return (
+    <li className={`crm-act${SYSTEM_KINDS.includes(a.kind) ? ' is-system' : ''}`}>
+      <span className={`crm-act-icon${status ? ` acc-tone ${status.tone}` : ''}`}><i className={`fa-solid ${status && a.kind === 'status' ? status.icon : kind.icon}`} /></span>
+      <div>
+        <header>
+          <b>{a.kind === 'status' && status ? t(status.label) : t(kind.label)}</b>
+          {outcome && <span className={`crm-outcome ${outcome.tone}`}><i className={`fa-solid ${outcome.icon}`} /> {t(outcome.label)}</span>}
+          {onDelete && (
+            <button type="button" className="crm-act-del" title={t('delete')} aria-label={t('delete')} onClick={onDelete}>
+              <i className="fa-solid fa-trash-can" />
+            </button>
+          )}
+        </header>
+        <small className="crm-act-meta">{moment(a.happened_at).format('DD/MM/YYYY HH:mm')}{a.user?.user_name ? ` · ${a.user.user_name}` : ''}</small>
+        {a.note && <p>{a.note}</p>}
+        {a.next_follow_up && <small className="crm-act-next"><i className="fa-regular fa-calendar" /> {t('crmNextFollowUp')}: {moment(a.next_follow_up).format('DD/MM/YYYY')}</small>}
+      </div>
+    </li>
+  );
+};
+
+/**
+ * ແຜງຂ້າງຂອງເອກະສານ (ເປີດເບິ່ງ): ມື້ນັດ + ບັນທຶກການຕິດຕາມ, ປຸ່ມປ່ຽນສະຖານະ, ລູກຄ້າ / ວັນທີ / ມູນຄ່າ / ທີມ, ປະຫວັດ.
+ * ການຕິດຕາມ ແລະ ສະຖານະ ເປັນກ່ອງນ້ອຍ (FollowUpForm, QuoteStatusForm) — ເນື້ອໃນ Excel ຢູ່ທາງຊ້າຍ
+ */
+const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }) => {
+  const t = useT();
+  const employees = useEmployees();
+  const [logging, setLogging] = useState(false);
+  const [action, setAction] = useState<QuoteAction | null>(null);
+  const [picking, setPicking] = useState<number[] | null>(null);
+  const status = quote.status;
+  const open = isOpenQuote(status);
+  const cur = quote.currency?.name;
+  const myUser = Number(localStorage.getItem('userid')) || 0;
+  const doc = DOC_TYPES[quote.doc_type] ?? DOC_TYPES[1];
+
+  const people = useMemo(() => {
+    const list: TaskPerson[] = employees.map((e) => ({ employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department }));
+    for (const f of quote.followers) if (!list.some((p) => p.employee_id === f.employee_id)) list.push({ ...f, profile_url: f.profile_url ?? null });
+    return list.filter((p) => p.employee_id !== quote.owner_id);
+  }, [employees, quote]);
+
+  const saveFollowers = async (ids: number[]) => {
+    const before = quote.followers.map((f) => f.employee_id).sort().join(',');
+    if ([...ids].sort().join(',') === before) return;
+    try {
+      await putApi(`/crm/quote/${quoteIdOf(quote)}/followers`, { employee_ids: ids });
+      Notific.success('saveSuccessDone');
+      onChanged();
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+    }
+  };
+
+  const removeActivity = (a: QuoteActivity) => {
+    Notific.confirm(t('crmDeleteActivityConfirm'), async () => {
+      try {
+        await deleteApi(`/crm/activity/${btoa(String(a._uuid))}`);
+        onChanged();
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+  };
+
+  return (
+    <div className="crm-side">
+      <div className={`crm-next${quote.overdue ? ' is-late' : quote.due ? ' is-today' : ''}`}>
+        <small>{t(status === QUOTE_ON_HOLD ? 'crmResumeOn' : 'crmNextFollowUp')}</small>
+        {[QUOTE_FOLLOWING, QUOTE_ON_HOLD].includes(status) && quote.next_follow_up
+          ? <FollowUpBadge date={quote.next_follow_up} hold={status === QUOTE_ON_HOLD} />
+          : <span className="crm-due is-none">{t(status === QUOTE_DRAFT ? 'crmNotSentYet' : open ? 'crmNoFollowUp' : 'crmClosed')}</span>}
+        {open && (
+          <button type="button" className="acc-class-add" disabled={!canCreate && !canEdit} onClick={() => setLogging(true)}>
+            <i className="fa-solid fa-phone-volume" /> {t('crmLogFollowUp')}
+          </button>
+        )}
+      </div>
+
+      <div className="crm-side-actions">
+        {status === QUOTE_DRAFT && (
+          <button type="button" className="acc-rp-btn is-send" disabled={!canEdit} onClick={() => setAction('send')}><i className="fa-solid fa-paper-plane" /> {t('crmActSend')}</button>
+        )}
+        {open && <button type="button" className="acc-rp-btn is-won" disabled={!canEdit} onClick={() => setAction('won')}><i className="fa-solid fa-handshake" /> {t('crmActWon')}</button>}
+        {status === QUOTE_FOLLOWING && <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAction('hold')}><i className="fa-solid fa-circle-pause" /> {t('crmActHold')}</button>}
+        {open && <button type="button" className="acc-rp-btn is-danger" disabled={!canEdit} onClick={() => setAction('lost')}><i className="fa-solid fa-circle-xmark" /> {t('crmActLost')}</button>}
+        {[QUOTE_ON_HOLD, QUOTE_WON, QUOTE_LOST].includes(status) && (
+          <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAction('reopen')}><i className="fa-solid fa-rotate-left" /> {t('crmActReopen')}</button>
+        )}
+      </div>
+
+      {quote.status_reason && [QUOTE_WON, QUOTE_LOST, QUOTE_ON_HOLD].includes(status) && (
+        <p className={`crm-reason acc-tone ${QUOTE_STATUSES[status].tone}`}><i className={`fa-solid ${QUOTE_STATUSES[status].icon}`} /> {quote.status_reason}</p>
+      )}
+
+      <dl className="crm-facts">
+        <div className="is-wide"><dt>{t('crmCustomer')}</dt><dd><b>{quote.partner?.name}</b><small>{quote.partner?.partner_code}</small></dd></div>
+        <div className="is-wide">
+          <dt>{t('crmContact')}</dt>
+          <dd>
+            <b>{quote.contact_name || quote.partner?.contact_person || '—'}</b>
+            <small>
+              {(quote.contact_phone || quote.partner?.phone) && <a href={`tel:${quote.contact_phone || quote.partner?.phone}`}><i className="fa-solid fa-phone" /> {quote.contact_phone || quote.partner?.phone}</a>}
+              {(quote.contact_email || quote.partner?.email) && <span> · {quote.contact_email || quote.partner?.email}</span>}
+            </small>
+          </dd>
+        </div>
+        <div><dt>{t('crmDocType')}</dt><dd><b><i className={`fa-solid ${doc.icon}`} /> {t(doc.label)}</b></dd></div>
+        <div><dt>{t('crmAmount')}</dt><dd><b className="crm-total">{Number(quote.total) > 0 ? quoteMoney(quote.total, cur) : '—'}</b></dd></div>
+        <div><dt>{t('crmQuoteDate')}</dt><dd><b>{moment(quote.quote_date).format('DD/MM/YYYY')}</b></dd></div>
+        <div><dt>{t('crmValidUntil')}</dt><dd><b>{quote.valid_until ? moment(quote.valid_until).format('DD/MM/YYYY') : '—'}</b></dd></div>
+        <div className="is-wide">
+          <dt>{t('crmOwner')}</dt>
+          <dd>
+            {quote.owner ? (
+              <span className="crm-person"><HrAvatar url={quote.owner.profile_url} name={quote.owner.first_name} size="sm" /> {personName(quote.owner)}</span>
+            ) : <span className="text-muted">{t('crmNoOwner')}</span>}
+          </dd>
+        </div>
+        <div className="is-wide">
+          <dt>{t('crmFollowers')}</dt>
+          <dd className="crm-followers">
+            {quote.followers.map((f) => (
+              <span key={f.employee_id} className="crm-person"><HrAvatar url={f.profile_url} name={f.first_name} size="sm" /> {personName(f)}</span>
+            ))}
+            <button type="button" className="crm-follow-edit" disabled={!canEdit} onClick={() => setPicking(quote.followers.map((f) => f.employee_id))}>
+              <i className="fa-solid fa-user-plus" /> {t(quote.followers.length ? 'crmEditFollowers' : 'crmAddFollowers')}
+            </button>
+          </dd>
+        </div>
+      </dl>
+      {quote.note && <div className="crm-note is-internal"><b><i className="fa-solid fa-lock" /> {t('crmInternalNote')}</b><p>{quote.note}</p></div>}
+
+      <h4>{t('crmHistory')} <small>{(quote.activities ?? []).length}</small></h4>
+      <ul className="crm-acts">
+        {(quote.activities ?? []).map((a) => (
+          <ActivityItem key={a._uuid} a={a}
+            onDelete={!SYSTEM_KINDS.includes(a.kind) && (a.user_id === myUser || canDelete) ? () => removeActivity(a) : undefined}
+          />
+        ))}
+      </ul>
+
+      {logging && <FollowUpForm quote={quote} onClose={() => setLogging(false)} onSaved={onChanged} />}
+      {action && <QuoteStatusForm quote={quote} action={action} onClose={() => setAction(null)} onSaved={onChanged} />}
+      {picking && (
+        <TaskAssigneePicker people={people} value={picking} onChange={setPicking}
+          onClose={() => {
+            void saveFollowers(picking);
+            setPicking(null);
+          }}
+          title={t('crmFollowers')} hint={t('crmFollowersHint')} max={MAX_FOLLOWERS} maxWarning="crmFollowersMax"
+        />
+      )}
+    </div>
+  );
+};
+
+export default QuoteSide;

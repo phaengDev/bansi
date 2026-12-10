@@ -1,0 +1,575 @@
+// CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ (src/pages/crm). ໃຊ້ຄລາສພື້ນຂອງບັນຊີ (acc-gl-*, acc-ex-*, acc-tone) ແລະ
+// ບັດພາບລວມຂອງສິນເຊື່ອ (cr-kpi / cr-card) — ໃນນີ້ມີແຕ່ສ່ວນທີ່ເປັນຂອງ CRM
+
+// ---- ປ້າຍ ----
+.crm-status { gap: 5px; padding: 2px 9px; font-size: 11.5px; }
+.crm-status i { font-size: 10.5px; }
+
+// ມື້ນັດຕິດຕາມ: 📞 12/12 · ມື້ນີ້
+.crm-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  color: #35506a;
+  background: #eef3f7;
+  border-radius: 99px;
+  font-size: 12px;
+  white-space: nowrap;
+
+  i { color: #6d8296; font-size: 11px; }
+  b { font-variant-numeric: tabular-nums; }
+  small { color: inherit; font-size: 11px; opacity: 0.85; }
+
+  &.is-soon { color: #8a5300; background: #fff4dc; i { color: #c9770a; } }
+  &.is-today { color: #fff; background: #1d7fc4; i { color: #fff; } }
+  &.is-bad { color: #fff; background: #d93a41; i { color: #fff; } }
+  &.is-none { padding: 0; color: #9aa8b4; background: none; }
+}
+
+// ຮູບທີມ ຊ້ອນກັນ — ເຈົ້າຂອງມີວົງສີ
+.crm-people {
+  display: inline-flex;
+  align-items: center;
+
+  > span { margin-left: -7px; border: 2px solid #fff; border-radius: 50%; }
+  > span:first-child { margin-left: 0; }
+  > span.is-owner { border-color: #f6b24c; }
+  em { margin-left: 4px; color: #5b6f80; font-size: 11.5px; font-style: normal; font-weight: 700; }
+}
+
+.crm-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+// ---- ລາຍການ ----
+.crm-filters {
+  button em {
+    margin-left: 4px;
+    padding: 0 6px;
+    color: #5b6f80;
+    background: #eef2f6;
+    border-radius: 99px;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+  }
+  button.is-active em { color: #14314d; background: #fff; }
+  button.is-alert em { color: #fff; background: #d93a41; }
+}
+
+.crm-table {
+  td { vertical-align: middle; }
+  tr.is-late td:first-child { box-shadow: inset 3px 0 0 #d93a41; }
+}
+.crm-cell-customer { max-width: 280px; }
+.crm-cell-customer b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-cell-customer .acc-gl-ref,
+.crm-cell-last .acc-gl-ref { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-cell-last {
+  > span { color: #35506a; font-size: 12.5px; white-space: nowrap; }
+  > span i { margin-right: 4px; color: #7b8a97; }
+}
+.crm-won-mark { color: #12a06c; }
+
+.crm-empty {
+  small { display: block; max-width: 420px; margin: 0 auto 14px; color: #7b8a97; }
+}
+
+// ---- ກະດານ (ຖັນຕາມສະຖານະ) ----
+.crm-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.crm-col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: #f5f8fa;
+  border: 1px solid #e6edf2;
+  border-top: 3px solid var(--tone-b);
+  border-radius: 12px;
+
+  > header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px 8px;
+
+    span { display: flex; align-items: center; gap: 6px; color: var(--tone-deep, #14314d); font-weight: 700; }
+    span i { color: var(--tone-b); }
+    em { margin-left: auto; padding: 0 7px; color: var(--tone-deep, #14314d); background: var(--tone-soft); border-radius: 99px; font-size: 11.5px; font-style: normal; }
+    small { color: #5b6f80; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  }
+}
+.crm-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 62vh;
+  padding: 0 8px 10px;
+  overflow-y: auto;
+}
+.crm-col-empty { margin: 8px 0; color: #9aa8b4; font-size: 12px; text-align: center; }
+
+.crm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+
+  &:hover, &:focus-visible { box-shadow: 0 6px 16px rgba(20, 49, 77, 0.1); transform: translateY(-1px); outline: none; }
+  &.is-due { border-left: 3px solid #1d7fc4; }
+  &.is-late { border-left: 3px solid #d93a41; }
+
+  > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #5b6f80; font-size: 11.5px; }
+  > b { color: #14314d; font-size: 13.5px; line-height: 1.3; }
+  > p { display: -webkit-box; margin: 0; overflow: hidden; color: #5b6f80; font-size: 12px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+  > footer strong { color: #14314d; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+}
+.crm-card-last { overflow: hidden; color: #7b8a97; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.crm-card-log {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: #fff;
+  background: #1d7fc4;
+  border: 0;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.crm-card:hover .crm-card-log,
+.crm-card:focus-within .crm-card-log { display: grid; }
+
+// ---- ຂໍ້ມູນຂອງເອກະສານ ----
+.crm-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    padding: 9px 12px;
+    background: #f7f9fb;
+    border: 1px solid #edf1f4;
+    border-radius: 10px;
+  }
+  dt { margin-bottom: 2px; color: #7b8a97; font-size: 11.5px; font-weight: 600; }
+  dd { display: flex; flex-direction: column; gap: 1px; margin: 0; }
+  dd b { color: #14314d; font-size: 14px; }
+  dd small { color: #5b6f80; font-size: 12px; }
+  dd a { color: #1d7fc4; }
+  .crm-total { font-size: 17px; font-variant-numeric: tabular-nums; }
+}
+.crm-followers { flex-flow: row wrap !important; gap: 6px 10px !important; align-items: center; }
+.crm-follow-edit {
+  padding: 2px 10px;
+  color: #1d7fc4;
+  background: #fff;
+  border: 1px dashed #9cc7e6;
+  border-radius: 99px;
+  font-size: 12px;
+
+  &:hover:not(:disabled) { background: #eef6fc; }
+  &:disabled { opacity: 0.5; }
+}
+.crm-reason {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--tone-deep);
+  background: var(--tone-soft);
+  border-radius: 10px;
+  font-size: 13px;
+
+  i { margin-right: 6px; color: var(--tone-b); }
+}
+.crm-note {
+  padding: 10px 12px;
+  background: #fbfcfd;
+  border: 1px solid #edf1f4;
+  border-radius: 10px;
+
+  b { color: #35506a; font-size: 12.5px; }
+  p { margin: 4px 0 0; color: #14314d; font-size: 13px; white-space: pre-line; }
+  &.is-internal { background: #fffaf0; border-color: #f6e3bf; }
+  &.is-internal b i { margin-right: 4px; color: #c9770a; }
+}
+
+// ແຜງຂ້າງຂອງໜ້າເອກະສານຕອນເປີດເບິ່ງ (QuoteSide) — ນັດຕິດຕາມ, ປຸ່ມສະຖານະ, ຂໍ້ມູນ, ປະຫວັດ
+.crm-side {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+
+  h4 { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #14314d; font-size: 14px; }
+  h4 small { padding: 0 7px; color: #5b6f80; background: #eef2f6; border-radius: 99px; font-size: 11px; }
+  .crm-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crm-facts > .is-wide { grid-column: 1 / -1; }
+}
+.crm-side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .acc-rp-btn { flex: 1 1 auto; justify-content: center; }
+  .acc-rp-btn.is-send { color: #fff; background: #1d7fc4; border-color: #1d7fc4; }
+  .acc-rp-btn.is-send:hover:not(:disabled) { background: #176aa6; }
+}
+
+.crm-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #f2f7fb;
+  border: 1px solid #dce9f3;
+  border-radius: 12px;
+
+  > small { flex-basis: 100%; color: #5b6f80; font-size: 12px; font-weight: 600; }
+  .acc-class-add { margin-left: auto; }
+  &.is-today { background: #eaf4fc; border-color: #9cc7e6; }
+  &.is-late { background: #fdeeee; border-color: #f2b8bb; }
+}
+
+.crm-acts {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &::before { position: absolute; top: 6px; bottom: 6px; left: 14px; width: 2px; background: #e6edf2; content: ''; }
+}
+.crm-act {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+
+  > div {
+    padding: 8px 10px;
+    background: #fff;
+    border: 1px solid #e6edf2;
+    border-radius: 10px;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  header b { color: #14314d; font-size: 13px; }
+  header small { margin-left: auto; color: #7b8a97; font-size: 11px; }
+  p { margin: 4px 0 0; color: #35506a; font-size: 12.5px; white-space: pre-line; }
+
+  &.is-system > div { background: #f7f9fb; border-style: dashed; }
+}
+.crm-act-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: #1d7fc4;
+  background: #e6f2fb;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  font-size: 12px;
+
+  &.acc-tone { color: var(--tone-b); background: var(--tone-soft); }
+}
+.crm-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+
+  &.is-good { color: #0b7a52; background: #e3f7ee; }
+  &.is-wait { color: #8a5300; background: #fff4dc; }
+  &.is-bad { color: #c4343a; background: #fdecec; }
+  &.is-muted { color: #5b6f80; background: #eef2f6; }
+}
+.crm-act-del {
+  padding: 0 4px;
+  color: #9aa8b4;
+  background: none;
+  border: 0;
+  font-size: 11px;
+
+  &:hover { color: #c4343a; }
+}
+.crm-act-next { display: block; margin-top: 4px; color: #1d7fc4; font-size: 11.5px; }
+
+.acc-rp-btn.is-won { color: #0b7a52; border-color: #9fd6c3; }
+
+// ---- ພາບລວມ ----
+.crm-overview-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.crm-overview-side { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.crm-due-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    text-align: left;
+    background: #fbfcfd;
+    border: 1px solid #edf1f4;
+    border-radius: 10px;
+
+    &:hover { background: #f2f7fb; border-color: #dce9f3; }
+  }
+  button > span { display: flex; min-width: 0; flex-direction: column; }
+  button > span b { overflow: hidden; color: #14314d; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  button > span small { overflow: hidden; color: #7b8a97; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+  // ປ້າຍວັນນັດ = ກ່ອງນ້ອຍ (ໄອຄອນ / ວັນທີ / ອີກ-ກາຍ ກີ່ມື້) — ສີມາຈາກ .crm-due
+  .crm-due {
+    flex-direction: column;
+    gap: 1px;
+    width: 66px;
+    padding: 6px 4px;
+    border-radius: 10px;
+
+    b { color: inherit; font-size: 13px; }
+    small { color: inherit; }
+  }
+  em { color: #14314d; font-size: 12.5px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+}
+.crm-status-bar {
+  display: flex;
+  height: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: #eef2f6;
+  border-radius: 99px;
+
+  span { min-width: 4px; background: var(--tone-b); }
+  span + span { border-left: 2px solid #fff; }
+}
+.crm-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: grid; grid-template-columns: 120px 40px minmax(0, 1fr); align-items: center; gap: 8px; }
+  b { color: #14314d; font-variant-numeric: tabular-nums; text-align: right; }
+  small { overflow: hidden; color: #5b6f80; font-size: 12px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+}
+.crm-owner-table { min-width: 0; }
+.crm-owner-table td.is-good { color: #0b7a52; font-weight: 700; }
+.crm-overview-empty { margin: 4px 0 0; color: #5b6f80; font-size: 13px; }
+.crm-overview-empty i { margin-right: 6px; color: #1d7fc4; }
+
+@container (max-width: 900px) {
+  .crm-overview-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+// ---- ລາຍການ: ປະເພດເອກະສານ + ຫົວຂໍ້ (+ ມີເນື້ອໃນ Excel) ----
+.crm-doc-title {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+
+  > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  > i { flex: none; color: #7b8a97; font-size: 11px; }
+  > .crm-file-mark { color: #1d7a45; }
+}
+
+// ---- ໜ້າເອກະສານ (QuotePage) — ເຕັມໜ້າຕ່າງ, ບໍ່ແມ່ນ popup: ແຖບຫົວ + Excel ເຕັມພື້ນ + ແຜງຂ້າງ (ພັບໄດ້) ----
+// ຟອມໃນແຜງຂ້າງໃຊ້ບັດຂັ້ນຕອນ .acc-book-step ຢູ່ນອກ modal → ປະກາດຕົວແປ ແລະ ກົດຂອງຊ່ອງປ້ອນເອງ (ຄື .hr-company)
+// ໜ້າຕ່າງໃສ່ p-2 (bootstrap !important) ໃຫ້ເນື້ອໃນ — ໜ້າເອກະສານຕ້ອງເຕັມພື້ນ
+.app-page-content:has(> .crm-qpage) { padding: 0 !important; overflow: hidden; }
+
+.crm-qpage {
+  --book-accent: #0b8a6a;
+  --book-accent-dark: #075c47;
+  --book-ink: #0f2a3d;
+  --book-muted: #6b7f90;
+  --book-line: #e6ecf1;
+  --book-field-h: 38px;
+  --rs-input-focus-border: var(--book-accent);
+  --rs-state-focus-shadow: 0 0 0 3px rgba(11, 138, 106, 0.14);
+  --rs-state-focus-outline: 3px solid rgba(11, 138, 106, 0.14);
+
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  background: #f5f8fb;
+  container: crm-qpage / inline-size;
+}
+
+.crm-qpage-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  background: #fff;
+  border-bottom: 1px solid #e3eaf0;
+}
+.crm-qpage-back {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 8px;
+  color: #35506a;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+
+  &:hover { color: #14314d; background: #eef3f7; }
+}
+.crm-qpage-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: var(--tone-b, #1d7fc4);
+  background: var(--tone-soft, #e6f2fb);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.crm-qpage-title {
+  display: flex;
+  min-width: 160px;
+  flex: 1 1 200px;
+  flex-direction: column;
+
+  b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #14314d; font-size: 15px; }
+  small { overflow: hidden; color: #5b6f80; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+}
+.crm-editing-tag {
+  padding: 1px 9px;
+  color: #8a5300;
+  background: #fff4dc;
+  border-radius: 99px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+
+  i { margin-right: 3px; font-size: 10px; }
+}
+.crm-qpage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+
+  .acc-class-add { height: 36px; border-radius: 10px; }
+}
+.acc-rp-btn.crm-side-toggle { width: 36px; justify-content: center; padding: 0; }
+.acc-rp-btn.crm-side-toggle.is-active { color: #0b6a96; background: #e6f4fb; border-color: #9cd3ee; }
+
+.crm-qpage-body {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.crm-qpage.is-side-closed .crm-qpage-body { grid-template-columns: minmax(0, 1fr); }
+
+.crm-qpage-sheet { position: relative; min-width: 0; min-height: 0; background: #fff; }
+.crm-qpage-side {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  background: #f9fbfc;
+  border-left: 1px solid #e3eaf0;
+}
+
+// ແຜງຂ້າງ (ແຄບ) — ຊ່ອງທັງໝົດເຕັມແຖວ ຍົກເວັ້ນຄູ່ສັ້ນ (ໂທ / ອີເມວ, ວັນທີ, ມູນຄ່າ / ສະກຸນ)
+.crm-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .acc-book-step { padding: 12px 14px 14px; }
+  .acc-book-grid { gap: 12px; }
+  .rs-form-group { width: auto; margin: 0 !important; }
+  .form-label { display: block; width: auto; margin-bottom: 5px; color: #3d5266; font-size: 12.5px !important; font-weight: 600; }
+  .rs-input,
+  .rs-picker-toggle,
+  .rs-input-group { min-height: var(--book-field-h); border-radius: 10px; }
+  .rs-input-group .rs-input { border-radius: 9px; }
+  .has-error,
+  .has-error .rs-input,
+  .has-error.rs-picker .rs-picker-toggle { border-color: #e5484d; }
+}
+.crm-field-error { margin: -4px 0 0; color: #c4343a; font-size: 12px; }
+.crm-field-error i { margin-right: 4px; }
+
+// ເນື້ອໃນ Excel (FortuneSheet) ເຕັມພື້ນທີ່ຂອງມັນ — ຕົວອັກສອນລາວໃນຕາຕະລາງ = ຟອນຂອງແອັບ
+.crm-sheet { position: absolute; inset: 0; }
+.crm-sheet .fortune-container { font-family: 'NotoSerifLao', 'Open Sans', sans-serif; }
+.crm-sheet.is-viewing .fortune-sheet-overlay { cursor: default; }
+.crm-sheet-empty {
+  display: grid;
+  height: 100%;
+  min-height: 220px;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: #5b6f80;
+}
+
+.crm-act-meta { display: block; margin-top: 1px; color: #7b8a97; font-size: 11px; }
+
+// ໜ້າຕ່າງແຄບ: ແຜງຂ້າງລອຍທັບ Excel ທາງຂວາ (ບໍ່ບີບ Excel ຈົນໃຊ້ບໍ່ໄດ້)
+@container crm-qpage (max-width: 900px) {
+  .crm-qpage-body { grid-template-columns: minmax(0, 1fr); }
+  .crm-qpage-side {
+    position: absolute;
+    z-index: 1005;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 100%);
+    box-shadow: -18px 0 40px rgba(15, 42, 61, 0.18);
+  }
+  .crm-qpage-back span { display: none; }
+}

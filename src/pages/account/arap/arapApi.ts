@@ -4,6 +4,7 @@ import { getApi, postApi, formatNumber } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { isNotReady } from '../gl/glApi';
+import type { Tax } from '../../../utils/selectOption';
 
 /**
  * ລູກໜີ້ (AR, kind 1) ແລະ ເຈົ້າໜີ້ (AP, kind 2) — ຊະນິດຂໍ້ມູນ, ການຕັ້ງຄ່າຂອງແຕ່ລະຝັ່ງ ແລະ hook ດຶງຂໍ້ມູນ.
@@ -174,6 +175,17 @@ export const usePartnerDocs = (kind: Kind, filter: { start_date?: string; partne
 
 export const usePartnerPayments = (kind: Kind, filter: { start_date?: string; partner_id?: number } = {}) =>
   useFetch<PartnerPayment>(() => postApi('/partner-payment/fetch', { kind, ...filter }), [kind, filter.start_date, filter.partner_id]);
+
+export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** ຄິດອາກອນແບບດຽວກັບ backend (computeTax): 1 ລວມໃນລາຄາ, 2 ບວກເພີ່ມ — ປັດເປັນຈຳນວນເຕັມ. ໃຊ້ຮ່ວມ: ໃບແຈ້ງໜີ້, ໃບສະເໜີລາຄາ */
+export const taxOf = (tax: Pick<Tax, 'rate' | 'calc_method'> | undefined, subtotal: number) => {
+  if (!tax || !subtotal) return { tax: 0, total: subtotal };
+  const rate = Number(tax.rate) || 0;
+  const inclusive = Number(tax.calc_method) === 1;
+  const value = Math.round(inclusive ? subtotal - subtotal / (1 + rate / 100) : (subtotal * rate) / 100);
+  return { tax: value, total: inclusive ? subtotal : subtotal + value };
+};
 
 export const isPartnerOf = (kind: Kind, p: { partner_type: number }) => (KINDS[kind].partnerTypes as readonly number[]).includes(Number(p.partner_type));
 

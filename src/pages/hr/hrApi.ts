@@ -428,18 +428,23 @@ export const useHrList = <T,>(path: string, method: 'get' | 'post' = 'get') => {
   return { rows, extra, loading, reload };
 };
 
+/** ບັນທຶກ blob ລົງເຄື່ອງ (ໄຟລ໌ທີ່ສ້າງໃນ browser ຫຼື ດາວໂຫຼດມາແລ້ວ) */
+export const saveBlob = (blob: Blob, fileName: string) => {
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+};
+
 /** ດາວໂຫຼດໄຟລ໌ທີ່ຕ້ອງ login (ສົ່ງ token ຜ່ານ axios ແລ້ວບັນທຶກເປັນ blob) */
 export const downloadWithAuth = async (url: string, fileName: string) => {
   try {
     const res = await getApi(url, { responseType: 'blob' });
-    const href = URL.createObjectURL(res.data as Blob);
-    const link = document.createElement('a');
-    link.href = href;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    saveBlob(res.data as Blob, fileName);
   } catch (error) {
     console.error(error);
     Notific.error('hrDownloadFailed');

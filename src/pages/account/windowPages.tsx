@@ -32,6 +32,8 @@ const collections = page(['creditCollections'], () => import('../credit/Collecti
 const classification = page(['creditClassification'], () => import('../credit/ClassificationPage'));
 const creditReports = page(['creditReports'], () => import('../credit/CreditReportsWindow'));
 const creditSettings = page(['creditSettings'], () => import('../credit/CreditSettingsWindow'));
+const crmOverview = page(['crmOverview'], () => import('../crm/CrmOverview'));
+const crmQuotes = page(['crmQuotes'], () => import('../crm/QuotesWindow'));
 const employees = page(['employees'], () => import('../hr/EmployeePage'));
 const movements = page(['movements'], () => import('../hr/movement/MovementPage'));
 const tasks = page(['tasks'], () => import('../hr/task/TaskPage'));
@@ -62,6 +64,8 @@ const CollectionsPage = lazy(collections);
 const ClassificationPage = lazy(classification);
 const CreditReportsWindow = lazy(creditReports);
 const CreditSettingsWindow = lazy(creditSettings);
+const CrmOverview = lazy(crmOverview);
+const QuotesWindow = lazy(crmQuotes);
 const EmployeePage = lazy(employees);
 const MovementPage = lazy(movements);
 const TaskPage = lazy(tasks);
@@ -98,6 +102,8 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   creditClassification: <AppPage showHeader={false}><ClassificationPage /></AppPage>,
   creditReports: <CreditReportsWindow />,
   creditSettings: <CreditSettingsWindow />,
+  crmOverview: <AppPage showHeader={false}><CrmOverview /></AppPage>,
+  crmQuotes: <AppPage showHeader={false}><QuotesWindow /></AppPage>,
   employees: <AppPage showHeader={false}><EmployeePage /></AppPage>,
   movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
   tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,

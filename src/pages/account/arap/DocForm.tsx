@@ -6,15 +6,14 @@ import { postApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { useCurrency, useTaxes } from '../../../utils/selectOption';
-import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
-import { isFutureDay, type Tax } from '../journal/journalKit';
+import { isFutureDay } from '../journal/journalKit';
 import { FormStep } from '../setting/settingKit';
 import { money } from '../gl/glApi';
 import { accountOptionLabel, useAccountOptions, useChartAccounts, amountFormatter } from '../gl/glKit';
 import { UNITS } from '../journal/journalKit';
-import { AP, AR, KINDS, isPartnerOf, usePartners, type Kind, type Partner, type PartnerDoc } from './arapApi';
-import { PartnerForm } from './PartnerPage';
+import { AP, AR, KINDS, round2, taxOf, usePartners, type Kind, type Partner, type PartnerDoc } from './arapApi';
+import PartnerPicker from './PartnerPicker';
 import { useVatOn } from '../accountSettings';
 
 /** ແຖວລາຍການ — ຍອດ = ຈຳນວນ × ລາຄາຫົວໜ່ວຍ (ໃບເກັບເງິນອາກອນມີຖັນ ຫົວໜ່ວຍ / ຈຳນວນ / ລາຄາຫົວໜ່ວຍ) */
@@ -31,28 +30,10 @@ const lineOf = (l: PartnerDoc['lines'][number]): Line => ({
   price: Number(l.unit_price ?? l.amount) || null,
 });
 const amountOf = (l: Line) => round2((Number(l.qty) || 0) * (Number(l.price) || 0));
-const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const isBlank = (l: Line) => !l.account_id && !(Number(l.price) > 0) && !l.description.trim();
-
-/** ຄິດອາກອນແບບດຽວກັບ backend (computeTax): 1 ລວມໃນລາຄາ, 2 ບວກເພີ່ມ — ປັດເປັນຈຳນວນເຕັມ */
-const taxOf = (tax: Tax | undefined, subtotal: number) => {
-  if (!tax || !subtotal) return { tax: 0, total: subtotal };
-  const rate = Number(tax.rate) || 0;
-  const inclusive = Number(tax.calc_method) === 1;
-  const value = Math.round(inclusive ? subtotal - subtotal / (1 + rate / 100) : (subtotal * rate) / 100);
-  return { tax: value, total: inclusive ? subtotal : subtotal + value };
-};
 
 /** ກຳນົດຊຳລະດ່ວນ (ມື້ນັບຈາກວັນທີເອກະສານ) */
 const TERMS = [0, 7, 15, 30, 60];
-
-/** ຄູ່ຄ້າໃນ picker — ລະຫັດ + ຊື່ + ເບີໂທ */
-const partnerLabel = (_: unknown, item: any) => item && (
-  <span className="acc-gl-opt">
-    <span className="acc-gl-code acc-tone is-slate">{item.partner.partner_code}</span>
-    <span>{item.partner.name}{item.partner.phone ? <small className="text-muted"> · {item.partner.phone}</small> : null}</span>
-  </span>
-);
 
 /**
  * ໃບແຈ້ງໜີ້ (AR) / ໃບບິນຜູ້ສະໜອງ (AP) ແບບ 3 ຂັ້ນ — ຄືຟອມລາຍຈ່າຍ:
@@ -76,7 +57,6 @@ const DocForm = ({ kind, partnerId, doc, onClose, onSaved }: {
   const taxes = useTaxes();
   const editing = !!doc;
   const [partner, setPartner] = useState<number | null>(doc?.partner_id ?? partnerId ?? null);
-  const [addingPartner, setAddingPartner] = useState(false);
   const [docDate, setDocDate] = useState<Date>(() => (doc ? moment(doc.doc_date).toDate() : new Date()));
   const [dueDays, setDueDays] = useState<number | null>(null);
   const [dueDate, setDueDate] = useState<Date | null>(() => (doc ? moment(doc.due_date).toDate() : null));
@@ -92,9 +72,6 @@ const DocForm = ({ kind, partnerId, doc, onClose, onSaved }: {
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const partnerOptions = partners
-    .filter((p) => isPartnerOf(kind, p) && Number(p.status) === 1)
-    .map((p) => ({ value: p._uuid, label: `${p.partner_code} ${p.name} ${p.phone ?? ''}`, partner: p }));
   const selected: Partner | undefined = partners.find((p) => p._uuid === partner);
   // ຄົບກຳນົດ: ເລືອກວັນເອງ > ປຸ່ມກຳນົດດ່ວນ > ກຳນົດຊຳລະຂອງຄູ່ຄ້າ
   const termDays = dueDays ?? selected?.credit_days ?? 0;
@@ -169,16 +146,7 @@ const DocForm = ({ kind, partnerId, doc, onClose, onSaved }: {
             <FormStep no={1} done={!!partner} title={t(kind === AR ? 'arStepPartner' : 'apStepPartner')} hint={t('arapStepPartnerHint')}>
               <div className="is-wide rs-form-group">
                 <label className="form-label">{t(cfg.partner)}<span className="text-danger">*</span></label>
-                <div className="acc-arap-picker-row">
-                  <SelectPicker block data={partnerOptions} value={partner} onChange={(v) => setPartner(v as number | null)}
-                    placeholder={t('arapChoosePartner')} renderOption={partnerLabel} renderValue={(_, item) => partnerLabel(_, item)}
-                    className={checked && !partner ? 'has-error' : ''} popupClassName="acc-book-menu"
-                    locale={{ noResultsText: t('arapNoPartnerYet') }}
-                  />
-                  <button type="button" className="acc-arap-quick-add" disabled={!canCreate} onClick={() => setAddingPartner(true)}>
-                    <i className="fa-solid fa-user-plus" /> {t('arapPartnerAdd')}
-                  </button>
-                </div>
+                <PartnerPicker kind={kind} partners={partners} reload={reloadPartners} value={partner} onChange={setPartner} invalid={checked && !partner} />
                 {checked && !partner && <small className="acc-arap-error">{t('arapChoosePartner')}</small>}
                 {selected && (
                   <div className="acc-arap-partner-info">
@@ -360,15 +328,6 @@ const DocForm = ({ kind, partnerId, doc, onClose, onSaved }: {
           </Button>
         </Modal.Footer>
       </Modal>
-
-      {addingPartner && (
-        <PartnerForm kind={kind} data={null} partners={partners} onClose={() => setAddingPartner(false)}
-          onSaved={(created) => {
-            reloadPartners();
-            if (created?._uuid) setPartner(created._uuid);
-          }}
-        />
-      )}
     </>
   );
 };

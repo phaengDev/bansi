@@ -126,6 +126,8 @@ export type ShortcutId =
   | 'creditClassification'
   | 'creditReports'
   | 'creditSettings'
+  | 'crmOverview'
+  | 'crmQuotes'
   | 'employees'
   | 'movements'
   | 'tasks'
@@ -154,6 +156,8 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   creditClassification: 'accountAppCreditClassification',
   creditReports: 'accountAppCreditReports',
   creditSettings: 'accountAppCreditSettings',
+  crmOverview: 'accountAppCrmOverview',
+  crmQuotes: 'accountAppCrmQuotes',
   journal: 'accountAppJournal',
   chartOfAccounts: 'accountAppChartOfAccounts',
   generalLedger: 'accountAppGeneralLedger',
@@ -201,6 +205,8 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   creditClassification: 'accountAppCreditClassificationDesc',
   creditReports: 'accountAppCreditReportsDesc',
   creditSettings: 'accountAppCreditSettingsDesc',
+  crmOverview: 'accountAppCrmOverviewDesc',
+  crmQuotes: 'accountAppCrmQuotesDesc',
   employees: 'accountAppEmployeesDesc',
   tasks: 'accountAppTasksDesc',
   hr: 'accountAppHrDesc',
@@ -244,6 +250,9 @@ export const shortcuts: ReadonlyArray<{
   { id: 'creditClassification', icon: 'fa-layer-group', tone: 'violet', path: '/credit/classification', popup: true },
   { id: 'creditReports', icon: 'fa-chart-column', tone: 'cyan', path: '/credit/reports', popup: true },
   { id: 'creditSettings', icon: 'fa-sliders', tone: 'slate', path: '/credit/settings', popup: true },
+  // CRM (/crm/…) — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມລູກຄ້າ
+  { id: 'crmOverview', icon: 'fa-chart-line', tone: 'coral', path: '/crm/overview', popup: true },
+  { id: 'crmQuotes', icon: 'fa-file-signature', tone: 'sky', path: '/crm/quotations', popup: true },
   { id: 'employees', icon: 'fa-id-card', tone: 'cyan', path: '/hr/employees', popup: true },
   { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },
   { id: 'tasks', icon: 'fa-list-check', tone: 'sky', path: '/hr/tasks', popup: true },
@@ -281,6 +290,8 @@ export const MENU_GROUPS = [
   { key: 'hr', label: 'hrMenuGroupHr', icon: 'fa-people-group', tone: 'violet', match: (path: string) => path === '/hr' || path.startsWith('/hr/') },
   // ສິນເຊື່ອ / ເງິນກູ້ — ກຸ່ມ (ກອບ) ຂອງຕົນເອງ ແຍກຈາກບັນຊີ
   { key: 'loans', label: 'lnMenuGroup', icon: 'fa-sack-dollar', tone: 'gold', match: isLoanPath },
+  // CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມລູກຄ້າ
+  { key: 'crm', label: 'crmMenuGroup', icon: 'fa-handshake', tone: 'coral', match: (path: string) => path === '/crm' || path.startsWith('/crm/') },
   { key: 'me', label: 'myMenuGroup', icon: 'fa-house-user', tone: 'emerald', match: (path: string) => path === '/me' || path.startsWith('/me/') },
   // ຈັດການບໍລິສັດ — ກອບຂອງຕົນເອງ (ຂຶ້ນສະເພາະເຈົ້າຂອງລະບົບ)
   { key: 'platform', label: 'platGroup', icon: 'fa-building-shield', tone: 'slate', match: (path: string) => path === '/platform' || path.startsWith('/platform/') },
