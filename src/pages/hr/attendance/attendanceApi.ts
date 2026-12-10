@@ -54,11 +54,22 @@ export type AttendanceRecord = {
   updatedAt: string;
   /** ອອກວຽກມື້ຖັດໄປ (ກະຂ້າມທ່ຽງຄືນ) */
   check_out_next_day?: boolean;
+  /** ລາເຄິ່ງມື້: 1 ເຄິ່ງເຊົ້າ, 2 ເຄິ່ງບ່າຍ (null = ບໍ່ແມ່ນ) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  half_leave?: number | null;
+  half_leave_status?: number | null;
   /** ສາຂາທີ່ສະແກນເຂົ້າ / ອອກ (null = ສຳນັກງານໃຫຍ່ ຫຼື HR ບັນທຶກ) ແລະ ກະຂອງມື້ */
   in_branch_id?: number | null;
   out_branch_id?: number | null;
   shift_id?: number | null;
 };
+
+/** ລາເຄິ່ງມື້ (ຄຳຂໍລາພັກ half_day / ແຖວການເຂົ້າວຽກ half_leave): 1 ເຄິ່ງເຊົ້າ (ມາວຽກຕອນບ່າຍ), 2 ເຄິ່ງບ່າຍ (ມາວຽກຕອນເຊົ້າ) */
+export const MORNING_OFF = 1;
+export const AFTERNOON_OFF = 2;
+export const HALF_LABELS: Record<number, string> = { [MORNING_OFF]: 'halfMorningOff', [AFTERNOON_OFF]: 'halfAfternoonOff' };
+
+/** ລາເຄິ່ງມື້ຂອງມື້ນັ້ນ: ເຄິ່ງທີ່ລາ, ໄດ້ເງິນເດືອນບໍ, ເວລາທີ່ຕ້ອງມາວຽກ (ອີກເຄິ່ງ) */
+export type HalfRef = { half: number; paid: boolean; start: string; end: string };
 
 /** ເວລາຂອງມື້ນັ້ນຂອງຄົນ (ກະ / ສາຂາ / ບໍລິສັດ) */
 export type DayPlanRef = {
@@ -107,7 +118,7 @@ export type MonthStats = {
 
 export type DayInfo = { date: string; workday: boolean; holiday: string | null };
 
-export type DailyRow = { employee: AttendanceEmployee; record: AttendanceRecord | null; state: DayState; plan?: DayPlanRef };
+export type DailyRow = { employee: AttendanceEmployee; record: AttendanceRecord | null; state: DayState; plan?: DayPlanRef; half?: HalfRef | null };
 export type DailyData = ScheduleLookups & {
   date: string;
   workday: boolean;
@@ -124,7 +135,8 @@ export type DailyData = ScheduleLookups & {
   summary: Partial<Record<DayState, number>> & { total: number };
 };
 
-export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[] };
+/** halves = ລາເຄິ່ງມື້ຂອງແຕ່ລະມື້ (1 | 2, 0 = ບໍ່ແມ່ນ) — ສົ່ງສະເພາະຄົນທີ່ມີ */
+export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[]; halves?: number[] };
 export type MonthlyData = ScheduleLookups & {
   period: string;
   /** ຮອບເງິນເດືອນຂອງເດືອນ (ວັນຕັດຮອບ) — ມື້ຫຼັງວັນຕັດຮອບຢູ່ເດືອນຖັດໄປ */
@@ -156,7 +168,7 @@ export type EmployeeMonthData = ScheduleLookups & {
   break_end: string | null;
   grace: number;
   /** locked = ມື້ນີ້ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */
-  days: (DayInfo & { state: DayState; record: AttendanceRecord | null; plan?: DayPlanRef; locked?: boolean })[];
+  days: (DayInfo & { state: DayState; record: AttendanceRecord | null; plan?: DayPlanRef; locked?: boolean; half?: HalfRef | null })[];
   summary: MonthStats;
 };
 

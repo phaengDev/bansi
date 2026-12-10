@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import moment from 'moment';
-import { SelectPicker } from 'rsuite';
+import { Popover, SelectPicker, Whisper } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
 import type { ViewOption } from '../../../components/Elements/ViewSwitch';
 import { HrAvatar } from '../hrKit';
@@ -568,13 +568,102 @@ export const QuadrantPicker = ({ important, urgent, onChange }: {
 };
 
 
-/** ແຖວລາຍການຍ່ອຍໃນຟອມ — key = ໄອດີຊົ່ວຄາວຂອງແຖວ (ໃໝ່ຍັງບໍ່ມີ _uuid) */
-export type ChecklistRow = { key: number; _uuid?: number; title: string; done: boolean };
+/**
+ * ແຖວລາຍການຍ່ອຍໃນຟອມ — key = ໄອດີຊົ່ວຄາວຂອງແຖວ (ໃໝ່ຍັງບໍ່ມີ _uuid); people = ຜູ້ຮັບຜິດຊອບລາຍການນີ້ (ຄົນໃນວຽກ, [] = ທັງທີມ)
+ */
+export type ChecklistRow = { key: number; _uuid?: number; title: string; done: boolean; people: number[] };
 let checklistSeq = 0;
-export const newChecklistRow = (title = ''): ChecklistRow => ({ key: ++checklistSeq, title, done: false });
+export const newChecklistRow = (title = '', people: number[] = []): ChecklistRow => ({ key: ++checklistSeq, title, done: false, people });
+/** ຄົນທີ່ເລືອກເປັນຜູ້ຮັບຜິດຊອບລາຍການຍ່ອຍໄດ້ (= ຜູ້ຮັບຜິດຊອບຂອງວຽກ) */
+export type ChecklistPerson = Pick<TaskAssignee, 'employee_id' | 'first_name' | 'last_name' | 'profile_url'>;
+/** ລາຍການຍ່ອຍ → body ຂອງ API: ຜູ້ຮັບຜິດຊອບສະເພາະຄົນທີ່ຍັງຢູ່ໃນວຽກ */
+export const checklistBody = (items: ChecklistRow[], assigneeIds: number[]) => items
+  .filter((i) => i.title.trim())
+  .map((i) => ({ _uuid: i._uuid, title: i.title.trim(), done: i.done, assignee_ids: i.people.filter((id) => assigneeIds.includes(id)) }));
 
-/** ແກ້ລາຍການຍ່ອຍ: ຕິກ / ພິມຊື່ / ລຶບ ແລະ ເພີ່ມແຖວ (Enter ໃນແຖວສຸດທ້າຍ = ເພີ່ມແຖວໃໝ່) — ຟອມວຽກຂອງ HR ແລະ ມອບໝາຍວຽກໃນພື້ນທີ່ຂອງຂ້ອຍ */
-export const TaskChecklistEditor = ({ items, onChange, checkable = true }: { items: ChecklistRow[]; onChange: (items: ChecklistRow[]) => void; checkable?: boolean }) => {
+/** ຮູບຜູ້ຮັບຜິດຊອບຂອງລາຍການຍ່ອຍ (ສູງສຸດ 3 + ຈຳນວນທີ່ເຫຼືອ); mine = ໄຮໄລ້ຖ້າມີຂ້ອຍ */
+export const ItemPeople = ({ ids, people, meId }: { ids: number[]; people: ChecklistPerson[]; meId?: number | null }) => {
+  const t = useT();
+  const chosen = ids.map((id) => people.find((p) => p.employee_id === id)).filter(Boolean) as ChecklistPerson[];
+  if (!chosen.length) return null;
+  const mine = !!meId && ids.includes(meId);
+  return (
+    <span className={`task-item-people${mine ? ' is-mine' : ''}`} title={`${t('taskItemPeople')}: ${chosen.map(assigneeName).join(', ')}`}>
+      {chosen.slice(0, 3).map((p) => <HrAvatar key={p.employee_id} url={p.profile_url} name={p.first_name} size="sm" />)}
+      {chosen.length > 3 && <em>+{chosen.length - 3}</em>}
+      <span className="task-item-people-names">
+        {mine ? `${t('myMe')}${chosen.length > 1 ? ` +${chosen.length - 1}` : ''}` : chosen.length === 1 ? assigneeName(chosen[0]) : `${chosen[0].first_name} +${chosen.length - 1}`}
+      </span>
+    </span>
+  );
+};
+
+/**
+ * ປຸ່ມເລືອກຜູ້ຮັບຜິດຊອບຂອງລາຍການຍ່ອຍໜຶ່ງ — ລາຍຊື່ຄົນໃນວຽກ ຕິກໄດ້ຫຼາຍຄົນ; ບໍ່ເລືອກ = ທັງທີມ.
+ * ຍັງບໍ່ມີຄົນໃນວຽກ = ກົດແລ້ວເປີດຕົວເລືອກພະນັກງານຂອງວຽກເລີຍ (onAddPeople); ມີແລ້ວ = ລາຍຊື່ + "ເພີ່ມຄົນເຂົ້າວຽກ"
+ */
+const ItemPeoplePicker = ({ value, people, onChange, onAddPeople }: {
+  value: number[];
+  people: ChecklistPerson[];
+  onChange: (ids: number[]) => void;
+  onAddPeople?: () => void;
+}) => {
+  const t = useT();
+  const chosen = value.filter((id) => people.some((p) => p.employee_id === id));
+  const toggle = (id: number) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  if (!people.length) {
+    return (
+      <button type="button" className="task-item-people-btn" title={t('taskItemPickTaskFirst')} onClick={onAddPeople} disabled={!onAddPeople}>
+        <i className="fa-solid fa-user-plus" /> <span>{t('taskItemPeopleShort')}</span>
+      </button>
+    );
+  }
+  const speaker = (
+    <Popover className="task-item-people-pop" arrow={false}>
+      <div className="task-item-people-head">{t('taskItemPeople')}</div>
+      <button type="button" className={`task-item-people-opt${chosen.length ? '' : ' is-on'}`} onClick={() => onChange([])}>
+        <i className={`fa-${chosen.length ? 'regular fa-circle' : 'solid fa-circle-dot'}`} />
+        <span className="task-item-people-all"><i className="fa-solid fa-users" /></span>
+        <span>{t('taskItemWholeTeam')}</span>
+      </button>
+      {people.map((p) => {
+        const on = chosen.includes(p.employee_id);
+        return (
+          <button key={p.employee_id} type="button" className={`task-item-people-opt${on ? ' is-on' : ''}`} onClick={() => toggle(p.employee_id)}>
+            <i className={`fa-${on ? 'solid fa-square-check' : 'regular fa-square'}`} />
+            <HrAvatar url={p.profile_url} name={p.first_name} size="sm" />
+            <span>{assigneeName(p)}</span>
+          </button>
+        );
+      })}
+      {onAddPeople && (
+        <button type="button" className="task-item-people-opt is-add" onClick={onAddPeople}>
+          <i className="fa-solid fa-plus" /> <span>{t('taskItemAddToTask')}</span>
+        </button>
+      )}
+    </Popover>
+  );
+  return (
+    <Whisper trigger="click" placement="bottomEnd" speaker={speaker}>
+      <button type="button" className={`task-item-people-btn${chosen.length ? ' is-set' : ''}`} title={t('taskItemPeople')} aria-label={t('taskItemPeople')}>
+        {chosen.length ? <ItemPeople ids={chosen} people={people} /> : <><i className="fa-solid fa-user-plus" /> <span>{t('taskItemWholeTeam')}</span></>}
+      </button>
+    </Whisper>
+  );
+};
+
+/**
+ * ແກ້ລາຍການຍ່ອຍ: ຕິກ / ພິມຊື່ / ຜູ້ຮັບຜິດຊອບ / ລຶບ ແລະ ເພີ່ມແຖວ (Enter ໃນແຖວສຸດທ້າຍ = ເພີ່ມແຖວໃໝ່) — ຟອມວຽກຂອງ HR ແລະ
+ * ມອບໝາຍວຽກໃນພື້ນທີ່ຂອງຂ້ອຍ. people = ຜູ້ຮັບຜິດຊອບຂອງວຽກ (ບໍ່ສົ່ງ / ວ່າງ = ບໍ່ມີປຸ່ມເລືອກຄົນ)
+ */
+export const TaskChecklistEditor = ({ items, onChange, checkable = true, people = [], onAddPeople }: {
+  items: ChecklistRow[];
+  onChange: (items: ChecklistRow[]) => void;
+  checkable?: boolean;
+  people?: ChecklistPerson[];
+  /** ເປີດຕົວເລືອກຜູ້ຮັບຜິດຊອບຂອງວຽກ — ມີ = ທຸກແຖວມີປຸ່ມຜູ້ຮັບຜິດຊອບສະເໝີ (ເຖິງຍັງບໍ່ມີຄົນໃນວຽກ) */
+  onAddPeople?: () => void;
+}) => {
   const t = useT();
   const lastInput = useRef<HTMLInputElement>(null);
   const addItem = () => {
@@ -600,6 +689,9 @@ export const TaskChecklistEditor = ({ items, onChange, checkable = true }: { ite
           <input ref={index === items.length - 1 ? lastInput : undefined} value={item.title} maxLength={255}
             placeholder={t('taskItemPlaceholder')} onChange={(e) => updateItem(item.key, { title: e.target.value })} onKeyDown={onItemKey}
           />
+          {(!!people.length || !!onAddPeople) && (
+            <ItemPeoplePicker value={item.people} people={people} onAddPeople={onAddPeople} onChange={(ids) => updateItem(item.key, { people: ids })} />
+          )}
           <button type="button" className="acc-gl-act is-danger" aria-label={t('delete')} title={t('delete')} onClick={() => onChange(items.filter((i) => i.key !== item.key))}>
             <i className="fa-solid fa-xmark" />
           </button>

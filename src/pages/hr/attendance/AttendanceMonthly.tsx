@@ -7,7 +7,7 @@ import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { usePayrollCurrentPeriod } from '../payroll/payrollApi';
 import {
-  DAY_STATES, minutesText, periodLabel, usePostData,
+  DAY_STATES, HALF_LABELS, minutesText, periodLabel, usePostData,
   type AttendanceEmployee, type DayState, type MonthlyData,
 } from './attendanceApi';
 import { CycleChip, MonthStepper, StateLegend } from './attendanceKit';
@@ -53,7 +53,10 @@ const AttendanceMonthly = () => {
       [t('hrEmployeeCode')]: r.employee.emp_code,
       [t('hrEmployee')]: fullName(r.employee),
       [t('hrDepartment')]: r.employee.department?.depart_name ?? '',
-      ...Object.fromEntries(data.days.map((d, i) => [moment(d.date).format('DD'), t(DAY_STATES[r.states[i]].short) || (r.states[i] === 'off' ? '-' : '')])),
+      ...Object.fromEntries(data.days.map((d, i) => [
+        moment(d.date).format('DD'),
+        `${t(DAY_STATES[r.states[i]].short) || (r.states[i] === 'off' ? '-' : '')}${r.halves?.[i] ? '½' : ''}`,
+      ])),
       [t('attPresentDays')]: r.stats.present_days,
       [t('attLateDays')]: r.stats.late_days,
       [t('attLateMinutes')]: r.stats.late_minutes,
@@ -111,7 +114,7 @@ const AttendanceMonthly = () => {
             </div>
           </div>
 
-          <StateLegend states={LEGEND} />
+          <StateLegend states={LEGEND} half />
 
           {!shown.length ? (
             <div className="acc-class-empty"><i className="fa-solid fa-table-cells" /><p>{t('noData')}</p></div>
@@ -150,8 +153,8 @@ const AttendanceMonthly = () => {
                         </td>
                         {r.states.map((state, i) => (
                           <td key={data.days[i].date} className={data.days[i].workday ? '' : 'is-off'}>
-                            <button type="button" className={`att-cell is-${state}`}
-                              title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}${r.shift_ids?.[i] && shiftsById.get(r.shift_ids[i]!) ? ` · ${shiftsById.get(r.shift_ids[i]!)!.code} ${shiftsById.get(r.shift_ids[i]!)!.name}` : ''}`}
+                            <button type="button" className={`att-cell is-${state}${r.halves?.[i] ? ' is-half' : ''}`}
+                              title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}${r.halves?.[i] ? ` · ${t(HALF_LABELS[r.halves[i]])}` : ''}${r.shift_ids?.[i] && shiftsById.get(r.shift_ids[i]!) ? ` · ${shiftsById.get(r.shift_ids[i]!)!.code} ${shiftsById.get(r.shift_ids[i]!)!.name}` : ''}`}
                               disabled={state === 'none' || state === 'future'} onClick={() => setViewing({ employee: r.employee, date: data.days[i].date })}
                             >
                               {t(DAY_STATES[state].short)}

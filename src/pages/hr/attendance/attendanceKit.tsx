@@ -4,8 +4,8 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import {
-  DAY_STATES, minutesText, toPeriod, weekdayKey,
-  type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type MonthStats,
+  DAY_STATES, HALF_LABELS, minutesText, toPeriod, weekdayKey,
+  type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type HalfRef, type MonthStats,
 } from './attendanceApi';
 
 /** ປ້າຍສະຖານະຂອງມື້ (ສີຕາມ .att-state.is-{state}) */
@@ -15,6 +15,21 @@ export const StatePill = ({ state }: { state: DayState }) => {
   return (
     <span className={`att-state is-${state}`}>
       <i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}
+    </span>
+  );
+};
+
+/**
+ * ປ້າຍລາເຄິ່ງມື້ — "ລາເຄິ່ງເຊົ້າ · ມາວຽກ 13:00–17:00" (HalfRef ຈາກ API) ຫຼື ສະເພາະຊື່ (ຄຳຂໍລາພັກ: half = 1 | 2)
+ */
+export const HalfTag = ({ half }: { half: HalfRef | number | null | undefined }) => {
+  const t = useT();
+  const which = typeof half === 'number' ? half : half?.half;
+  if (!which || !HALF_LABELS[which]) return null;
+  return (
+    <span className="att-half">
+      <i className="fa-solid fa-circle-half-stroke" /> {t(HALF_LABELS[which])}
+      {typeof half === 'object' && half && <small>{t('halfWorkTime')} {half.start}–{half.end}</small>}
     </span>
   );
 };
@@ -51,8 +66,8 @@ export const LateCell = ({ record, grace }: { record: AttendanceRecord | null; g
   );
 };
 
-/** ຄຳອະທິບາຍສີຂອງຕາລາງເດືອນ */
-export const StateLegend = ({ states }: { states: DayState[] }) => {
+/** ຄຳອະທິບາຍສີຂອງຕາລາງເດືອນ — half = ກ່ອງລາເຄິ່ງມື້ (ເຄິ່ງກ່ອງສີລາພັກ) ຂອງຕາລາງ HR */
+export const StateLegend = ({ states, half }: { states: DayState[]; half?: boolean }) => {
   const t = useT();
   return (
     <div className="att-legend">
@@ -61,6 +76,11 @@ export const StateLegend = ({ states }: { states: DayState[] }) => {
           <i className={`att-cell is-${state}`}>{t(DAY_STATES[state].short)}</i> {t(DAY_STATES[state].label)}
         </span>
       ))}
+      {half && (
+        <span>
+          <i className="att-cell is-present is-half">{t(DAY_STATES.present.short)}</i> {t('halfLegend')}
+        </span>
+      )}
     </div>
   );
 };
@@ -121,7 +141,14 @@ export const AttendanceSummary = ({ summary }: { summary: MonthStats }) => {
   );
 };
 
-export type AttendanceDay = DayInfo & { state: DayState; record: AttendanceRecord | null; /** ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */ locked?: boolean };
+export type AttendanceDay = DayInfo & {
+  state: DayState;
+  record: AttendanceRecord | null;
+  /** ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */
+  locked?: boolean;
+  /** ລາເຄິ່ງມື້ (api ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  half?: HalfRef | null;
+};
 
 /**
  * ທຸກມື້ຂອງເດືອນ: ວັນທີ (+ ວັນພັກ / ມື້ຂອງອາທິດ), ສະຖານະ (+ ໝາຍເຫດ), ເຂົ້າ, ອອກ, ມາຊ້າ/ອອກກ່ອນ.
@@ -163,6 +190,7 @@ export const AttendanceDayTable = ({ days, grace, focusDate, focusRef, onRowClic
               </td>
               <td>
                 <StatePill state={day.state} />
+                <HalfTag half={day.half} />
                 {day.record?.note && <small className="acc-gl-ref att-note-line"><i className="fa-regular fa-note-sticky" /> {day.record.note}</small>}
               </td>
               <td><ClockCell record={day.record} side="in" /></td>

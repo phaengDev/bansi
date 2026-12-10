@@ -4,7 +4,7 @@ import { useT } from '../../context/LanguageContext';
 import { fullName, workTimeText } from '../hr/hrApi';
 import { HrAvatar } from '../hr/hrKit';
 import { dayLabel, toPeriod, useGetData, weekdayKey } from '../hr/attendance/attendanceApi';
-import { AttendanceSummary, LateCell, StatePill } from '../hr/attendance/attendanceKit';
+import { AttendanceSummary, HalfTag, LateCell, StatePill } from '../hr/attendance/attendanceKit';
 import { useMyEmployee } from '../account/accountMenus';
 import { kip } from '../hr/payroll/payrollApi';
 import { ADV_PENDING } from '../hr/payroll/advanceApi';
@@ -105,6 +105,7 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
                 ? <span className="att-state is-off"><i className="fa-solid fa-mug-hot" /> {t('myNotWorkday')}</span>
                 : todayState && <StatePill state={todayState} />}
           </header>
+          {today.half && <div className="my-today-half"><HalfTag half={today.half} /></div>}
           <div className="my-clock-pair">
             <TodayClock side="in" time={record?.check_in_time} distance={record?.in_distance} />
             <TodayClock side="out" time={record?.check_out_time} distance={record?.out_distance} />

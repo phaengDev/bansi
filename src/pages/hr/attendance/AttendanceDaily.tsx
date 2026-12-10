@@ -13,7 +13,7 @@ import {
   DAY_STATES, dayLabel, editableState, minutesText, toApiDay, usePostData, weekdayKey,
   type DailyData, type DailyRow, type DayState,
 } from './attendanceApi';
-import { ClockCell, LateCell, StatePill, planFormProps } from './attendanceKit';
+import { ClockCell, HalfTag, LateCell, StatePill, planFormProps } from './attendanceKit';
 import { BranchFilter, useBranchName, type BranchFilterValue } from '../branch/branchKit';
 import { ShiftChip, shiftTimeText } from './shiftKit';
 import AttendanceForm from './AttendanceForm';
@@ -202,7 +202,7 @@ const AttendanceDaily = () => {
                           <td><ClockCell record={r.record} side="in" /></td>
                           <td><ClockCell record={r.record} side="out" /></td>
                           <td><LateCell record={r.record} grace={data.grace} /></td>
-                          <td><StatePill state={r.state} /></td>
+                          <td><StatePill state={r.state} /><HalfTag half={r.half} /></td>
                           <td className="att-note">{r.record?.note || <span className="acc-gl-ref">—</span>}</td>
                           <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>
                             <button type="button" className="acc-gl-act" disabled={!editable} title={t(r.record ? 'edit' : 'attAdd')} onClick={() => setEditing(r)}>

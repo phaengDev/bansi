@@ -10,7 +10,7 @@ import { HrAvatar } from '../hr/hrKit';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
   AssigneeStack, DUE_VIEWS, DueAgenda, DueCard, DueRow, PersonStatusPill, QuadrantBoard, QuadrantFilter, QuadrantPicker, TaskChecklistEditor,
-  TaskCounts, TaskStatusPill, quadrantKeyOf, type ChecklistRow, type DueInput, type DueView, type QuadrantKey,
+  TaskCounts, TaskStatusPill, checklistBody, quadrantKeyOf, type ChecklistRow, type DueInput, type DueView, type QuadrantKey,
 } from '../hr/task/TaskBits';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
 import { PERSON_DONE, TASK_DONE, assigneeName, partOf, teamOf, type TaskPerson } from '../hr/task/taskApi';
@@ -63,7 +63,7 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
       const res = await postApi('/task/me/assigned', {
         title: title.trim(), detail: detail.trim() || null, important, urgent,
         start_date: toDay(start), due_date: toDay(due), assignee_ids: ids, lead_id: lead,
-        items: items.filter((i) => i.title.trim()).map((i) => ({ title: i.title.trim() })),
+        items: checklistBody(items, ids).map(({ title, assignee_ids }) => ({ title, assignee_ids })),
       });
       Notific.success(res.data?.message ?? 'saveSuccessDone');
       onSaved();
@@ -125,7 +125,10 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
             </div>
           </FormStep>
           <FormStep no={4} done={items.some((i) => i.title.trim())} title={t('taskChecklist')}>
-            <TaskChecklistEditor items={items} onChange={setItems} checkable={false} />
+            <TaskChecklistEditor items={items} onChange={setItems} checkable={false} onAddPeople={() => setPicking(true)}
+              people={ids.map((id) => people.find((p) => p.employee_id === id)).filter((p): p is (typeof people)[number] => !!p)}
+            />
+            <small className="is-wide pay-field-hint">{t('taskItemPeopleHint')}</small>
           </FormStep>
         </Form>
       </SettingModal>

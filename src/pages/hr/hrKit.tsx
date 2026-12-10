@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useT } from '../../context/LanguageContext';
 import { InputField } from '../../utils/inputFields';
 import { PickerField } from '../account/setting/settingKit';
-import { RESIGNED, initialOf, type Bank } from './hrApi';
+import { RESIGNED, fullName, initialOf, type Bank } from './hrApi';
 
 /** ຮູບພະນັກງານ / ຜູ້ໃຊ້ — ບໍ່ມີຮູບ ຫຼື ໄຟລ໌ຮູບຫາຍ = ຕົວອັກສອນທຳອິດຂອງຊື່ */
 export const HrAvatar = ({ url, name, size = 'md' }: { url?: string | null; name?: string | null; size?: 'sm' | 'md' | 'lg' }) => {
@@ -15,6 +15,20 @@ export const HrAvatar = ({ url, name, size = 'md' }: { url?: string | null; name
 };
 
 /** ທະນາຄານໃນ picker — ໂລໂກ້ + ຕົວຫຍໍ້ + ຊື່ (item = option ຈາກ useBanks) */
+/**
+ * ແຖວພະນັກງານໃນ SelectPicker / CheckPicker (renderOption / renderValue) — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ;
+ * item ຕ້ອງມີ employee (ແຖວ /employee/option)
+ */
+export const employeeLabel = (_: unknown, item: any) => item?.employee && (
+  <span className="hr-opt">
+    <HrAvatar url={item.employee.profile_url} name={item.employee.first_name} size="sm" />
+    <span>
+      <b>{item.employee.emp_code}</b> {fullName(item.employee)}
+      {item.employee.department && <small>{item.employee.department.depart_name}</small>}
+    </span>
+  </span>
+);
+
 export const bankLabel = (_: unknown, item: any) => {
   const bank: Bank | undefined = item?.abbr ? item : undefined;
   if (!bank) return null;

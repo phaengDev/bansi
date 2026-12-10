@@ -66,6 +66,7 @@ export const rosterRange = (period: string) => {
  * ຕາຕະລາງສະເພາະເດືອນທີ່ເບິ່ງ (ຕັດມື້ຂອງເດືອນກ່ອນ/ຖັດໄປອອກ) — ຕາລາງ, ການທາສີ ແລະ ຈັດໝູນ ໃຊ້ອັນນີ້;
  * offset = ດັດຊະນີຂອງວັນທີ 1 ໃນຂໍ້ມູນເຕັມ
  */
+
 export const monthView = (full: RosterData, period: string): { data: RosterData; offset: number } => {
   const offset = Math.max(0, full.days.findIndex((d) => d.date.startsWith(period)));
   const count = full.days.filter((d) => d.date.startsWith(period)).length;
@@ -91,6 +92,7 @@ export const monthView = (full: RosterData, period: string): { data: RosterData;
     },
   };
 };
+
 
 /** ອາທິດ (ຈັນ–ອາທິດ) ຂອງຂໍ້ມູນເຕັມ: ດັດຊະນີ 7 ມື້ + ວັນທີສຸດທ້າຍຂອງອາທິດທີ່ຢູ່ໃນເດືອນ (ຖັນສະຫຼຸບອາທິດຕໍ່ທ້າຍມື້ນັ້ນ) */
 export const weeksOf = (full: RosterData, period: string) => {

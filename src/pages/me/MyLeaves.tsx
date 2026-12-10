@@ -1,19 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DatePicker, Form, Input, Loader } from 'rsuite';
 import moment from 'moment';
 import { postApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
-import { MAX_FILE, fileSizeText } from '../hr/hrApi';
 import { leaveTone, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
+import { HalfTag } from '../hr/attendance/attendanceKit';
 import { LeaveFileChips } from '../hr/attendance/LeaveFiles';
+import { HalfDayTiles, LeaveFilesField, leaveBody } from '../hr/attendance/leaveFormKit';
 import { LeaveStatusCell, LeaveTypePicker, REQ_PENDING, isOver, rangeLabel, typeLabel } from '../hr/attendance/requestKit';
 import { FormStep, SettingModal, YearStepper } from '../account/setting/settingKit';
 import { idOf, type MyAttendanceData, type MyHolidays, type MyIntent, type MyLeaveData } from './meApi';
 
-const MAX_FILES = 5;
-const LEAVE_FILE = /\.(jpe?g|png|webp|pdf)$/i;
 const toDay = (date: Date) => moment(date).format('YYYY-MM-DD');
 
 /**
@@ -29,15 +28,16 @@ const workdaysBetween = (start: string, end: string, daysOff: number[], holidays
 };
 
 /**
- * ຂໍລາພັກ 3 ຂັ້ນ — ປະເພດ (ບັດ + ມື້ທີ່ເຫຼືອ), ວັນທີ (+ ມື້ເຮັດວຽກໂດຍປະມານ), ເຫດຜົນ + ໃບລາ (ຮູບ / PDF ≤ 5 ໄຟລ໌).
- * ສົ່ງ POST /leave/me (ມີໄຟລ໌ = multipart) → ລໍຫົວໜ້າທີມ / HR ອະນຸມັດ
+ * ຂໍລາພັກ 3 ຂັ້ນ — ປະເພດ (ບັດ + ມື້ທີ່ເຫຼືອ), ວັນທີ (+ ມື້ເຮັດວຽກໂດຍປະມານ; ລາ 1 ມື້ ເລືອກ ທັງມື້ / ເຄິ່ງເຊົ້າ / ເຄິ່ງບ່າຍ ໄດ້),
+ * ເຫດຜົນ + ໃບລາ (ຮູບ / PDF ≤ 5 ໄຟລ໌). ສົ່ງ POST /leave/me (ມີໄຟລ໌ = multipart) → ລໍຫົວໜ້າທີມ / HR ອະນຸມັດ
  */
 const LeaveForm = ({ balances, onClose, onSaved }: { balances: MyLeaveData['types']; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [typeId, setTypeId] = useState<number | null>(balances.length === 1 ? balances[0]._uuid : null);
   const [start, setStart] = useState<Date | null>(null);
   const [end, setEnd] = useState<Date | null>(null);
+  /** 0 ທັງມື້, 1 ເຄິ່ງເຊົ້າ, 2 ເຄິ່ງບ່າຍ — ສະເພາະລາ 1 ມື້ເຮັດວຽກ */
+  const [half, setHalf] = useState(0);
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
@@ -47,34 +47,23 @@ const LeaveForm = ({ balances, onClose, onSaved }: { balances: MyLeaveData['type
 
   const from = start ? toDay(start) : null;
   const to = end && start && end >= start ? toDay(end) : from;
-  const days = from && to ? workdaysBetween(from, to, work?.company?.days_off ?? [0, 6], new Set((holidays?.data ?? []).map((h) => h.holiday_date))) : 0;
+  const workdays = from && to ? workdaysBetween(from, to, work?.company?.days_off ?? [0, 6], new Set((holidays?.data ?? []).map((h) => h.holiday_date))) : 0;
+  const oneDay = !!from && from === to && workdays === 1;
+  const halfDay = oneDay ? half : 0;
+  const days = halfDay ? 0.5 : workdays;
   const selected = balances.find((b) => b._uuid === typeId);
+  const breakStart = work?.company?.break_start;
+  const breakEnd = work?.company?.break_end;
   const over = isOver(selected, days);
-
-  const addFiles = (list: FileList | null) => {
-    const picked = Array.from(list ?? []);
-    if (picked.some((f) => !LEAVE_FILE.test(f.name) || f.size > MAX_FILE)) Notific.warning('myFileWrongType');
-    const ok = picked.filter((f) => LEAVE_FILE.test(f.name) && f.size <= MAX_FILE);
-    const next = [...files, ...ok];
-    if (next.length > MAX_FILES) Notific.warning('myFileTooMany');
-    setFiles(next.slice(0, MAX_FILES));
-  };
 
   const submit = async () => {
     if (!typeId) return Notific.warning('myPickType');
     if (!from || !to) return Notific.warning('myPickDates');
     if (!reason.trim()) return Notific.warning('myReasonRequired');
-    const fields = { leave_type_id: String(typeId), start_date: from, end_date: to, reason: reason.trim() };
-    let body: FormData | typeof fields = fields;
-    if (files.length) {
-      const form = new FormData();
-      Object.entries(fields).forEach(([key, value]) => form.append(key, value));
-      files.forEach((file) => form.append('files', file));
-      body = form;
-    }
+    const fields = { leave_type_id: String(typeId), start_date: from, end_date: to, half_day: String(halfDay), reason: reason.trim() };
     try {
       setSaving(true);
-      await postApi('/leave/me', body);
+      await postApi('/leave/me', leaveBody(fields, files));
       Notific.success('saveSuccessDone');
       onSaved();
       onClose();
@@ -113,6 +102,12 @@ const LeaveForm = ({ balances, onClose, onSaved }: { balances: MyLeaveData['type
               shouldDisableDate={(d) => !!start && moment(d).isBefore(start, 'day')}
             />
           </div>
+          {oneDay && (
+            <HalfDayTiles value={half} onChange={setHalf} breakStart={breakStart} breakEnd={breakEnd} />
+          )}
+          {!!halfDay && (
+            <p className="is-wide my-form-note"><i className="fa-solid fa-fingerprint" /> {t('myLeaveHalfNote')}</p>
+          )}
           {over && (
             <p className="is-wide my-form-warn"><i className="fa-solid fa-triangle-exclamation" /> {t('myOverQuota')}</p>
           )}
@@ -123,28 +118,7 @@ const LeaveForm = ({ balances, onClose, onSaved }: { balances: MyLeaveData['type
             <label className="form-label">{t('leaveReason')}<span className="text-danger">*</span></label>
             <Input as="textarea" rows={2} value={reason} onChange={setReason} maxLength={255} />
           </div>
-          <div className="rs-form-group is-wide">
-            <label className="form-label">{t('lvFiles')} <small className="acc-gl-ref">({files.length}/{MAX_FILES})</small></label>
-            <div className="my-files">
-              {files.map((file, i) => (
-                <span key={`${file.name}-${i}`} className="my-file">
-                  <i className={`fa-solid ${/\.pdf$/i.test(file.name) ? 'fa-file-pdf' : 'fa-file-image'}`} />
-                  <b>{file.name}</b>
-                  <small>{fileSizeText(file.size)}</small>
-                  <button type="button" aria-label={t('delete')} onClick={() => setFiles(files.filter((_, j) => j !== i))}><i className="fa-solid fa-xmark" /></button>
-                </span>
-              ))}
-              {files.length < MAX_FILES && (
-                <button type="button" className="my-file-add" onClick={() => fileRef.current?.click()}>
-                  <i className="fa-solid fa-paperclip" /> {t('myAttach')}
-                </button>
-              )}
-            </div>
-            <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
-            />
-            <small className="pay-field-hint">{t('myAttachHint')}</small>
-          </div>
+          <LeaveFilesField files={files} onChange={setFiles} />
         </FormStep>
       </Form>
     </SettingModal>
@@ -241,6 +215,7 @@ const MyLeaves = ({ intent, onIntentDone }: { intent?: MyIntent | null; onIntent
                           <td><span className={`att-state ${type.tone}`}>{type.label}</span></td>
                           <td>
                             <b>{rangeLabel(r)}</b>
+                            <HalfTag half={r.half_day} />
                             <small className="acc-gl-ref d-block">{r.days} {t('attWorkdays')} · {t('leaveRequestedAt')} {moment(r.createdAt).format('DD/MM/YYYY HH:mm')}</small>
                           </td>
                           <td className="att-note">

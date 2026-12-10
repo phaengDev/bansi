@@ -25,6 +25,9 @@ export const LEAD_WAITING = 1;
 export const LEAD_APPROVED = 2;
 export const LEAD_REJECTED = 3;
 
+/** LeaveRequest.source — 2 = HR ບັນທຶກແທນ (ໃບລາເຈ້ຍທີ່ພະນັກງານເຊັນ, ອະນຸມັດທັນທີ) */
+export const LEAVE_FROM_HR = 2;
+
 /** ປ້າຍສະຖານະ (ສີ + ໄອຄອນ + ຄຳ) ຈາກ meta ຂອງຕາຕະລາງສະຖານະໃດກໍໄດ້ (ຄຳຂໍ, ເງິນເບີກ …) */
 export const StatusTag = ({ meta }: { meta: { label: string; tone: string; icon: string } }) => {
   const t = useT();
@@ -41,8 +44,10 @@ export type LeaveRequest = {
   type: Pick<LeaveType, '_uuid' | 'name' | 'paid' | 'max_per_year' | 'max_per_request'> | null;
   start_date: string;
   end_date: string;
-  /** ມື້ເຮັດວຽກໃນຊ່ວງ (ຕອນຂໍ) / ມື້ທີ່ບັນທຶກແທ້ (ຕອນອະນຸມັດ) */
+  /** ມື້ເຮັດວຽກໃນຊ່ວງ (ຕອນຂໍ) / ມື້ທີ່ບັນທຶກແທ້ (ຕອນອະນຸມັດ) — ລາເຄິ່ງມື້ = 0.5 */
   days: number;
+  /** ລາເຄິ່ງມື້ (ຄຳຂໍ 1 ມື້): 1 ເຄິ່ງເຊົ້າ, 2 ເຄິ່ງບ່າຍ, null = ທັງມື້ — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  half_day?: number | null;
   reason: string;
   status: number;
   review_note: string | null;
@@ -56,6 +61,8 @@ export type LeaveRequest = {
   lead_name?: string | null;
   lead_note?: string | null;
   lead_at?: string | null;
+  /** 1 ພະນັກງານຂໍເອງ, 2 HR ບັນທຶກແທນ (api ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  source?: number;
 };
 
 /** ປ້າຍຂັ້ນຫົວໜ້າທີມ — ລໍ / ອະນຸມັດ / ປະຕິເສດ ໂດຍໃຜ ເມື່ອໃດ */

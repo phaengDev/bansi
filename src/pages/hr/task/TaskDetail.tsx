@@ -9,7 +9,7 @@ import { useT } from '../../../context/LanguageContext';
 import { HrAvatar } from '../hrKit';
 import { docIcon, downloadWithAuth, fileSizeText } from '../hrApi';
 import { TaskCommentThread } from './TaskComments';
-import { ActiveTime, DueCell, PersonStatusPill, ProgressBar, QuadrantChip, TaskStatusPill, TaskStatusSelect } from './TaskBits';
+import { ActiveTime, DueCell, ItemPeople, PersonStatusPill, ProgressBar, QuadrantChip, TaskStatusPill, TaskStatusSelect } from './TaskBits';
 import { PERSON_STATUSES, TASK_STATUSES, assigneeName, idOf, partOf, teamOf, type Task, type TaskComment, type TaskLog } from './taskApi';
 
 const stamp = (value: string) => moment(value).format('DD/MM/YYYY HH:mm');
@@ -313,6 +313,7 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
                         <i className={`fa-${item.done ? 'solid fa-square-check' : 'regular fa-square'}`} />
                       </button>
                       <span>{item.title}</span>
+                      <ItemPeople ids={item.assignee_ids ?? []} people={task.assignees} />
                     </li>
                   ))}
                 </ul>

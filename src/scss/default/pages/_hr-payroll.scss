@@ -144,6 +144,27 @@
   &:is(button):disabled { cursor: default; }
 }
 
+// ລາເຄິ່ງມື້: ເຄິ່ງລຸ່ມຂວາຂອງກ່ອງ = ສີລາພັກ, ເຄິ່ງເທິງຊ້າຍ = ສະຖານະຂອງເຄິ່ງທີ່ຕ້ອງມາວຽກ
+.att-cell.is-half {
+  background: linear-gradient(135deg, var(--att-soft) 0 50%, #cfe5f6 50% 100%);
+  border-color: #a9cdea;
+}
+
+// ປ້າຍລາເຄິ່ງມື້ (ໃຕ້ສະຖານະຂອງມື້ / ໃນລາຍການຄຳຂໍລາ)
+.att-half {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 4px;
+  color: #1d7fc4;
+  font-size: 11px;
+  font-weight: 700;
+
+  i { font-size: 11px; }
+  small { color: #7b8a97; font-weight: 600; }
+}
+
 .att-grid-wrap .acc-rp-scroll { max-height: calc(100vh - 380px); min-height: 220px; }
 
 .att-grid {
@@ -641,6 +662,17 @@
     border: 1px solid #f3c4cc;
 
     &:hover { color: #fff; background: #e5484d; border-color: #e5484d; }
+  }
+
+  // ພິມໃບລາ (ເຈ້ຍໃຫ້ເຊັນ)
+  &.is-print {
+    width: 32px;
+    padding: 0;
+    color: #3d5266;
+    background: #fff;
+    border: 1px solid #d5dee6;
+
+    &:hover { color: #fff; background: #1d7fc4; border-color: #1d7fc4; }
   }
 
   // ລູກທີມທີ່ຍັງລໍຫົວໜ້າທີມ — HR ກົດບໍ່ໄດ້
@@ -1175,8 +1207,8 @@
   .acc-rp-title h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 }
 
-.pay-page .acc-rp-btn.is-primary { color: #fff; background: var(--rp-accent); border-color: var(--rp-accent); }
-.pay-page .acc-rp-btn.is-primary:hover:not(:disabled) { color: #fff; background: var(--rp-ink); border-color: var(--rp-ink); }
+.pay-page .acc-rp-btn.is-primary, .att-page .acc-rp-btn.is-primary { color: #fff; background: var(--rp-accent); border-color: var(--rp-accent); }
+.pay-page .acc-rp-btn.is-primary:hover:not(:disabled), .att-page .acc-rp-btn.is-primary:hover:not(:disabled) { color: #fff; background: var(--rp-ink); border-color: var(--rp-ink); }
 
 // ຟອມຈ່າຍເງິນເດືອນ — ຕິກບັນທຶກເປັນລາຍຈ່າຍ
 .pay-record-toggle {
@@ -2710,3 +2742,108 @@ div.acc-sub-pick > .rs-form-stack.rs-form-stack-fluid {
   font-weight: 700;
   white-space: nowrap;
 }
+
+// ---- ໃບລາທີ່ HR ບັນທຶກແທນ (ພະນັກງານບໍ່ໄດ້ໃຊ້ app) ----
+.lv-by-hr {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 1px 8px;
+  color: #155f94;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #e6f2fb;
+  border-radius: 999px;
+}
+
+// ---- ໃບລາພັກ (ພິມໃຫ້ເຊັນ — A5 ຕັ້ງ) ----
+.lv-paper-modal .rs-modal-body { padding: 16px; background: #eef2f5; border-radius: 10px; }
+.lv-paper {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 22px 24px 16px;
+  color: #16324a;
+  font-size: 12.5px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(20, 40, 60, 0.12);
+
+  h3 {
+    margin: 12px 0 6px;
+    padding-bottom: 3px;
+    color: #3d5266;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid #e6edf2;
+  }
+}
+.lv-paper-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #16324a;
+
+  img { width: 46px; height: 46px; object-fit: contain; }
+  b { display: block; font-size: 15px; }
+  em { display: block; color: #5d6f7e; font-size: 11.5px; font-style: normal; }
+  small { display: block; color: #5d6f7e; font-size: 11px; }
+}
+.lv-paper-title {
+  margin: 12px 0 4px;
+  text-align: center;
+
+  h2 { margin: 0; font-size: 19px; font-weight: 800; }
+  span { color: #5d6f7e; font-size: 11px; letter-spacing: 0.2em; }
+}
+.lv-paper-no {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #5d6f7e;
+  font-size: 11.5px;
+
+  b { color: #16324a; }
+}
+.lv-paper-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+
+  > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+  dt { color: #5d6f7e; font-weight: 600; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  &.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+  &.is-two > div { grid-template-columns: 92px minmax(0, 1fr); }
+}
+.lv-paper-reason { min-height: 34px; padding: 4px 8px; background: #f6f8fa; border-radius: 6px; }
+.lv-paper-state {
+  margin: 12px 0 0;
+  padding: 6px 10px;
+  font-weight: 700;
+  border: 1px solid #e6edf2;
+  border-radius: 8px;
+
+  &.is-present { color: #0e7a52; background: #effaf5; border-color: #bfe9d6; }
+  &.is-late { color: #8a6d1d; background: #fdf6e3; border-color: #ecd9a0; }
+  &.is-absent { color: #c4343a; background: #fff1f3; border-color: #f3c4cc; }
+  small { display: block; margin-top: 2px; color: #5d6f7e; font-weight: 500; }
+  em { font-style: normal; font-weight: 600; }
+}
+.lv-paper-signs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+  text-align: center;
+
+  > div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  small { color: #3d5266; font-size: 11.5px; font-weight: 800; }
+  span { width: 100%; height: 46px; border-bottom: 1px dotted #8a9aa8; }
+  b { margin-top: 4px; font-size: 11.5px; font-weight: 600; overflow-wrap: anywhere; }
+  em { margin-top: 2px; color: #8a9aa8; font-size: 10px; font-style: normal; white-space: nowrap; }
+}
+.lv-paper-foot { display: block; margin-top: 12px; color: #8a9aa8; font-size: 10.5px; text-align: right; }

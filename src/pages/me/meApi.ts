@@ -1,8 +1,9 @@
-import type { AttendanceRecord, LeaveBalance, MonthStats } from '../hr/attendance/attendanceApi';
+import type { AttendanceRecord, HalfRef, LeaveBalance, MonthStats } from '../hr/attendance/attendanceApi';
 import type { Correction, LeaveRequest } from '../hr/attendance/requestKit';
 import type { SalaryAdvance } from '../hr/payroll/advanceApi';
 import type { PayrollLine } from '../hr/payroll/payrollApi';
 import type { Task, TaskFile, TaskItem } from '../hr/task/taskApi';
+import type { DueInput } from '../hr/task/TaskBits';
 import type { AttendanceDay } from '../hr/attendance/attendanceKit';
 import type { EmployeeRef } from '../hr/hrApi';
 import type { LeaveFile } from '../hr/attendance/LeaveFiles';
@@ -25,7 +26,8 @@ export type MyAttendanceData = {
     /** ວັນພັກປະຈຳອາທິດ (0 = ອາທິດ … 6 = ເສົາ) */
     days_off: number[];
   } | null;
-  today: { date: string; workday: boolean; holiday: string | null; record: AttendanceRecord | null };
+  /** half = ລາເຄິ່ງມື້ມື້ນີ້ (ເຄິ່ງທີ່ລາ + ເວລາທີ່ຕ້ອງມາວຽກ) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  today: { date: string; workday: boolean; holiday: string | null; record: AttendanceRecord | null; half?: HalfRef | null };
   period: string;
   days: AttendanceDay[];
   summary: MonthStats;
@@ -121,6 +123,11 @@ export type WorkPlan = {
 };
 export type WorkPlanScope = 'active' | 'upcoming' | 'history';
 export type WorkPlanPage = { today: string; data: WorkPlan[]; has_more: boolean; counts: { active: number; upcoming: number; history: number; overdue: number } };
+/** GET /employee/me/workplan?scope=range&from=&to= — ທຸກແຜນ (ສຳເລັດ ແລະ ບໍ່) ທີ່ຊ້ອນທັບຊ່ວງວັນທີ */
+export type WorkPlanRange = { today: string; from: string; to: string; data: WorkPlan[]; has_more: boolean };
+export const isPlanDone = (plan: Pick<WorkPlan, 'done'>) => plan.done === true || Number(plan.done) === 1;
+/** ເວລາຂອງແຜນ (ສຳລັບປ້າຍເວລາ / ແຖບເວລາ / ກຸ່ມ ຕາມກຳນົດ) */
+export const dueOfPlan = (plan: WorkPlan): DueInput => ({ start: plan.start_date, end: plan.end_date, done: isPlanDone(plan), progress: plan.progress });
 
 /** ໂນດສ່ວນຕົວ (GET /note/me) — marks / ink ເປັນ JSON ຂອງ app (ສີ/ໂຕໜາ/ໄຮໄລ້ ຂອງບາງຄຳ, ຮູບຂີດແຕ້ມ) */
 export type MyNote = {

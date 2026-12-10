@@ -8,7 +8,10 @@ import { ChoiceTiles, FormSection, SettingModal } from '../../account/setting/se
 import { runSave } from '../../account/setting/settingApi';
 import { fullName, workTimeText } from '../hrApi';
 import { HrAvatar } from '../hrKit';
-import { PAID_LEAVE, PRESENT, UNPAID_LEAVE, dayLabel, weekdayKey, type AttendanceEmployee, type AttendanceRecord } from './attendanceApi';
+import {
+  AFTERNOON_OFF, MORNING_OFF, PAID_LEAVE, PRESENT, UNPAID_LEAVE, dayLabel, weekdayKey, type AttendanceEmployee, type AttendanceRecord,
+} from './attendanceApi';
+import { HalfTag } from './attendanceKit';
 
 const toTime = (value: string | null | undefined) => (value ? moment(value, 'HH:mm').toDate() : null);
 const toHHmm = (value: Date | null) => (value ? moment(value).format('HH:mm') : '');
@@ -35,9 +38,13 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
 }) => {
   const t = useT();
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<number>(record?.status ?? PRESENT);
-  const [checkIn, setCheckIn] = useState<Date | null>(toTime(record?.check_in_time ?? (record ? null : workStart)));
-  const [checkOut, setCheckOut] = useState<Date | null>(toTime(record?.check_out_time ?? (record ? null : workEnd)));
+  // ມື້ລາເຄິ່ງມື້: HR ບັນທຶກເວລາຂອງເຄິ່ງທີ່ມາວຽກ (ຄ່າເລີ່ມ = ເວລາຂອງເຄິ່ງນັ້ນ); ເລືອກລາພັກ = ປ່ຽນເປັນລາທັງມື້
+  const half = record?.half_leave ?? 0;
+  const halfStart = half === MORNING_OFF ? breakEnd ?? workStart : workStart;
+  const halfEnd = half === AFTERNOON_OFF ? breakStart ?? workEnd : workEnd;
+  const [status, setStatus] = useState<number>(half ? PRESENT : record?.status ?? PRESENT);
+  const [checkIn, setCheckIn] = useState<Date | null>(toTime(record?.check_in_time ?? (record && !half ? null : halfStart)));
+  const [checkOut, setCheckOut] = useState<Date | null>(toTime(record?.check_out_time ?? (record && !half ? null : halfEnd)));
   const [note, setNote] = useState(record?.note ?? '');
 
   const submit = async () => {
@@ -79,7 +86,7 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
             <small>{employee.emp_code}{employee.department ? ` · ${employee.department.depart_name}` : ''}</small>
           </span>
         </div>
-        <FormSection title={t('status')}>
+        <FormSection title={t('status')} note={half ? <><HalfTag half={half} /> {t('attHalfFormNote')}</> : undefined}>
           <ChoiceTiles className="is-wide" label={t('attDayStatus')} value={status} onChange={setStatus}
             options={[
               { value: PRESENT, label: t('attStatePresent'), icon: 'fa-circle-check', hint: t('attPresentHint') },

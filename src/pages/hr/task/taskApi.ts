@@ -131,7 +131,8 @@ export type TaskPerson = Pick<TaskAssignee, 'employee_id' | 'emp_code' | 'first_
 /** ກົງກັບ MAX_ASSIGNEES ຂອງ api-bansi */
 export const MAX_TASK_ASSIGNEES = 50;
 
-export type TaskItem = { _uuid?: number; title: string; done: boolean };
+/** assignee_ids = ຜູ້ຮັບຜິດຊອບລາຍການນີ້ (ຄົນໃນວຽກ); [] / ບໍ່ມີ = ທັງທີມ (ເຊີບເວີເກົ່າບໍ່ສົ່ງ) */
+export type TaskItem = { _uuid?: number; title: string; done: boolean; assignee_ids?: number[] };
 
 export type TaskFile = { _uuid: number; original_name: string; mime_type: string | null; file_size: number; createdAt: string };
 

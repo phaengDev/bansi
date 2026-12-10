@@ -7,7 +7,7 @@ import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { HrAvatar } from '../hr/hrKit';
 import { fileSizeText } from '../hr/hrApi';
-import { ActiveTime, DueCell, PersonStatusPill, ProgressBar, QuadrantChip, TaskChoice, TaskStatusPill, TaskStatusSelect } from '../hr/task/TaskBits';
+import { ActiveTime, DueCell, ItemPeople, PersonStatusPill, ProgressBar, QuadrantChip, TaskChoice, TaskStatusPill, TaskStatusSelect } from '../hr/task/TaskBits';
 import { TaskCommentThread } from '../hr/task/TaskComments';
 import { PERSON_STATUSES, assigneeName, partOf, type TaskComment } from '../hr/task/taskApi';
 import { idOf, type MyTask } from './meApi';
@@ -190,6 +190,7 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
                     >
                       <span className="task-check"><i className={`fa-${item.done ? 'solid fa-square-check' : 'regular fa-square'}`} /></span>
                       <span>{item.title}</span>
+                      <ItemPeople ids={item.assignee_ids ?? []} people={task.assignees} meId={meId} />
                     </button>
                   ))}
                 </div>

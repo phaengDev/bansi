@@ -4,16 +4,20 @@ import moment from 'moment';
 import { postApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
-import { canEdit } from '../../../utils/localStorage';
+import { canCreate, canEdit } from '../../../utils/localStorage';
 import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
-import { PAID_LEAVE, leaveTone, usePostData, type LeaveBalance } from './attendanceApi';
+import { PAID_LEAVE, usePostData, type LeaveBalance } from './attendanceApi';
 import {
-  LEAD_WAITING, LeaveStatusCell, LeaveTypePicker, REQUEST_STATUSES, REQ_APPROVED, REQ_PENDING, isOver, rangeLabel, typeLabel, type LeaveRequest,
+  LEAD_WAITING, LEAVE_FROM_HR, LeaveStatusCell, LeaveTypePicker, REQUEST_STATUSES, REQ_APPROVED, REQ_PENDING, isOver, rangeLabel, typeLabel, type LeaveRequest,
 } from './requestKit';
 import { LeaveFileChips, LeaveFileGallery } from './LeaveFiles';
+import { HalfTag } from './attendanceKit';
+import { PayTiles } from './leaveFormKit';
+import LeaveRecordForm from './LeaveRecordForm';
+import LeavePrint from './LeavePrint';
 import { SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
 
 const PENDING = REQ_PENDING;
@@ -29,29 +33,6 @@ type LeaveData = {
  * ອະນຸມັດ (ເລືອກປະເພດຄືນໄດ້) / ປະຕິເສດ + ໝາຍເຫດຂອງ HR — ສະແດງຄຳຂໍເປັນບັດ: ພະນັກງານ, ຊ່ວງວັນທີ / ຈຳນວນມື້ / ວັນສົ່ງ,
  * ເຫດຜົນ; ປຸ່ມຢືນຢັນເປັນ "ອະນຸມັດ" (ຂຽວ) ຫຼື "ປະຕິເສດ" (ແດງ)
  */
-/** HR ເລືອກ ໄດ້ເງິນເດືອນ / ຕັດເງິນເດືອນ ຂອງມື້ລາ */
-const PayTiles = ({ value, onChange }: { value: boolean; onChange: (paid: boolean) => void }) => {
-  const t = useT();
-  return (
-    <div className="lv-review-types" role="radiogroup">
-      {[true, false].map((paid) => {
-        const meta = leaveTone(paid);
-        const on = value === paid;
-        return (
-          <button key={String(paid)} type="button" role="radio" aria-checked={on} className={`lv-type ${meta.tone}${on ? ' is-on' : ''}`} onClick={() => onChange(paid)}>
-            <span className="lv-type-icon"><i className={`fa-solid ${paid ? 'fa-sack-dollar' : meta.icon}`} /></span>
-            <span>
-              <b>{t(paid ? 'leavePaid' : 'lvPayCut')}</b>
-              <small>{t(meta.hint)}</small>
-            </span>
-            <i className={`lv-type-check fa-${on ? 'solid fa-circle-check' : 'regular fa-circle'}`} />
-          </button>
-        );
-      })}
-    </div>
-  );
-};
-
 type ReviewMode = 'approve' | 'reject' | 'revoke';
 
 /** ຂໍ້ຄວາມຂອງແຕ່ລະການກະທຳ: ອະນຸມັດ, ປະຕິເສດ, ຖອນການອະນຸມັດ (ລຶບມື້ລາອອກຈາກການເຂົ້າວຽກ) */
@@ -154,6 +135,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: {
             <i className="fa-regular fa-calendar" />
             <small>{t('leavePeriod')}</small>
             <b>{rangeLabel(row)}</b>
+            <HalfTag half={row.half_day} />
           </span>
           <span>
             <i className="fa-solid fa-business-time" />
@@ -212,7 +194,8 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: {
 
 /**
  * ຄຳຂໍລາພັກ — ພະນັກງານສົ່ງຜ່ານ app ມືຖື (POST /leave/me); HR ອະນຸມັດ = ບັນທຶກລາພັກລົງການເຂົ້າວຽກທຸກມື້ເຮັດວຽກໃນຊ່ວງ
- * (ເງິນເດືອນນັບຕາມ), ປະຕິເສດ = ບໍ່ບັນທຶກຫຍັງ. ຕ້ອງມີສິດແກ້ໄຂ (backend ກວດຊ້ຳ)
+ * (ເງິນເດືອນນັບຕາມ), ປະຕິເສດ = ບໍ່ບັນທຶກຫຍັງ. ຕ້ອງມີສິດແກ້ໄຂ (backend ກວດຊ້ຳ).
+ * ພະນັກງານທີ່ບໍ່ໄດ້ໃຊ້ app: HR "ບັນທຶກໃບລາ" ແທນ (ອະນຸມັດທັນທີ) ແລ້ວພິມໃບລາໃຫ້ເຊັນ — ທຸກຄຳຂໍພິມເປັນໃບລາໄດ້
  */
 const LeavePage = () => {
   const t = useT();
@@ -221,6 +204,8 @@ const LeavePage = () => {
   const [status, setStatus] = useState(PENDING);
   const [keyword, setKeyword] = useState('');
   const [reviewing, setReviewing] = useState<{ row: LeaveRequest; mode: ReviewMode } | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [printing, setPrinting] = useState<LeaveRequest | null>(null);
   const { data, loading, reload: reloadList } = usePostData<LeaveData>('/leave/fetch', { year, status });
   // ລາຍການປ່ຽນ (ອະນຸມັດ / ປະຕິເສດ / ຈ່າຍ) = ຕົວເລກລໍຖ້າຢູ່ເມນູຊ້າຍ ແລະ ໄອຄອນ desktop ອັບເດດນຳ
   const reload = () => {
@@ -252,6 +237,11 @@ const LeavePage = () => {
             <YearStepper year={year} onChange={setYear} max={moment().year() + 1} />
           </div>
           <div className="acc-rp-actions">
+            {canCreate && (
+              <button type="button" className="acc-rp-btn is-primary" onClick={() => setRecording(true)} title={t('lvRecordHint')}>
+                <i className="fa-solid fa-file-signature" /> {t('lvRecord')}
+              </button>
+            )}
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
           </div>
         </div>
@@ -315,7 +305,11 @@ const LeavePage = () => {
                           <td><span className={`att-state ${type.tone}`}>{type.label}</span></td>
                           <td>
                             <b>{rangeLabel(r)}</b>
-                            <small className="acc-gl-ref d-block">{r.days} {t('attWorkdays')} · {t('leaveRequestedAt')} {moment(r.createdAt).format('DD/MM/YYYY HH:mm')}</small>
+                            <HalfTag half={r.half_day} />
+                            <small className="acc-gl-ref d-block">
+                              {r.days} {t('attWorkdays')} · {t(r.source === LEAVE_FROM_HR ? 'lvRecordedAt' : 'leaveRequestedAt')} {moment(r.createdAt).format('DD/MM/YYYY HH:mm')}
+                            </small>
+                            {r.source === LEAVE_FROM_HR && <span className="lv-by-hr"><i className="fa-solid fa-file-signature" /> {t('lvByHr')}</span>}
                           </td>
                           <td className="att-note">
                             {r.reason}
@@ -343,6 +337,11 @@ const LeavePage = () => {
                                 <i className="fa-solid fa-rotate-left" />
                               </button>
                             )}
+                            {(r.status === APPROVED || pending) && (
+                              <button type="button" className="lv-act is-print" title={t('lvPrint')} aria-label={t('lvPrint')} onClick={() => setPrinting(r)}>
+                                <i className="fa-solid fa-print" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -356,6 +355,18 @@ const LeavePage = () => {
       )}
 
       {reviewing && <ReviewModal row={reviewing.row} mode={reviewing.mode} onClose={() => setReviewing(null)} onSaved={reload} />}
+      {recording && (
+        <LeaveRecordForm onClose={() => setRecording(false)}
+          onSaved={(row, signed) => {
+            // ໃບລາທີ່ບັນທຶກແທນ = ອະນຸມັດແລ້ວ → ໄປແຖບ ອະນຸມັດແລ້ວ ຂອງປີນັ້ນ; ຍັງບໍ່ໄດ້ແນບໃບທີ່ເຊັນ = ເປີດໃບລາໃຫ້ພິມເຊັນ
+            if (row) setYear(moment(row.start_date).year());
+            setStatus(APPROVED);
+            reload();
+            if (row && !signed) setPrinting(row);
+          }}
+        />
+      )}
+      {printing && <LeavePrint row={printing} onClose={() => setPrinting(null)} />}
     </div>
   );
 };

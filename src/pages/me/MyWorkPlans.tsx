@@ -8,25 +8,28 @@ import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import {
   DUE_VIEWS, DueAgenda, DueCard, DueRow, ProgressBar, QuadrantBoard, QuadrantChip, QuadrantFilter, QuadrantPicker, quadrantKeyOf,
-  type DueInput, type DueView, type QuadrantKey,
+  type DueView, type QuadrantKey,
 } from '../hr/task/TaskBits';
 import ViewSwitch, { useSavedView } from '../../components/Elements/ViewSwitch';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
-import { idOf, type WorkPlan, type WorkPlanPage, type WorkPlanScope } from './meApi';
+import { dueOfPlan, idOf, type WorkPlan, type WorkPlanPage, type WorkPlanScope } from './meApi';
 
 const toDay = (value: Date | null) => (value ? moment(value).format('YYYY-MM-DD') : null);
 const rangeText = (plan: Pick<WorkPlan, 'start_date' | 'end_date'>) => (plan.start_date === plan.end_date
   ? moment(plan.start_date).format('DD/MM/YYYY')
   : `${moment(plan.start_date).format('DD/MM')} – ${moment(plan.end_date).format('DD/MM/YYYY')}`);
-const isDone = (plan: WorkPlan) => plan.done === true || Number(plan.done) === 1;
 
-/** ສ້າງ / ແກ້ແຜນວຽກ — ຊື່ + ລາຍລະອຽດ, ຊ່ວງວັນທີ, ຄວາມສຳຄັນ (ຕາຕະລາງບໍລິຫານເວລາ) */
-const PlanForm = ({ plan, onClose, onSaved }: { plan: WorkPlan | null; onClose: () => void; onSaved: () => void }) => {
+/**
+ * ສ້າງ / ແກ້ແຜນວຽກ — ຊື່ + ລາຍລະອຽດ, ຊ່ວງວັນທີ, ຄວາມສຳຄັນ (ຕາຕະລາງບໍລິຫານເວລາ).
+ * date = ວັນເລີ່ມຂອງແຜນໃໝ່ (YYYY-MM-DD, ເຊັ່ນ ວັນທີ່ເລືອກໃນປະຕິທິນ); ບໍ່ສົ່ງ = ມື້ນີ້
+ */
+export const PlanForm = ({ plan, date, onClose, onSaved }: { plan: WorkPlan | null; date?: string; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
   const [title, setTitle] = useState(plan?.title ?? '');
   const [note, setNote] = useState(plan?.note ?? '');
-  const [start, setStart] = useState<Date | null>(plan ? moment(plan.start_date).toDate() : new Date());
-  const [end, setEnd] = useState<Date | null>(plan ? moment(plan.end_date).toDate() : new Date());
+  const first = () => (date ? moment(date, 'YYYY-MM-DD').toDate() : new Date());
+  const [start, setStart] = useState<Date | null>(plan ? moment(plan.start_date).toDate() : first);
+  const [end, setEnd] = useState<Date | null>(plan ? moment(plan.end_date).toDate() : first);
   const [important, setImportant] = useState<boolean | null>(plan ? plan.important : null);
   const [urgent, setUrgent] = useState<boolean | null>(plan ? plan.urgent : null);
   const [saving, setSaving] = useState(false);
@@ -86,7 +89,7 @@ const PlanForm = ({ plan, onClose, onSaved }: { plan: WorkPlan | null; onClose: 
 };
 
 /** ລາຍລະອຽດແຜນ: ອັບເດດຄວາມຄືບໜ້າ (100% = ປິດແຜນ, ປິດແລ້ວອັບເດດຕ່ຳກວ່າ = ເປີດຄືນ) + ປະຫວັດ; ແກ້ໄຂ / ລຶບ */
-const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkPlan; onClose: () => void; onEdit: (plan: WorkPlan) => void; onChanged: () => void }) => {
+export const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkPlan; onClose: () => void; onEdit: (plan: WorkPlan) => void; onChanged: () => void }) => {
   const t = useT();
   const [plan, setPlan] = useState(initial);
   const [progress, setProgress] = useState(initial.progress);
@@ -181,8 +184,6 @@ const PlanDetail = ({ plan: initial, onClose, onEdit, onChanged }: { plan: WorkP
   );
 };
 
-/** ເວລາຂອງແຜນ (ສຳລັບປ້າຍເວລາ / ແຖບເວລາ / ກຸ່ມ ຕາມກຳນົດ) */
-const dueOfPlan = (plan: WorkPlan): DueInput => ({ start: plan.start_date, end: plan.end_date, done: isDone(plan), progress: plan.progress });
 
 /** ບັດແຜນ (ບັດແບບດຽວກັນທຸກໜ້າ — TaskBits.DueCard) + ບັນທຶກຫຼ້າສຸດ */
 const PlanCard = ({ plan, today, inMatrix, onOpen }: { plan: WorkPlan; today: string; inMatrix?: boolean; onOpen: () => void }) => (

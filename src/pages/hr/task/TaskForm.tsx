@@ -14,7 +14,7 @@ import {
   MAX_TASK_FILES, TASK_FILE_ACCEPT, TASK_FILE_TYPES, TASK_STATUSES, assigneeName, idOf, type Task, type TaskFile, type TaskPerson, type TaskProject,
 } from './taskApi';
 import TaskAssigneePicker from './TaskAssigneePicker';
-import { QuadrantPicker, TaskChecklistEditor, TaskChoice, newChecklistRow, type ChecklistRow } from './TaskBits';
+import { QuadrantPicker, TaskChecklistEditor, TaskChoice, checklistBody, newChecklistRow, type ChecklistRow } from './TaskBits';
 import TaskProjectField from './TaskProjectField';
 
 type Row = ChecklistRow;
@@ -75,7 +75,8 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
         if (!alive) return;
         const full: Task = res.data?.data;
         setLoaded(full);
-        setItems((full.items ?? []).map((i) => (isCopy ? newChecklistRow(i.title) : { ...newChecklistRow(i.title), _uuid: i._uuid, done: i.done })));
+        // ສຳເນົາ: ເອົາຜູ້ຮັບຜິດຊອບຂອງລາຍການນຳ (ຄົນທີ່ລາອອກຖືກຕັດຕອນສົ່ງ — ບໍ່ຢູ່ໃນວຽກ)
+        setItems((full.items ?? []).map((i) => (isCopy ? newChecklistRow(i.title, i.assignee_ids ?? []) : { ...newChecklistRow(i.title, i.assignee_ids ?? []), _uuid: i._uuid, done: i.done })));
         if (!isCopy) setFiles(full.files ?? []);
       })
       .catch((error) => {
@@ -164,7 +165,7 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
       due_date: toDay(dueDate),
       assignee_ids: assigneeIds,
       lead_id: lead,
-      items: items.filter((i) => i.title.trim()).map((i) => ({ _uuid: i._uuid, title: i.title.trim(), done: i.done })),
+      items: checklistBody(items, assigneeIds),
       ...(task ? { status } : {}),
     };
     try {
@@ -259,7 +260,10 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
           </FormSection>
 
           <FormSection title={`${t('taskChecklist')}${items.length ? ` ${items.filter((i) => i.done).length}/${items.length}` : ''}`}>
-            <TaskChecklistEditor items={items} onChange={setItems} />
+            <TaskChecklistEditor items={items} onChange={setItems} onAddPeople={() => setPicking(true)}
+              people={assigneeIds.map((id) => personOf(id)).filter((p): p is TaskPerson => !!p)}
+            />
+            <small className="is-wide pay-field-hint">{t('taskItemPeopleHint')}</small>
           </FormSection>
 
           <FormSection title={`${t('hrDocuments')}${files.length + pending.length ? ` ${files.length + pending.length}` : ''}`}>

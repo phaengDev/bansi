@@ -8,7 +8,7 @@ import { useEmployees } from '../../../utils/selectOption';
 import { SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { fullName } from '../hrApi';
-import { HrAvatar } from '../hrKit';
+import { HrAvatar, employeeLabel } from '../hrKit';
 import { kip, kipFormatter } from '../payroll/payrollApi';
 import {
   OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_RATE, OT_PAY_TYPES, hoursText, suggestOtKind, toApiDay, weekdayKey,
@@ -28,16 +28,6 @@ const hoursBetween = (start: string, end: string) => {
 };
 
 /** ພະນັກງານໃນ picker — ຮູບ + ລະຫັດ ຊື່ + ພະແນກ */
-const employeeLabel = (_: unknown, item: any) => item?.employee && (
-  <span className="hr-opt">
-    <HrAvatar url={item.employee.profile_url} name={item.employee.first_name} size="sm" />
-    <span>
-      <b>{item.employee.emp_code}</b> {fullName(item.employee)}
-      {item.employee.department && <small>{item.employee.department.depart_name}</small>}
-    </span>
-  </span>
-);
-
 /**
  * ບັນທຶກ OT — ເລືອກວັນທີ (ໃນເດືອນທີ່ເບິ່ງຢູ່), ພະນັກງານ (ຫຼາຍຄົນພ້ອມກັນ; ແກ້ໄຂ = ຄົນເດີມ), ເວລາເລີ່ມ–ເລີກ (ຂ້າມທ່ຽງຄືນໄດ້)
  * ແລະ ປະເພດ — ລະບົບແນະນຳປະເພດຈາກມື້ (ມື້ເຮັດວຽກ / ວັນພັກ) ແລະ ເວລາເລີ່ມ ຈົນກວ່າຜູ້ໃຊ້ຈະເລືອກເອງ.

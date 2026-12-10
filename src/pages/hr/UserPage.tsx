@@ -17,7 +17,7 @@ import {
   ALLOW, APP_APPROVALS, DEFAULT_USER_LEVEL, DENY, PERMISSIONS, fullName, selfId, useHrList, userLevelIcon,
   type ApprovalKey, type PermissionKey, type User, type UserType,
 } from './hrApi';
-import { HrAvatar } from './hrKit';
+import { HrAvatar, employeeLabel } from './hrKit';
 import {
   MENU_GROUPS, USER_ADMIN_MENU_PATH, menuGroupOf, refreshAccountMenus, useAllAccountMenus, type AccountMenu,
 } from '../account/accountMenus';
@@ -27,16 +27,6 @@ const MIN_PASSWORD = 6;
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ type — ສົ່ງຕໍ່ໃຫ້ Input ຄືກັບ MenuLockPage */
 
 /** ພະນັກງານໃນ SelectPicker — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ */
-const employeeLabel = (_: unknown, item: any) => item && (
-  <span className="hr-opt">
-    <HrAvatar url={item.employee.profile_url} name={item.employee.first_name} size="sm" />
-    <span>
-      <b>{item.employee.emp_code}</b> {fullName(item.employee)}
-      {item.employee.department && <small>{item.employee.department.depart_name}</small>}
-    </span>
-  </span>
-);
-
 /** ເມນູທີ່ຕິກໄວ້ ຈາກຄ່າຂອງບັນຊີ — null (ທຸກເມນູ) / ບັນຊີໃໝ່ = ຕິກທັງໝົດ */
 const initialMenuIds = (menus: AccountMenu[], access: number[] | null | undefined) => {
   const ids = menus.flatMap((menu) => (menu.menuId ? [menu.menuId] : []));

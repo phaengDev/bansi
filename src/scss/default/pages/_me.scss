@@ -90,6 +90,15 @@
     &:hover { background: var(--rp-soft); }
   }
 
+  // ລາເຄິ່ງມື້ມື້ນີ້ (ເຄິ່ງທີ່ລາ + ເວລາທີ່ຕ້ອງມາວຽກ)
+  .my-today-half {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #e9f3fb;
+
+    .att-half { margin-top: 0; }
+  }
+
   // ເວລາເຂົ້າ / ອອກ ມື້ນີ້
   .my-clock-pair {
     display: grid;
@@ -321,6 +330,18 @@
   border-radius: 10px;
   color: #8a5300;
   background: #fff6e0;
+  font-size: 12.5px;
+
+  i { margin-right: 4px; }
+}
+
+// ໝາຍເຫດ (ເຊັ່ນ ລາເຄິ່ງມື້: ອີກເຄິ່ງຕ້ອງສະແກນ)
+.my-form-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: #1d5f8f;
+  background: #e9f3fb;
   font-size: 12.5px;
 
   i { margin-right: 4px; }
