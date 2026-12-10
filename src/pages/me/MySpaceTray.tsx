@@ -18,6 +18,55 @@ const BUBBLE_MS = 8000;
 
 const countText = (n: number) => (n > 99 ? '99+' : String(n));
 
+type FeedItem = Parameters<typeof openNotification>[0];
+
+/**
+ * ແຈ້ງເຕືອນລ່າສຸດໃນກ່ອງ — ຫຸບໄວ້ກ່ອນ (ຫົວ: ກະດິ່ງ + ຕົວເລກທີ່ຍັງບໍ່ອ່ານ), ກົດຫົວ = ເປີດລາຍການ. ຢູ່ໃນກ່ອງ → ປິດກ່ອງແລ້ວເປີດໃໝ່ = ຫຸບຄືນ
+ */
+const TrayFeed = ({ latest, unread, loaded, onReadAll, onOpen, onSeeAll }: {
+  latest: FeedItem[];
+  unread: number;
+  loaded: boolean;
+  onReadAll: () => void;
+  onOpen: (n: FeedItem) => void;
+  onSeeAll: () => void;
+}) => {
+  const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section className={`life-me-feed${expanded ? ' is-expanded' : ''}`}>
+      <header>
+        <button type="button" className="life-me-feed-toggle" aria-expanded={expanded} aria-controls="life-me-feed-list" onClick={() => setExpanded((v) => !v)}>
+          <b><i className="fa-solid fa-bell" aria-hidden="true" /> {t('myNotifications')}{unread > 0 && <em>{countText(unread)}</em>}</b>
+          {!expanded && latest.length > 0 && <small>{t('myFeedTapToOpen')}</small>}
+          <i className={`fa-solid fa-chevron-${expanded ? 'up' : 'down'} life-me-feed-chevron`} aria-hidden="true" />
+        </button>
+        {expanded && unread > 0 && <button type="button" onClick={onReadAll}><i className="fa-solid fa-check-double" aria-hidden="true" /> {t('myReadAll')}</button>}
+      </header>
+      {expanded && (
+        <div id="life-me-feed-list" className="life-me-feed-body">
+          {!latest.length ? (
+            <p className="life-me-empty"><i className="fa-regular fa-bell-slash" aria-hidden="true" /> {t(loaded ? 'myNoNotifications' : 'loadingDots')}</p>
+          ) : (
+            <div className="my-page">
+              <ul className="my-notifications">
+                {latest.map((n) => (
+                  <li key={n._uuid}>
+                    <NotificationItem n={n} time="DD/MM HH:mm" onClick={() => onOpen(n)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <button type="button" className="life-me-all" onClick={onSeeAll}>
+            {t('mySeeAllNotifications')} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+};
+
 /**
  * "ຂອງຂ້ອຍ" ໃນ taskbar (ແທນກອບເທິງ desktop) — ປຸ່ມມີຕົວເລກສີແດງ = ລໍຂ້ອຍອະນຸມັດ + ແຈ້ງເຕືອນທີ່ຍັງບໍ່ອ່ານ,
  * ສັ່ນເມື່ອມີແຈ້ງເຕືອນໃໝ່ເຂົ້າມາ ແລະ ຟອງບອກຫົວຂໍ້ຂຶ້ນເທິງປຸ່ມ (ມາທັນທີຜ່ານ stream). ກົດ = ກ່ອງຂຶ້ນ: ຫົວ (ຮູບ + ຊື່), ໜ້າຕ່າງຂອງຂ້ອຍ (ພ້ອມຕົວເລກ), ລໍອະນຸມັດ,
@@ -160,28 +209,10 @@ const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
           )}
 
           {hasInbox && (
-            <section className="life-me-feed">
-              <header>
-                <b><i className="fa-solid fa-bell" aria-hidden="true" /> {t('myNotifications')}{unread > 0 && <em>{countText(unread)}</em>}</b>
-                {unread > 0 && <button type="button" onClick={readAll}><i className="fa-solid fa-check-double" aria-hidden="true" /> {t('myReadAll')}</button>}
-              </header>
-              {!latest.length ? (
-                <p className="life-me-empty"><i className="fa-regular fa-bell-slash" aria-hidden="true" /> {t(inbox.loaded ? 'myNoNotifications' : 'loadingDots')}</p>
-              ) : (
-                <div className="my-page">
-                  <ul className="my-notifications">
-                    {latest.map((n) => (
-                      <li key={n._uuid}>
-                        <NotificationItem n={n} time="DD/MM HH:mm" onClick={() => go(() => openNotification(n, (key, intent) => openMyPage(key, intent)))} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <button type="button" className="life-me-all" onClick={() => go(() => openMyPage('notifications'))}>
-                {t('mySeeAllNotifications')} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-              </button>
-            </section>
+            <TrayFeed latest={latest} unread={unread} loaded={inbox.loaded} onReadAll={readAll}
+              onOpen={(n) => go(() => openNotification(n, (key, intent) => openMyPage(key, intent)))}
+              onSeeAll={() => go(() => openMyPage('notifications'))}
+            />
           )}
         </div>
       )}

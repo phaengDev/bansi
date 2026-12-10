@@ -1650,6 +1650,25 @@ $account-themes: (
     justify-content: space-between;
     gap: 8px;
 
+    // ຫົວ = ປຸ່ມຫຸບ / ເປີດ (ຫຸບຢູ່ = ແຖບກົດໄດ້ເຕັມຄວາມກວ້າງ)
+    .life-me-feed-toggle {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.07);
+
+      small { flex: 1; overflow: hidden; color: rgba(229, 242, 255, 0.7); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+      &:hover, &:focus-visible { outline: none; color: #fff; background: rgba(255, 255, 255, 0.14); }
+    }
+    .life-me-feed-chevron { margin-left: auto; font-size: 11px; opacity: 0.8; }
+
     b { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
     b em {
       min-width: 20px;
@@ -1661,7 +1680,7 @@ $account-themes: (
       border-radius: 9px;
       background: #ef4444;
     }
-    button {
+    > button:not(.life-me-feed-toggle) {
       padding: 3px 8px;
       color: rgba(229, 242, 255, 0.85);
       font-size: 11.5px;
@@ -1672,6 +1691,11 @@ $account-themes: (
       &:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
     }
   }
+
+  // ເປີດແລ້ວ = ຫົວເປັນແຖວທຳມະດາ (ບໍ່ມີກອບ) ຄືເກົ່າ
+  &.is-expanded > header .life-me-feed-toggle { padding: 4px 2px; border-color: transparent; background: transparent; }
+  &.is-expanded > header .life-me-feed-toggle:hover { background: rgba(255, 255, 255, 0.08); }
+  .life-me-feed-body { display: flex; flex-direction: column; gap: 8px; }
 
   // ແຖວແຈ້ງເຕືອນ (ອັນດຽວກັບໜ້າ ແຈ້ງເຕືອນຂອງຂ້ອຍ) ໃນບັດຂາວ
   .my-page {

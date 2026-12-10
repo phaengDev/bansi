@@ -3417,6 +3417,7 @@ export const laoDict = {
   myTeamTodayQuiet: { la: 'ມື້ນີ້ບໍ່ມີໃຜລາພັກ ຫຼື ວັນເກີດ', en: 'No one is on leave or has a birthday today', cn: '今天没有人请假或过生日' },
   myYesterday: { la: 'ມື້ວານ', en: 'Yesterday', cn: '昨天' },
   myUnread: { la: 'ຍັງບໍ່ອ່ານ', en: 'Unread', cn: '未读' },
+  myFeedTapToOpen: { la: 'ກົດເພື່ອເບິ່ງ', en: 'Tap to view', cn: '点击查看' },
   myReadAll: { la: 'ອ່ານແລ້ວທັງໝົດ', en: 'Mark all read', cn: '全部标为已读' },
   myNoUnread: { la: 'ອ່ານໝົດແລ້ວ', en: 'All caught up', cn: '已全部读完' },
   myNoNotifications: { la: 'ຍັງບໍ່ມີແຈ້ງເຕືອນ', en: 'No notifications yet', cn: '暂无通知' },
