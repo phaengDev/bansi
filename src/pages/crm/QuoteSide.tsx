@@ -20,12 +20,17 @@ import QuoteStatusForm, { type QuoteAction } from './QuoteStatusForm';
 const MAX_FOLLOWERS = 30;
 const SYSTEM_KINDS = ['create', 'send', 'status'];
 
+/** ແກ້ໄຂພາຍຫຼັງ — ຕອນບັນທຶກ createdAt = updatedAt */
+const editedAt = (a: QuoteActivity) =>
+  (a.createdAt && a.updatedAt && moment(a.updatedAt).isAfter(a.createdAt, 'second') ? moment(a.updatedAt) : null);
+
 /** ແຖວໜຶ່ງຂອງປະຫວັດ — ການຕິດຕາມ (ໂທ, ພົບ…) ຫຼື ການປ່ຽນສະຖານະ */
-const ActivityItem = ({ a, onDelete }: { a: QuoteActivity; onDelete?: () => void }) => {
+const ActivityItem = ({ a, onEdit, onDelete }: { a: QuoteActivity; onEdit?: () => void; onDelete?: () => void }) => {
   const t = useT();
   const kind = ACTIVITY_KINDS[a.kind] ?? ACTIVITY_KINDS.note;
   const outcome = a.outcome ? OUTCOMES[a.outcome] : null;
   const status = a.status ? QUOTE_STATUSES[a.status] : null;
+  const edited = editedAt(a);
   return (
     <li className={`crm-act${SYSTEM_KINDS.includes(a.kind) ? ' is-system' : ''}`}>
       <span className={`crm-act-icon${status ? ` acc-tone ${status.tone}` : ''}`}><i className={`fa-solid ${status && a.kind === 'status' ? status.icon : kind.icon}`} /></span>
@@ -33,13 +38,25 @@ const ActivityItem = ({ a, onDelete }: { a: QuoteActivity; onDelete?: () => void
         <header>
           <b>{a.kind === 'status' && status ? t(status.label) : t(kind.label)}</b>
           {outcome && <span className={`crm-outcome ${outcome.tone}`}><i className={`fa-solid ${outcome.icon}`} /> {t(outcome.label)}</span>}
-          {onDelete && (
-            <button type="button" className="crm-act-del" title={t('delete')} aria-label={t('delete')} onClick={onDelete}>
-              <i className="fa-solid fa-trash-can" />
-            </button>
+          {(onEdit || onDelete) && (
+            <span className="crm-act-tools">
+              {onEdit && (
+                <button type="button" className="crm-act-edit" title={t('edit')} aria-label={t('edit')} onClick={onEdit}>
+                  <i className="fa-solid fa-pen" />
+                </button>
+              )}
+              {onDelete && (
+                <button type="button" className="crm-act-del" title={t('delete')} aria-label={t('delete')} onClick={onDelete}>
+                  <i className="fa-solid fa-trash-can" />
+                </button>
+              )}
+            </span>
           )}
         </header>
-        <small className="crm-act-meta">{moment(a.happened_at).format('DD/MM/YYYY HH:mm')}{a.user?.user_name ? ` · ${a.user.user_name}` : ''}</small>
+        <small className="crm-act-meta">
+          {moment(a.happened_at).format('DD/MM/YYYY HH:mm')}{a.user?.user_name ? ` · ${a.user.user_name}` : ''}
+          {edited && <span className="crm-act-edited" title={edited.format('DD/MM/YYYY HH:mm')}> · {t('crmEdited')}</span>}
+        </small>
         {a.note && <p>{a.note}</p>}
         {a.next_follow_up && <small className="crm-act-next"><i className="fa-regular fa-calendar" /> {t('crmNextFollowUp')}: {moment(a.next_follow_up).format('DD/MM/YYYY')}</small>}
       </div>
@@ -55,6 +72,7 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
   const t = useT();
   const employees = useEmployees();
   const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState<QuoteActivity | null>(null);
   const [action, setAction] = useState<QuoteAction | null>(null);
   const [picking, setPicking] = useState<number[] | null>(null);
   const status = quote.status;
@@ -62,6 +80,8 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
   const cur = quote.currency?.name;
   const myUser = Number(localStorage.getItem('userid')) || 0;
   const doc = DOC_TYPES[quote.doc_type] ?? DOC_TYPES[1];
+  /** ລາຍການສຸດທ້າຍທີ່ບັນທຶກ (ລວມການປ່ຽນສະຖານະ) — ມື້ນັດຂອງໃບມາຈາກອັນນີ້ */
+  const lastId = Math.max(0, ...(quote.activities ?? []).map((a) => a._uuid));
 
   const people = useMemo(() => {
     const list: TaskPerson[] = employees.map((e) => ({ employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department }));
@@ -166,12 +186,18 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
       <ul className="crm-acts">
         {(quote.activities ?? []).map((a) => (
           <ActivityItem key={a._uuid} a={a}
+            onEdit={!SYSTEM_KINDS.includes(a.kind) && a.user_id === myUser && (canCreate || canEdit) ? () => setEditing(a) : undefined}
             onDelete={!SYSTEM_KINDS.includes(a.kind) && (a.user_id === myUser || canDelete) ? () => removeActivity(a) : undefined}
           />
         ))}
       </ul>
 
       {logging && <FollowUpForm quote={quote} onClose={() => setLogging(false)} onSaved={onChanged} />}
+      {editing && (
+        <FollowUpForm quote={quote} activity={editing} nextEditable={open && editing._uuid === lastId}
+          onClose={() => setEditing(null)} onSaved={onChanged}
+        />
+      )}
       {action && <QuoteStatusForm quote={quote} action={action} onClose={() => setAction(null)} onSaved={onChanged} />}
       {picking && (
         <TaskAssigneePicker people={people} value={picking} onChange={setPicking}

@@ -89,6 +89,9 @@ export type QuoteActivity = {
   next_follow_up: string | null;
   user_id: number | null;
   user?: { user_uuid: number; user_name: string; employee_id: number | null } | null;
+  createdAt?: string;
+  /** ຕ່າງຈາກ createdAt = ຜູ້ບັນທຶກແກ້ໄຂພາຍຫຼັງ */
+  updatedAt?: string;
 };
 
 export type Quote = {
