@@ -100,8 +100,10 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
           ? <FollowUpBadge date={quote.next_follow_up} hold={status === QUOTE_ON_HOLD} />
           : <span className="crm-due is-none">{t(status === QUOTE_DRAFT ? 'crmNotSentYet' : open ? 'crmNoFollowUp' : 'crmClosed')}</span>}
         {open && (
-          <button type="button" className="acc-class-add" disabled={!canCreate && !canEdit} onClick={() => setLogging(true)}>
-            <i className="fa-solid fa-phone-volume" /> {t('crmLogFollowUp')}
+          // ບ່ອນຂຽນທີ່ເຫັນໄດ້ທັນທີ — ກົດ = ຟອມບັນທຶກການຕິດຕາມ (ລາຍລະອຽດຢູ່ຂັ້ນທຳອິດ)
+          <button type="button" className="crm-write" disabled={!canCreate && !canEdit} onClick={() => setLogging(true)}>
+            <i className="fa-regular fa-pen-to-square" />
+            <span><b>{t('crmLogFollowUp')}</b>{t('crmWriteFollowUp')}</span>
           </button>
         )}
       </div>

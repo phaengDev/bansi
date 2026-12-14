@@ -245,9 +245,31 @@
   border-radius: 12px;
 
   > small { flex-basis: 100%; color: #5b6f80; font-size: 12px; font-weight: 600; }
-  .acc-class-add { margin-left: auto; }
   &.is-today { background: #eaf4fc; border-color: #9cc7e6; }
   &.is-late { background: #fdeeee; border-color: #f2b8bb; }
+}
+
+// ບ່ອນຂຽນການຕິດຕາມໃນບັດນັດ — ເບິ່ງຄືກ່ອງຂຽນ (ກົດ = ຟອມ)
+.crm-write {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 74px;
+  padding: 10px 12px;
+  color: #7b8a97;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #cfdde8;
+  border-radius: 10px;
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  > i { margin-top: 2px; color: #1d7fc4; font-size: 15px; }
+  span { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; line-height: 1.5; }
+  b { color: #14314d; font-size: 13px; }
+  &:hover:not(:disabled), &:focus-visible { outline: none; border-color: #1d7fc4; box-shadow: 0 0 0 3px rgba(29, 127, 196, 0.12); }
+  &:disabled { cursor: not-allowed; opacity: 0.6; }
 }
 
 .crm-acts {
@@ -555,6 +577,10 @@
   align-content: center;
   gap: 8px;
   color: #5b6f80;
+
+  > i { font-size: 34px; color: #9aabb9; }
+  > p { margin: 0; font-weight: 600; color: #35506a; }
+  > small { max-width: 440px; text-align: center; color: #7b8a97; line-height: 1.6; }
 }
 
 .crm-act-meta { display: block; margin-top: 1px; color: #7b8a97; font-size: 11px; }

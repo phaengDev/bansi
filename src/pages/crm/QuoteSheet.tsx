@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Loader } from 'rsuite';
 import { Workbook, type WorkbookInstance } from '@fortune-sheet/react';
-import { update as formatValue, type Cell, type Sheet } from '@fortune-sheet/core';
+import { update as formatValue, type Cell, type Image, type Sheet } from '@fortune-sheet/core';
 import '@fortune-sheet/react/dist/index.css';
 import { transformExcelToFortune, transformFortuneToExcel } from '@corbe30/fortune-excel';
 import { useT } from '../../context/LanguageContext';
@@ -41,6 +41,21 @@ const MIN_COLUMNS = 26;
 /** ຂະໜາດແຖວ / ຖັນທີ່ອ່ານບໍ່ໄດ້ (NaN, ≤ 0) ເຮັດໃຫ້ຕາຕະລາງບໍ່ແຕ້ມແຖວຕໍ່ຈາກນັ້ນ — ຕັດອອກ ໃຊ້ຄ່າເລີ່ມຕົ້ນແທນ */
 const cleanSizes = (sizes: Record<string, number> | undefined) =>
   sizes && Object.fromEntries(Object.entries(sizes).filter(([, v]) => Number.isFinite(v) && v > 0));
+/** ຮູບທີ່ອ່ານຈາກ .xlsx ມາເປັນ object ແລະ ຕຳແໜ່ງຢູ່ໃນ `default` — FortuneSheet ຕ້ອງການ array ທີ່ມີ id / left / top / width / height */
+type ImportedImage = Partial<Image> & { originWidth?: number; originHeight?: number; default?: Partial<Pick<Image, 'left' | 'top' | 'width' | 'height'>> };
+const imagesOf = (images: unknown): Image[] | undefined => {
+  if (!images || typeof images !== 'object') return undefined;
+  const list = (Array.isArray(images) ? images : Object.values(images)) as ImportedImage[];
+  return list.filter((img) => typeof img?.src === 'string' && img.src).map((img, i) => ({
+    ...img,
+    id: img.id || `img_${Date.now()}_${i}`,
+    src: img.src as string,
+    left: Number(img.left ?? img.default?.left) || 0,
+    top: Number(img.top ?? img.default?.top) || 0,
+    width: Number(img.width ?? img.default?.width ?? img.originWidth) || 100,
+    height: Number(img.height ?? img.default?.height ?? img.originHeight) || 100,
+  }));
+};
 const parseXlsx = async (file: File): Promise<Sheet[]> => {
   let out: Sheet[] = [];
   await transformExcelToFortune(file, (next: Sheet[]) => {
@@ -58,6 +73,7 @@ const parseXlsx = async (file: File): Promise<Sheet[]> => {
     defaultColWidth: Number(sheet.defaultColWidth) > 0 ? Number(sheet.defaultColWidth) : undefined,
     config: sheet.config && { ...sheet.config, rowlen: cleanSizes(sheet.config.rowlen), columnlen: cleanSizes(sheet.config.columnlen) },
     celldata: sheet.celldata?.map((cell) => ({ ...cell, v: shown(cell.v) })),
+    images: imagesOf(sheet.images),
   }));
 };
 /**

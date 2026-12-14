@@ -275,6 +275,8 @@ export type Shortcut = (typeof shortcuts)[number];
 
 /** ເມນູທີ່ບໍ່ຢູ່ເທິງ desktop — ເປີດຈາກປຸ່ມໃນ taskbar ທາງຂວາ (ຂ້າງ wifi) ແລະ Start menu */
 export const TRAY_APPS: ShortcutId[] = ['calendar'];
+/** ວຽກຂາຍຂອງແຕ່ລະຄົນ (CRM) — ຢູ່ໃນກ່ອງ "ຂອງຂ້ອຍ" ຂອງ taskbar ຕໍ່ຈາກໜ້າຕ່າງຂອງຂ້ອຍ ບໍ່ຢູ່ເທິງ desktop */
+export const PERSONAL_TRAY_APPS: ShortcutId[] = ['crmQuotes', 'crmOverview'];
 
 export type ShortcutPosition = { x: number; y: number };
 

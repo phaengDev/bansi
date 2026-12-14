@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
+import axios from 'axios';
 import { deleteApi, getApi, postApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
@@ -16,7 +17,7 @@ import QuoteFields from './QuoteFields';
 import { draftOf, payloadOf, validBeforeDate, type QuoteDraft } from './quoteDraft';
 import QuoteSheet, { type QuoteSheetHandle } from './QuoteSheet';
 import QuoteSide from './QuoteSide';
-import { quoteTemplate } from './quoteTemplate';
+import { quoteTemplate, templateLogo } from './quoteTemplate';
 
 const SIDE_KEY = 'crmQuoteSide';
 const readSide = () => {
@@ -26,8 +27,8 @@ const readSide = () => {
     return true;
   }
 };
-/** ແບບຟອມເລີ່ມຕົ້ນຂອງເອກະສານໃໝ່ (ຫົວບໍລິສັດ + ຊື່ເອກະສານຕາມປະເພດ) */
-const templateFor = (docType: number, company: Company | null) => quoteTemplate({
+/** ແບບຟອມເລີ່ມຕົ້ນຂອງເອກະສານໃໝ່ (ຫົວບໍລິສັດ + ໂລໂກ + ຊື່ເອກະສານຕາມປະເພດ) */
+const templateFor = async (docType: number, company: Company | null) => quoteTemplate({
   docType,
   company: {
     name: company?.name_la,
@@ -35,6 +36,7 @@ const templateFor = (docType: number, company: Company | null) => quoteTemplate(
     phones: [company?.phone1, company?.phone2].filter(Boolean).join(', '),
   },
   date: moment().format('DD/MM/YYYY'),
+  logo: await templateLogo(company?.logo_url),
 });
 const fileNameOf = (no: string | null | undefined, title: string) =>
   `${[no, title].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 120) || 'document';
@@ -62,9 +64,17 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
   /** ໄຟລ໌ທີ່ສະແດງ — undefined = ກຳລັງໂຫຼດ, null = ໜ້າເປົ່າ */
   const [source, setSource] = useState<Blob | null | undefined>(undefined);
   const savedFile = useRef<Blob | null>(null);
-  /** ເອກະສານໃໝ່: ບໍລິສັດ (ສຳລັບແບບຟອມ) + ຜູ້ໃຊ້ແກ້ເນື້ອໃນແລ້ວບໍ — ຍັງບໍ່ແກ້ = ປ່ຽນປະເພດແລ້ວປ່ຽນແບບຟອມຕາມ */
-  const companyRef = useRef<Company | null>(null);
+  /** ໃບມີໄຟລ໌ ແຕ່ server ນີ້ບໍ່ພົບ (404) — ຍັງເປີດໃບໄດ້ (ຂໍ້ມູນ, ການຕິດຕາມ); ແກ້ໄຂ = ເລີ່ມເນື້ອໃນໃໝ່ຈາກແບບຟອມ / ນຳເຂົ້າ */
+  const [fileMissing, setFileMissing] = useState(false);
+  /** ເອກະສານໃໝ່: ຜູ້ໃຊ້ແກ້ເນື້ອໃນແລ້ວບໍ — ຍັງບໍ່ແກ້ = ປ່ຽນປະເພດແລ້ວປ່ຽນແບບຟອມຕາມ */
   const sheetTouched = useRef(false);
+  /** ແບບຟອມສ້າງແບບ async (ໂຫຼດໂລໂກ) — ສະແດງແຕ່ອັນທີ່ຂໍຫຼ້າສຸດ (ປ່ຽນປະເພດໄວໆ ບໍ່ໃຫ້ອັນເກົ່າມາທັບ) */
+  const templateRun = useRef(0);
+  const showTemplate = async (docType: number) => {
+    const run = ++templateRun.current;
+    const file = await templateFor(docType, await companyReady());
+    if (run === templateRun.current) setSource(file);
+  };
   const [dirty, setDirty] = useState(false);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -96,7 +106,18 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
         return;
       }
       if (!withFile) return;
-      const file = row.file_name ? (await getApi(`/crm/quote/${btoa(String(quoteId))}/file`, { responseType: 'blob' })).data as Blob : null;
+      let file: Blob | null = null;
+      let missing = false;
+      if (row.file_name) {
+        try {
+          file = (await getApi(`/crm/quote/${btoa(String(quoteId))}/file`, { responseType: 'blob' })).data as Blob;
+        } catch (error) {
+          // ໄຟລ໌ຫາຍ, ຫຼື ບັນທຶກຜ່ານ server ອື່ນທີ່ໃຊ້ຖານຂໍ້ມູນດຽວກັນ (ເຊັ່ນ dev ↔ ຈິງ) — ບໍ່ດີດກັບລາຍການ
+          if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+          missing = true;
+        }
+      }
+      setFileMissing(missing);
       savedFile.current = file;
       setSource(file);
     } catch (error) {
@@ -108,14 +129,9 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
     void load(true);
   }, [load]);
   useEffect(() => {
-    if (id) return;
-    let live = true;
-    void companyReady().then((c) => {
-      companyRef.current = c;
-      if (live) setSource(templateFor(1, c));
-    });
+    if (!id) void showTemplate(1);
     return () => {
-      live = false;
+      templateRun.current += 1;
     };
   }, [id]);
 
@@ -127,7 +143,7 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
   const patch = (next: Partial<QuoteDraft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setDirty(true);
-    if (!quoteId && next.docType && !sheetTouched.current) setSource(templateFor(next.docType, companyRef.current));
+    if (!quoteId && next.docType && !sheetTouched.current) void showTemplate(next.docType);
   };
   const sheetEdited = () => {
     sheetTouched.current = true;
@@ -143,6 +159,7 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
     setChecked(false);
     setDirty(false);
     setEditing(true);
+    if (fileMissing) void showTemplate(quote.doc_type);
   };
   const cancelEdit = () => {
     if (!quoteId) return leave();
@@ -173,6 +190,7 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
       const res = quoteId ? await putApi(`/crm/quote/${btoa(String(quoteId))}`, body) : await postApi('/crm/quote/create', body);
       Notific.success('saveSuccessDone');
       savedFile.current = file;
+      setFileMissing(false);
       setDirty(false);
       setChecked(false);
       setEditing(false);
@@ -271,8 +289,8 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
             </>
           ) : (
             <>
-              <button type="button" className="acc-rp-btn" disabled={!quote} onClick={download}><i className="fa-solid fa-download" /> {t('crmDownloadExcel')}</button>
-              <button type="button" className="acc-rp-btn" disabled={!quote || source === undefined} onClick={print} title={t('crmPrintHint')}><i className="fa-solid fa-print" /> {t('print')}</button>
+              <button type="button" className="acc-rp-btn" disabled={!quote || fileMissing} onClick={download}><i className="fa-solid fa-download" /> {t('crmDownloadExcel')}</button>
+              <button type="button" className="acc-rp-btn" disabled={!quote || source === undefined || fileMissing} onClick={print} title={t('crmPrintHint')}><i className="fa-solid fa-print" /> {t('print')}</button>
               {status === QUOTE_DRAFT && quote && (
                 <button type="button" className="acc-rp-btn is-danger" disabled={!canDelete} onClick={remove}><i className="fa-solid fa-trash-can" /> {t('delete')}</button>
               )}
@@ -291,7 +309,13 @@ const QuotePage = ({ id, onBack, onChanged, onDirty }: {
 
       <div className="crm-qpage-body">
         <div className="crm-qpage-sheet">
-          {source === undefined
+          {fileMissing && !editing ? (
+            <div className="acc-class-empty crm-sheet-empty">
+              <i className="fa-solid fa-file-circle-question" />
+              <p>{t('crmFileMissing')}</p>
+              <small>{t('crmFileMissingHint')}</small>
+            </div>
+          ) : source === undefined
             ? <div className="crm-sheet-empty"><Loader size="md" content={t('loadingDots')} vertical /></div>
             : <QuoteSheet ref={sheetRef} source={source} editable={editing} onEdited={sheetEdited} />}
         </div>

@@ -65,13 +65,17 @@ export const printElementByFrame = (element: HTMLElement, extraCss = "") => {
         setTimeout(() => iframe.remove(), 60000);
     };
 
+    // ຮູບ (ໂລໂກ, ຮູບໃນເອກະສານ) ຕ້ອງຖອດລະຫັດແລ້ວ — ບໍ່ດັ່ງນັ້ນໃບພິມອາດອອກມາບໍ່ມີຮູບ
+    const imagesReady = () => Promise.all(Array.from(iframe.contentDocument?.images ?? [])
+        .map((img) => (img.complete ? null : img.decode().catch(() => null))));
     const waitFontsThenPrint = () => {
         const fonts = (iframe.contentDocument as any)?.fonts;
         if (fonts?.ready?.then) {
-            fonts.ready.then(() => setTimeout(doPrint, 50));
-            setTimeout(doPrint, 3000); // fallback ຖ້າ fonts.ready ຄ້າງ
+            Promise.all([fonts.ready, imagesReady()]).then(() => setTimeout(doPrint, 50));
+            setTimeout(doPrint, 3000); // fallback ຖ້າ fonts.ready / ຮູບ ຄ້າງ
         } else {
-            setTimeout(doPrint, 300);
+            imagesReady().then(() => setTimeout(doPrint, 300));
+            setTimeout(doPrint, 3000);
         }
     };
 

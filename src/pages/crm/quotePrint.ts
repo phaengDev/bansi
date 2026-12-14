@@ -1,5 +1,5 @@
 import type { WorkbookInstance } from '@fortune-sheet/react';
-import type { Cell } from '@fortune-sheet/core';
+import type { Cell, Image } from '@fortune-sheet/core';
 import { printElementByFrame } from '../../utils/Print';
 
 /** ຂະໜາດເລີ່ມຕົ້ນຂອງ FortuneSheet (px) */
@@ -50,8 +50,20 @@ const fillText = (td: HTMLElement, cell: Cell) => {
   }
 };
 
-/** ຂອບເຂດທີ່ມີເນື້ອໃນ (ຄ່າ, ສີພື້ນ, ຂອບ, ຊ່ອງລວມ) — ບໍ່ພິມແຖວ / ຖັນເປົ່າທີ່ເຫຼືອ; null = ບໍ່ມີຫຍັງໃຫ້ພິມ */
-const usedRange = (data: (Cell | null)[][], borders: BorderItem[]) => {
+/** ຂອບຂວາ / ລຸ່ມ ຂອງແຕ່ລະຖັນ / ແຖວ ໃນພິກັດຂອງ FortuneSheet (ຂະໜາດ + ເສັ້ນຕາຕະລາງ 1px) — ພິກັດຂອງຮູບໃຊ້ລະບົບນີ້ */
+const edgesOf = (sizes: number[]) => {
+  let at = 0;
+  return sizes.map((size) => (at += size + 1));
+};
+/** ພິກັດ → ຖັນ / ແຖວທີ່ມັນຢູ່ ແລະ ໄລຍະຈາກຕົ້ນຊ່ອງນັ້ນ */
+const locate = (pos: number, edges: number[]) => {
+  let index = 0;
+  while (index < edges.length - 1 && pos >= edges[index]) index += 1;
+  return { index, offset: pos - (index ? edges[index - 1] : 0) };
+};
+
+/** ຂອບເຂດທີ່ມີເນື້ອໃນ (ຄ່າ, ສີພື້ນ, ຂອບ, ຊ່ອງລວມ, ຮູບ) — ບໍ່ພິມແຖວ / ຖັນເປົ່າທີ່ເຫຼືອ; null = ບໍ່ມີຫຍັງໃຫ້ພິມ */
+const usedRange = (data: (Cell | null)[][], borders: BorderItem[], images: { right: number; bottom: number }[]) => {
   let lastR = -1;
   let lastC = -1;
   const take = (r: number, c: number) => {
@@ -67,6 +79,7 @@ const usedRange = (data: (Cell | null)[][], borders: BorderItem[]) => {
     if (b.rangeType === 'cell' && b.value) take(b.value.row_index, b.value.col_index);
     for (const range of b.range ?? []) take(Math.max(...range.row), Math.max(...range.column));
   }
+  for (const image of images) take(image.bottom, image.right);
   return lastR < 0 || lastC < 0 ? null : { lastR, lastC };
 };
 
@@ -81,7 +94,17 @@ export const printSheet = (api: WorkbookInstance): boolean => {
   const sheet = api.getSheet();
   const data = (sheet.data ?? []) as (Cell | null)[][];
   const borders = (sheet.config?.borderInfo ?? []) as BorderItem[];
-  const range = usedRange(data, borders);
+  const columnCount = Math.max(Number(sheet.column) || 0, data[0]?.length ?? 0);
+  const rowCount = Math.max(Number(sheet.row) || 0, data.length);
+  const colWidth = (c: number) => Number(sheet.config?.columnlen?.[c]) || DEFAULT_COL;
+  const rowHeight = (r: number) => Number(sheet.config?.rowlen?.[r]) || DEFAULT_ROW;
+  const colEdges = edgesOf(Array.from({ length: columnCount }, (_, c) => colWidth(c)));
+  const rowEdges = edgesOf(Array.from({ length: rowCount }, (_, r) => rowHeight(r)));
+  const images = ((sheet.images ?? []) as Image[]).filter((img) => img?.src);
+  const range = usedRange(data, borders, images.map((img) => ({
+    right: locate(img.left + img.width - 1, colEdges).index,
+    bottom: locate(img.top + img.height - 1, rowEdges).index,
+  })));
   if (!range) return false;
   const { lastR, lastC } = range;
   const html = api.getHtmlByRange([{ row: [0, lastR], column: [0, lastC] }], { id: sheet.id });
@@ -95,7 +118,7 @@ export const printSheet = (api: WorkbookInstance): boolean => {
 
   // ຄວາມກວ້າງຖັນ: <col> ແທນ <colgroup width> (ບໍ່ແນ່ນອນໃນ table-layout: fixed)
   table.querySelectorAll('colgroup').forEach((group) => group.remove());
-  const widths = Array.from({ length: lastC + 1 }, (_, c) => Number(sheet.config?.columnlen?.[c]) || DEFAULT_COL);
+  const widths = Array.from({ length: lastC + 1 }, (_, c) => colWidth(c));
   const cols = document.createElement('colgroup');
   widths.forEach((w) => {
     const col = document.createElement('col');
@@ -113,7 +136,7 @@ export const printSheet = (api: WorkbookInstance): boolean => {
     if (!tr) break;
     const tds = tr.children;
     let k = 0;
-    const height = Number(sheet.config?.rowlen?.[r]) || DEFAULT_ROW;
+    const height = rowHeight(r);
     for (let c = 0; c <= lastC; c += 1) {
       const cell = data[r]?.[c];
       if (cell?.mc && cell.mc.rs === undefined) continue;
@@ -132,12 +155,30 @@ export const printSheet = (api: WorkbookInstance): boolean => {
     }
   }
 
+  // ຮູບ (ໂລໂກ…) ວາງທັບຕາຕະລາງ ຢູ່ຊ່ອງດຽວກັບໃນແຜ່ນ: ພິກັດ FortuneSheet ມີເສັ້ນ 1px ຕໍ່ຖັນ / ແຖວ, ຕາຕະລາງພິມບໍ່ມີ
+  const heights = Array.from({ length: lastR + 1 }, (_, r) => rowHeight(r));
+  const printPos = (pos: number, edges: number[], sizes: number[]) => {
+    const { index, offset } = locate(pos, edges);
+    return sizes.slice(0, index).reduce((sum, size) => sum + size, 0) + offset;
+  };
+  for (const image of images) {
+    const img = document.createElement('img');
+    img.src = image.src;
+    img.alt = '';
+    img.style.left = `${printPos(image.left, colEdges, widths)}px`;
+    img.style.top = `${printPos(image.top, rowEdges, heights)}px`;
+    img.style.width = `${image.width}px`;
+    img.style.height = `${image.height}px`;
+    box.appendChild(img);
+  }
+
   const landscape = total > PORTRAIT_PX * 1.3;
   const zoom = Math.min(1, (landscape ? LANDSCAPE_PX : PORTRAIT_PX) / total);
   printElementByFrame(box, `
     @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${MARGIN_MM}mm; }
     html, body { margin: 0; padding: 0; background: #fff !important; }
-    .crm-print { zoom: ${zoom.toFixed(4)}; }
+    .crm-print { position: relative; zoom: ${zoom.toFixed(4)}; }
+    .crm-print > img { position: absolute; object-fit: contain; }
     .crm-print table { border-collapse: collapse; table-layout: fixed; color: #000; font-family: "NotoSerifLao", "Open Sans", sans-serif; font-size: 11pt; }
     .crm-print td {
       padding: 0 3px; overflow: visible; white-space: nowrap; vertical-align: middle; line-height: 1.25;

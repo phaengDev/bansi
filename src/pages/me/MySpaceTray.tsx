@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { putApi } from '../../utils/configApi';
+import { getApi, putApi } from '../../utils/configApi';
 import { useT } from '../../context/LanguageContext';
 import { useMyEmployee, type AccountMenu } from '../account/accountMenus';
 import type { ShortcutId } from '../account/DesktopShared';
@@ -73,7 +73,7 @@ const TrayFeed = ({ latest, unread, loaded, onReadAll, onOpen, onSeeAll }: {
  * ແຈ້ງເຕືອນລ່າສຸດ (ກົດ = ອ່ານແລ້ວ + ເປີດໜ້າທີ່ກ່ຽວຂ້ອງ). ຂໍ້ມູນມາຈາກ meInbox ອັນດຽວກັບໜ້າຕ່າງ (ບໍ່ໂຫຼດຊ້ຳ)
  */
 const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
-  /** ເມນູຂອງຂ້ອຍທີ່ບັນຊີນີ້ໃຊ້ໄດ້ (ລຳດັບ = MY_WINDOWS) */
+  /** ເມນູຂອງຂ້ອຍ + CRM ທີ່ບັນຊີນີ້ໃຊ້ໄດ້ (ລຳດັບ = MY_WINDOWS ແລ້ວ PERSONAL_TRAY_APPS) */
   menus: AccountMenu[];
   onOpenMenu: (id: ShortcutId) => void;
   /** ໜ້າຕ່າງທີ່ເປີດຢູ່ — ຂີດລຸ່ມປຸ່ມ */
@@ -128,9 +128,25 @@ const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
     };
   }, [open]);
 
+  // ໃບສະເໜີລາຄາຂອງຂ້ອຍທີ່ຮອດມື້ນັດຕິດຕາມ — ໂຫຼດຕອນເປີດກ່ອງເທົ່ານັ້ນ (ບໍ່ poll), ໂຫຼດບໍ່ໄດ້ = ບໍ່ສະແດງຕົວເລກ
+  const hasCrm = menus.some((m) => m.id === 'crmQuotes');
+  const [crmDue, setCrmDue] = useState(0);
+  useEffect(() => {
+    if (!open || !hasCrm) return undefined;
+    let live = true;
+    getApi('/crm/summary', { params: { scope: 'mine' } })
+      .then((res) => {
+        if (live) setCrmDue(Array.isArray(res.data?.data?.due) ? res.data.data.due.length : 0);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, hasCrm]);
+
   if (!me || !menus.length) return null;
 
-  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myInbox' ? unread : 0);
+  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myInbox' ? unread : id === 'crmQuotes' ? crmDue : 0);
   const go = (fn: () => void) => {
     setOpen(false);
     fn();

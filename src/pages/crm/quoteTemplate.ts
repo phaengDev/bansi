@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx-js-style';
+import ExcelJS from 'exceljs';
 
 /** ຫົວເອກະສານຕາມປະເພດ (ລາວ / ອັງກິດ) — ແບບຟອມເລີ່ມຕົ້ນຂອງເອກະສານໃໝ່ */
 const TITLES: Record<number, [string, string]> = {
@@ -17,15 +18,92 @@ const font = (extra: Record<string, unknown> = {}) => ({ name: FONT, sz: 11, ...
 
 type Cell = { v?: string | number; f?: string; s?: Record<string, unknown>; z?: string; t?: string };
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** ຄວາມກວ້າງຖັນ A–F (ຕົວອັກສອນ) — ໃຊ້ທັງຕັ້ງຖັນ ແລະ ວາງໂລໂກຊິດຂວາ */
+const COLUMN_CHARS = [6, 42, 10, 11, 15, 18];
+/** ຕົວອັກສອນ → px ຄື Excel (ຟອນມາດຕະຖານ 7px) */
+const columnPx = (chars: number) => Math.round(chars * 7 + 5);
+
+/** ໂລໂກຂອງບໍລິສັດ ເປັນ PNG ທີ່ຫຍໍ້ໃຫ້ພໍດີມຸມຂວາເທິງຂອງເອກະສານ */
+export type TemplateLogo = { dataUrl: string; width: number; height: number };
+const LOGO_BOX = { width: 150, height: 70 };
+const EMU_PER_PX = 9525;
+
+const loadLogo = async (url: string): Promise<TemplateLogo | null> => {
+  const res = await fetch(url);
+  const blob = res.ok ? await res.blob() : null;
+  if (!blob?.type.startsWith('image/')) return null;
+  // blob URL (ບໍ່ແມ່ນ URL ຂອງ server ໂດຍກົງ) — canvas ບໍ່ຖືກລັອກ, ອ່ານເປັນ PNG ໄດ້
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = objectUrl;
+    await img.decode();
+    if (!img.naturalWidth || !img.naturalHeight) return null;
+    const scale = Math.min(1, LOGO_BOX.width / img.naturalWidth, LOGO_BOX.height / img.naturalHeight);
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    // ຄວາມລະອຽດ 2 ເທົ່າ — ຄົມຕອນພິມ, ແຕ່ໄຟລ໌ບໍ່ໃຫຍ່ຄືຮູບຕົ້ນສະບັບ
+    const canvas = document.createElement('canvas');
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return { dataUrl: canvas.toDataURL('image/png'), width, height };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};
+const logos = new Map<string, Promise<TemplateLogo | null>>();
+/** ໂຫຼດໂລໂກຄັ້ງດຽວຕໍ່ URL; ບໍ່ມີ / ໂຫຼດບໍ່ໄດ້ = null (ແບບຟອມບໍ່ມີໂລໂກ — ບໍ່ຖືວ່າຜິດພາດ) */
+export const templateLogo = (url: string | null | undefined): Promise<TemplateLogo | null> => {
+  if (!url) return Promise.resolve(null);
+  let pending = logos.get(url);
+  if (!pending) {
+    pending = loadLogo(url).catch(() => {
+      logos.delete(url);
+      return null;
+    });
+    logos.set(url, pending);
+  }
+  return pending;
+};
+
+/** ວາງໂລໂກຊິດຂວາຂອງຖັນ F ຢູ່ແຖວຫົວບໍລິສັດ (xlsx-js-style ຂຽນຮູບບໍ່ໄດ້ → ເປີດໄຟລ໌ດ້ວຍ ExcelJS ແລ້ວເພີ່ມ) */
+const withLogo = async (data: ArrayBuffer, logo: TemplateLogo): Promise<ArrayBuffer> => {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(data);
+  const sheet = book.worksheets[0];
+  if (!sheet) return data;
+  const widths = COLUMN_CHARS.map(columnPx);
+  let col = widths.length - 1;
+  let offset = widths[col] - logo.width - 4;
+  while (offset < 0 && col > 0) {
+    col -= 1;
+    offset += widths[col];
+  }
+  const image = book.addImage({ base64: logo.dataUrl, extension: 'png' });
+  sheet.addImage(image, {
+    // ExcelJS ຮັບ native* (EMU) ໄດ້ ແຕ່ type ປະກາດແຕ່ col / row
+    tl: { nativeCol: col, nativeColOff: Math.round(Math.max(0, offset) * EMU_PER_PX), nativeRow: 0, nativeRowOff: 4 * EMU_PER_PX } as unknown as { col: number; row: number },
+    ext: { width: logo.width, height: logo.height },
+    editAs: 'oneCell',
+  });
+  return book.xlsx.writeBuffer() as Promise<ArrayBuffer>;
+};
+
 /**
  * ແບບຟອມເລີ່ມຕົ້ນ (.xlsx) ຂອງເອກະສານໃໝ່: ຫົວບໍລິສັດ, ຊື່ເອກະສານ, ເຖິງ / ເລກທີ / ວັນທີ, ຕາຕະລາງ 10 ແຖວ
  * (ລວມເງິນ = ຈຳນວນ × ລາຄາ, ແຖວທີ່ບໍ່ໄດ້ຂຽນ = ວ່າງ) ແລະ ຍອດລວມ. ເປັນແຕ່ຈຸດເລີ່ມ — ຜູ້ໃຊ້ປ່ຽນ / ລຶບໄດ້ໝົດ ຫຼື ນຳເຂົ້າໄຟລ໌ຂອງຕົນແທນ
  */
-export const quoteTemplate = (opts: {
+export const quoteTemplate = async (opts: {
   docType: number;
   company?: { name?: string | null; address?: string | null; phones?: string | null };
   date: string;
-}): Blob => {
+  /** ໂລໂກບໍລິສັດ (ມຸມຂວາເທິງ) — null = ບໍ່ມີ */
+  logo?: TemplateLogo | null;
+}): Promise<Blob> => {
   const [la, en] = TITLES[opts.docType] ?? TITLES[1];
   const cells: Record<string, Cell> = {};
   const put = (ref: string, cell: Cell) => {
@@ -87,11 +165,11 @@ export const quoteTemplate = (opts: {
   const ws: XLSX.WorkSheet = { ...cells } as XLSX.WorkSheet;
   ws['!ref'] = `A1:F${totalRow + 6}`;
   ws['!merges'] = merges;
-  ws['!cols'] = [{ wch: 6 }, { wch: 42 }, { wch: 10 }, { wch: 11 }, { wch: 15 }, { wch: 18 }];
+  ws['!cols'] = COLUMN_CHARS.map((wch) => ({ wch }));
   // ທຸກແຖວຕ້ອງມີຄວາມສູງ — ແຖວທີ່ວ່າງ ({}) ຖືກອ່ານເປັນ NaN ແລ້ວຕາຕະລາງບໍ່ສະແດງແຖວຕໍ່ຈາກນັ້ນ
   ws['!rows'] = Array.from({ length: totalRow + 6 }, (_, i) => ({ hpt: i === 0 ? 24 : i === 4 ? 26 : 20 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
   const data = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
-  return new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([opts.logo ? await withLogo(data, opts.logo) : data], { type: XLSX_MIME });
 };
