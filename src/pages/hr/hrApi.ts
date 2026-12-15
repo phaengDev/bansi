@@ -259,6 +259,8 @@ export type Employee = EmployeeRef & {
   /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) ແລະ ສະແກນໄດ້ທຸກສາຂາ — ບໍລິສັດທີ່ເປີດໃຊ້ສາຂາ */
   branch_id?: number | null;
   scan_any_branch?: number;
+  /** ຮູບແບບການເຂົ້າວຽກ (ATT_* ໃນ attendanceApi): 0 ຕ້ອງສະແກນ, 1 ບໍ່ຕ້ອງສະແກນ, 2 ສະແກນແຕ່ບໍ່ຫັກເງິນ */
+  attendance_mode?: number;
   /** ກະປະຈຳ (null = ເວລາປົກກະຕິ) — ບໍລິສັດທີ່ເປີດໃຊ້ກະ */
   shift_id?: number | null;
   reportsTo?: (EmployeeRef & { position?: { _uuid: number; position_name: string } | null }) | null;

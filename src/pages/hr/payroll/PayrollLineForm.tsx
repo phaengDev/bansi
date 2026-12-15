@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
-import { OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
+import { ATT_MODES, OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
 import {
   MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, kip, kipFormatter, segmentsText,
   type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayrollSettings,
@@ -301,6 +301,12 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
             <MoneyInput label={t('payLateDeduction')} value={shown('deduction_mode', 'late_deduction')} disabled={!manual('deduction_mode')}
               onChange={(v) => set('late_deduction', v)} hint={hintOf('deduction_mode', settings?.deduct_late, minutesText(line.late_minutes, t))}
             />
+            {/* ຄົນທີ່ HR ຍົກເວັ້ນ (ຍົກເວັ້ນລາຍຄົນ) — ສູດບໍ່ຫັກຂາດ ແລະ ຊ້າ */}
+            {!!line.attendance_mode && ATT_MODES[line.attendance_mode] && (
+              <p className="is-wide my-form-note">
+                <i className={`fa-solid ${ATT_MODES[line.attendance_mode].icon}`} /> <b>{t(ATT_MODES[line.attendance_mode].label)}</b> — {t('amPayNote')}
+              </p>
+            )}
           </FormSection>
 
           <FormSection title={t('paySso')} note={

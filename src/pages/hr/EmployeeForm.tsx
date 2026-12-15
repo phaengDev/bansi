@@ -10,7 +10,7 @@ import NameWithGenderField from '../../components/Elements/NameWithGenderField';
 import { useT } from '../../context/LanguageContext';
 import { useCanSeeSalary } from '../account/accountMenus';
 import { amountFormatter } from '../account/gl/glKit';
-import { FormStep, PickerField, SwitchRow } from '../account/setting/settingKit';
+import { ChoiceTiles, FormStep, PickerField, SwitchRow } from '../account/setting/settingKit';
 import { ReportLineBox, bossOption, bossValue, useBossOptions } from './org/OrgBits';
 import { buildOrgTree, suggestBoss, useOrgData } from './org/orgModel';
 import { levelText } from './hrApi';
@@ -21,6 +21,7 @@ import {
 import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useProvinces, useShifts } from '../../utils/selectOption';
 import { useHrFeatures } from '../account/accountSettings';
 import { shiftTimeText } from './attendance/shiftKit';
+import { ATT_MODES, ATT_NORMAL } from './attendance/attendanceApi';
 import { useCanApproveMovement } from './movement/movementApi';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
@@ -209,6 +210,8 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const branches = useBranches(features.branches);
   const shifts = useShifts(features.shifts);
   const [anyBranch, setAnyBranch] = useState(Number(data?.scan_any_branch) === 1);
+  // ຮູບແບບການເຂົ້າວຽກ — ສ່ວນຫຼາຍທຸກຄົນ "ຕ້ອງສະແກນ"; ຫົວໜ້າ/ຜູ້ບໍລິຫານ 1–2 ຄົນ HR ຍົກເວັ້ນ
+  const [attMode, setAttMode] = useState(Number(data?.attendance_mode) || ATT_NORMAL);
   const branchOptions = [
     { value: 0, label: t('brHeadOffice') },
     ...branches.filter((b) => Number(b.status) === 1 || b._uuid === data?.branch_id).map((b) => ({ value: b._uuid, label: b.label })),
@@ -301,6 +304,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
       body.append('scan_any_branch', anyBranch ? '1' : '0');
     }
     if (features.shifts) body.append('shift_id', inputs.shift_id ? String(inputs.shift_id) : '');
+    body.append('attendance_mode', String(attMode));
     body.append('start_date', apiDate(inputs.start_date));
     if (canSeeSalary) body.append('basic_salary', String(Number(inputs.basic_salary) || 0));
     body.append('bank_id', inputs.bank_id ? String(inputs.bank_id) : '');
@@ -443,6 +447,12 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
                 </span>
               </SwitchRow>
             )}
+            <ChoiceTiles className="is-wide" label={t('amField')} value={attMode} onChange={setAttMode}
+              options={Object.entries(ATT_MODES).map(([value, m]) => ({ value: Number(value), label: t(m.label), icon: m.icon, hint: t(`${m.label}Short`) }))}
+            />
+            <p className={`is-wide my-form-note${attMode === ATT_NORMAL ? ' is-muted' : ''}`}>
+              <i className={`fa-solid ${ATT_MODES[attMode].icon}`} /> {t(ATT_MODES[attMode].hint)}
+            </p>
           </FormStep>
 
           {/* ---- ຂັ້ນ 3: ບັນຊີຮັບເງິນເດືອນ (ໂອນທ້າຍເດືອນ) ---- */}

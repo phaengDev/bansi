@@ -22,6 +22,7 @@ import { useHrFeatures } from '../account/accountSettings';
 import { useShifts } from '../../utils/selectOption';
 import { useBranchName } from './branch/branchKit';
 import { ShiftChip, shiftTimeText } from './attendance/shiftKit';
+import { AttModeTag } from './attendance/attendanceKit';
 
 const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—');
 
@@ -201,6 +202,8 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
     ...(features.shifts ? [['hrFixedShift', fixedShift
       ? <><ShiftChip shift={fixedShift} /> {fixedShift.name} <small>{shiftTimeText(fixedShift)}</small></>
       : t('hrNoShift')] as [string, ReactNode, boolean?]] : []),
+    // ຮູບແບບການເຂົ້າວຽກ — ສະແດງສະເພາະຄົນທີ່ HR ຍົກເວັ້ນ
+    ...(Number(employee.attendance_mode) ? [['amField', <AttModeTag mode={employee.attendance_mode} />] as [string, ReactNode, boolean?]] : []),
     ['hrStartDate', <>{showDate(employee.start_date)} <small>{spanText(employee.start_date, employee.end_date, t)}</small></>],
     ...(employee.end_date ? [['hrEndDate', showDate(employee.end_date)] as [string, ReactNode, boolean?]] : []),
     ...(canSeeSalary ? [['hrBasicSalary', employee.basic_salary ? `₭ ${formatNumber(employee.basic_salary)}` : '—'] as [string, ReactNode, boolean?]] : []),

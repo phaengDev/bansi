@@ -58,6 +58,8 @@ export type PayrollLine = {
   absent_days: number;
   late_days: number;
   late_minutes: number;
+  /** ສຳເນົາຮູບແບບການເຂົ້າວຽກ (ATT_* ໃນ attendanceApi) — 1 / 2 = ສູດບໍ່ຫັກຂາດ ແລະ ຊ້າ; api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  attendance_mode?: number;
   base_pay: number;
   absence_deduction: number;
   late_deduction: number;

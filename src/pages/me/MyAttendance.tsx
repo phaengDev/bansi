@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Loader } from 'rsuite';
 import { useT } from '../../context/LanguageContext';
-import { toPeriod, useGetData, type DayState } from '../hr/attendance/attendanceApi';
+import { ATT_MODES, ATT_NO_SCAN, toPeriod, useGetData, type DayState } from '../hr/attendance/attendanceApi';
 import { AttendanceDayTable, AttendanceSummary, MonthStepper, StateLegend } from '../hr/attendance/attendanceKit';
 import type { MyAttendanceData } from './meApi';
 
@@ -26,16 +26,20 @@ const MyAttendance = ({ onReport }: { onReport: (date: string) => void }) => {
           </div>
         </div>
       </div>
-      <p className="my-phone-note"><i className="fa-solid fa-mobile-screen-button" /> {t('myScanOnPhone')}</p>
+      {data?.employee.attendance_mode && ATT_MODES[data.employee.attendance_mode] ? (
+        <p className="my-phone-note"><i className={`fa-solid ${ATT_MODES[data.employee.attendance_mode].icon}`} /> {t('amMyNote')}: <b>{t(ATT_MODES[data.employee.attendance_mode].label)}</b> — {t(ATT_MODES[data.employee.attendance_mode].hint)}</p>
+      ) : (
+        <p className="my-phone-note"><i className="fa-solid fa-mobile-screen-button" /> {t('myScanOnPhone')}</p>
+      )}
       {!data ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
       ) : (
         <div className={`acc-rp-body${loading ? ' is-refreshing' : ''}`}>
           <AttendanceSummary summary={data.summary} />
-          <StateLegend states={LEGEND} />
+          <StateLegend states={data.days.some((d) => d.state === 'exempt') ? [...LEGEND, 'exempt'] : LEGEND} />
           <div className="acc-gl-group">
             <div className="acc-rp-scroll">
-              <AttendanceDayTable days={data.days} grace={data.grace ?? 0} focusDate={data.today.date}
+              <AttendanceDayTable days={data.days} grace={data.grace ?? 0} exempt={data.employee.attendance_mode === ATT_NO_SCAN} focusDate={data.today.date}
                 actions={(day) => {
                   // ມື້ທີ່ຜ່ານມາແລ້ວ (ມື້ເຮັດວຽກ ຫຼື ມີການສະແກນ) — ຂາດ / ສະແກນບໍ່ຄົບ = ປຸ່ມເດັ່ນ
                   const past = day.date <= data.today.date && day.state !== 'future' && day.state !== 'none';

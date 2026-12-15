@@ -15,7 +15,7 @@ export const PRESENT = 1;
 export const PAID_LEAVE = 2;
 export const UNPAID_LEAVE = 3;
 
-export type DayState = 'present' | 'late' | 'absent' | 'leave' | 'unpaid' | 'off' | 'offwork' | 'pending' | 'future' | 'none';
+export type DayState = 'present' | 'late' | 'absent' | 'leave' | 'unpaid' | 'off' | 'offwork' | 'pending' | 'future' | 'none' | 'exempt';
 
 /** ປ້າຍ (key ພາສາ), ຕົວຫຍໍ້ໃນຕາລາງເດືອນ, ໄອຄອນ — ສີຢູ່ CSS .att-state.is-{state} */
 export const DAY_STATES: Record<DayState, { label: string; short: string; icon: string }> = {
@@ -29,6 +29,21 @@ export const DAY_STATES: Record<DayState, { label: string; short: string; icon: 
   pending: { label: 'attStatePending', short: '', icon: 'fa-hourglass-half' },
   future: { label: 'attStateFuture', short: '', icon: 'fa-ellipsis' },
   none: { label: 'attStateNone', short: '', icon: 'fa-minus' },
+  /** ຄົນທີ່ບໍ່ຕ້ອງສະແກນ (ATT_NO_SCAN) — ມື້ເຮັດວຽກທີ່ບໍ່ໄດ້ສະແກນ ບໍ່ແມ່ນຂາດ */
+  exempt: { label: 'attStateExempt', short: 'attShortExempt', icon: 'fa-user-tie' },
+};
+
+/**
+ * ຮູບແບບການເຂົ້າວຽກຂອງແຕ່ລະຄົນ (tbl_employee.attendance_mode — HR ຕັ້ງ, ສ່ວນຫຼາຍ 1–2 ຄົນຕໍ່ບໍລິສັດ):
+ * 0 ຕ້ອງສະແກນ (ປົກກະຕິ), 1 ບໍ່ຕ້ອງສະແກນ — ບໍ່ມີຂາດ/ຊ້າ ບໍ່ຫັກເງິນ, 2 ສະແກນຄືເກົ່າ ແຕ່ບໍ່ຫັກເງິນຂາດ/ຊ້າ. ລາບໍ່ໄດ້ເງິນຍັງຫັກທຸກແບບ
+ */
+export const ATT_NORMAL = 0;
+export const ATT_NO_SCAN = 1;
+export const ATT_NO_DEDUCT = 2;
+export const ATT_MODES: Record<number, { label: string; hint: string; icon: string; tone: string }> = {
+  [ATT_NORMAL]: { label: 'amNormal', hint: 'amNormalHint', icon: 'fa-fingerprint', tone: 'is-muted' },
+  [ATT_NO_SCAN]: { label: 'amNoScan', hint: 'amNoScanHint', icon: 'fa-user-tie', tone: 'is-noscan' },
+  [ATT_NO_DEDUCT]: { label: 'amNoDeduct', hint: 'amNoDeductHint', icon: 'fa-hand-holding-dollar', tone: 'is-nodeduct' },
 };
 
 /** ສະຖານະທີ່ HR ແກ້ໄດ້ (ມື້ທີ່ຍັງບໍ່ຮອດ / ບໍ່ໄດ້ເປັນພະນັກງານ ແກ້ບໍ່ໄດ້) */
@@ -97,6 +112,8 @@ export type AttendanceEmployee = EmployeeRef & {
   end_date: string | null;
   branch_id?: number | null;
   shift_id?: number | null;
+  /** ຮູບແບບການເຂົ້າວຽກ (ATT_*) — api ລຸ້ນເກົ່າ = ບໍ່ມີ (= ຕ້ອງສະແກນ) */
+  attendance_mode?: number;
 };
 
 export type MonthStats = {
@@ -109,6 +126,8 @@ export type MonthStats = {
   leave_days: number;
   unpaid_days: number;
   absent_days: number;
+  /** ມື້ທີ່ບໍ່ໄດ້ສະແກນຂອງຄົນທີ່ບໍ່ຕ້ອງສະແກນ — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  exempt_days?: number;
   offday_work_days: number;
   pending_days: number;
   /** ມື້ທີ່ມາວຽກໃນກະທີ່ມີເງິນອຸດໜູນ ແລະ ຍອດ (ກີບ) */

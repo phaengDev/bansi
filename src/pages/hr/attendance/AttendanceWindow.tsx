@@ -5,6 +5,7 @@ import { ATTENDANCE_MENU, toRailNav, withFeatures } from '../../account/config/S
 import { featureOn, useAccountSetting } from '../../account/accountSettings';
 import { useHrPending } from '../hrPending';
 import AttendanceDaily from './AttendanceDaily';
+import AttendanceModePage from './AttendanceModePage';
 import AttendanceMonthly from './AttendanceMonthly';
 import CorrectionPage from './CorrectionPage';
 import HolidayPage from './HolidayPage';
@@ -23,11 +24,12 @@ const PAGES: Record<string, ReactNode> = {
   roster: <RosterPage />,
   holidays: <HolidayPage />,
   leaveTypes: <LeaveTypePage />,
+  attendanceModes: <AttendanceModePage />,
 };
 
 /**
  * ໜ້າຕ່າງ ການເຂົ້າ-ອອກວຽກ — ແຖບຊ້າຍ: ລາຍວັນ, ລາຍເດືອນ, ຄຳຂໍລາພັກ, ລ່ວງເວລາ (OT), ຕາຕະລາງກະ
- * (ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ກະ — ກະເຮັດວຽກຕັ້ງຢູ່ ຕັ້ງຄ່າຂໍ້ມູນພື້ນຖານ), ວັນພັກ, ປະເພດການລາພັກ.
+ * (ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ກະ — ກະເຮັດວຽກຕັ້ງຢູ່ ຕັ້ງຄ່າຂໍ້ມູນພື້ນຖານ), ວັນພັກ, ປະເພດການລາພັກ, ຍົກເວັ້ນລາຍຄົນ (ບໍ່ຕ້ອງສະແກນ).
  * ພະນັກງານສະແກນຜ່ານ app ມືຖື (POST /attendance/scan) ພາຍໃນໄລຍະຂອງບໍລິສັດ (ຂໍ້ມູນບໍລິສັດ → ທີ່ຕັ້ງ)
  */
 const AttendanceWindow = () => {

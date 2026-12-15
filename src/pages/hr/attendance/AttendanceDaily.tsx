@@ -10,22 +10,23 @@ import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import {
-  DAY_STATES, dayLabel, editableState, minutesText, toApiDay, usePostData, weekdayKey,
+  ATT_NO_SCAN, DAY_STATES, dayLabel, editableState, minutesText, toApiDay, usePostData, weekdayKey,
   type DailyData, type DailyRow, type DayState,
 } from './attendanceApi';
-import { ClockCell, HalfTag, LateCell, StatePill, planFormProps } from './attendanceKit';
+import { AttModeTag, ClockCell, HalfTag, LateCell, StatePill, planFormProps } from './attendanceKit';
 import { BranchFilter, useBranchName, type BranchFilterValue } from '../branch/branchKit';
 import { ShiftChip, shiftTimeText } from './shiftKit';
 import AttendanceForm from './AttendanceForm';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 
-type Filter = 'all' | 'in' | 'late' | 'absent' | 'leave';
+type Filter = 'all' | 'in' | 'late' | 'absent' | 'leave' | 'exempt';
 const FILTERS: Record<Filter, DayState[]> = {
   all: [],
   in: ['present', 'late', 'offwork'],
   late: ['late'],
   absent: ['absent', 'pending'],
   leave: ['leave', 'unpaid'],
+  exempt: ['exempt'],
 };
 
 /**
@@ -83,12 +84,16 @@ const AttendanceDaily = () => {
   };
 
   const present = count('present', 'late', 'offwork');
+  // ຄົນທີ່ບໍ່ຕ້ອງສະແກນ ແລະ ບໍ່ໄດ້ສະແກນ — ບໍ່ນັບໃນອັດຕາມາວຽກ (ບໍ່ຮູ້ວ່າມາຫຼືບໍ່)
+  const exempt = count('exempt');
+  const expected = rows.length - exempt;
   const filters: { key: Filter; label: string; value: number }[] = [
     { key: 'all', label: 'all', value: rows.length },
     { key: 'in', label: 'attStatePresent', value: present },
     { key: 'late', label: 'attStateLate', value: count('late') },
     { key: 'absent', label: date === today ? 'attAbsentOrPending' : 'attStateAbsent', value: count('absent', 'pending') },
     { key: 'leave', label: 'attStateLeave', value: count('leave', 'unpaid') },
+    ...(exempt ? [{ key: 'exempt' as const, label: 'attStateExempt', value: exempt }] : []),
   ];
 
   return (
@@ -123,8 +128,11 @@ const AttendanceDaily = () => {
           <div className="acc-rp-kpis">
             <div className="acc-rp-kpi is-main">
               <small>{t('attStatePresent')}</small>
-              <b>{present} / {rows.length}</b>
-              <em>{rows.length ? Math.round((present / rows.length) * 100) : 0}%{data.use_shifts ? '' : ` · ${t('hrCompanyWorkStart')} ${data.work_start}`}</em>
+              <b>{present} / {expected}</b>
+              <em>
+                {expected ? Math.round((present / expected) * 100) : 0}%{data.use_shifts ? '' : ` · ${t('hrCompanyWorkStart')} ${data.work_start}`}
+                {exempt ? ` · ${exempt} ${t('attStateExempt')}` : ''}
+              </em>
             </div>
             <div className="acc-rp-kpi">
               <small>{t('attStateLate')}</small>
@@ -188,7 +196,7 @@ const AttendanceDaily = () => {
                             <span className="hr-person">
                               <HrAvatar url={r.employee.profile_url} name={r.employee.first_name} />
                               <span>
-                                <b>{fullName(r.employee)}</b>
+                                <b>{fullName(r.employee)}<AttModeTag mode={r.employee.attendance_mode} /></b>
                                 <small className="acc-gl-ref">
                                   {r.employee.emp_code}{r.employee.department ? ` · ${r.employee.department.depart_name}` : ''}
                                   {data.use_branches && branch === null && branchName(r.employee.branch_id) && <> · {branchName(r.employee.branch_id)}</>}
@@ -201,7 +209,7 @@ const AttendanceDaily = () => {
                           </td>
                           <td><ClockCell record={r.record} side="in" /></td>
                           <td><ClockCell record={r.record} side="out" /></td>
-                          <td><LateCell record={r.record} grace={data.grace} /></td>
+                          <td><LateCell record={r.record} grace={data.grace} exempt={r.employee.attendance_mode === ATT_NO_SCAN} /></td>
                           <td><StatePill state={r.state} /><HalfTag half={r.half} /></td>
                           <td className="att-note">{r.record?.note || <span className="acc-gl-ref">—</span>}</td>
                           <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>

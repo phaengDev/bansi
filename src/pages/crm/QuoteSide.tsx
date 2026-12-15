@@ -11,7 +11,7 @@ import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
 import type { TaskPerson } from '../hr/task/taskApi';
 import {
   ACTIVITY_KINDS, DOC_TYPES, OUTCOMES, QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_ON_HOLD, QUOTE_STATUSES, QUOTE_WON, isOpenQuote, personName,
-  quoteIdOf, quoteMoney, type Quote, type QuoteActivity,
+  authorOf, quoteIdOf, quoteMoney, type Quote, type QuoteActivity,
 } from './crmApi';
 import { FollowUpBadge } from './crmKit';
 import FollowUpForm from './FollowUpForm';
@@ -54,7 +54,7 @@ const ActivityItem = ({ a, onEdit, onDelete }: { a: QuoteActivity; onEdit?: () =
           )}
         </header>
         <small className="crm-act-meta">
-          {moment(a.happened_at).format('DD/MM/YYYY HH:mm')}{a.user?.user_name ? ` · ${a.user.user_name}` : ''}
+          {moment(a.happened_at).format('DD/MM/YYYY HH:mm')}{authorOf(a) ? ` · ${authorOf(a)}` : ''}
           {edited && <span className="crm-act-edited" title={edited.format('DD/MM/YYYY HH:mm')}> · {t('crmEdited')}</span>}
         </small>
         {a.note && <p>{a.note}</p>}

@@ -89,6 +89,9 @@ export type QuoteActivity = {
   next_follow_up: string | null;
   user_id: number | null;
   user?: { user_uuid: number; user_name: string; employee_id: number | null } | null;
+  /** ພະນັກງານທີ່ບັນທຶກຈາກ app (ບໍ່ມີບັນຊີເວັບ = user ເປັນ null) */
+  employee_id?: number | null;
+  employee?: { _uuid: number; first_name: string; last_name: string | null } | null;
   createdAt?: string;
   /** ຕ່າງຈາກ createdAt = ຜູ້ບັນທຶກແກ້ໄຂພາຍຫຼັງ */
   updatedAt?: string;
@@ -208,3 +211,7 @@ export const useQuoteRequests = (onOpen: (id: number) => void) => {
     };
   }, []);
 };
+
+/** ຜູ້ບັນທຶກການຕິດຕາມ: ບັນຊີເວັບ ຫຼື ພະນັກງານທີ່ບັນທຶກຈາກ app ພະນັກງານ */
+export const authorOf = (a: Pick<QuoteActivity, 'user' | 'employee'>) =>
+  a.user?.user_name || [a.employee?.first_name, a.employee?.last_name].filter(Boolean).join(' ');

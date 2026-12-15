@@ -9,6 +9,7 @@ import { exportExcel, exportFromTemplate } from '../../../utils/exportHelpers';
 import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
 import { minutesText, periodLabel } from '../attendance/attendanceApi';
+import { AttModeTag } from '../attendance/attendanceKit';
 import {
   lineAdditions,
   DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
@@ -421,7 +422,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                     return (
                       <tr key={l._uuid} className="is-click" onClick={() => (draft && canEdit ? setEditing(l) : setSlip(l))}>
                         <td>
-                          <b>{l.employee_name}</b>
+                          <b>{l.employee_name}<AttModeTag mode={l.attendance_mode} compact /></b>
                           <small className="acc-gl-ref">
                             {l.emp_code}{l.department_name ? ` · ${l.department_name}` : ''}
                             {manual && <> · <i className="fa-solid fa-hand" title={t('payHasManual')} /></>}

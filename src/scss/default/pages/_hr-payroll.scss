@@ -33,6 +33,7 @@
   &.is-offwork { --att-ink: #08735f; --att-soft: #d9f3ec; }
   &.is-off { --att-ink: #9aa7b3; --att-soft: #f3f5f7; }
   &.is-pending { --att-ink: #5b6f80; --att-soft: #fff; }
+  &.is-exempt { --att-ink: #3d5a80; --att-soft: #e8eef6; }
   &.is-future,
   &.is-none { --att-ink: #c3ccd4; --att-soft: transparent; }
 }
@@ -271,7 +272,29 @@
   .is-late b { color: #a8620a; }
   .is-absent b { color: #c4343a; }
   .is-leave b { color: #1d7fc4; }
+  .is-exempt b { color: #3d5a80; }
 }
+
+// ປ້າຍຮູບແບບການເຂົ້າວຽກຂ້າງຊື່ (ບໍ່ຕ້ອງສະແກນ / ບໍ່ຫັກເງິນ) — AttModeTag
+.att-mode-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  i { font-size: 9.5px; }
+  &.is-noscan { color: #3d5a80; background: #e8eef6; }
+  &.is-nodeduct { color: #8a5300; background: #fff4dc; }
+  &.is-compact { margin-left: 4px; padding: 0 5px; }
+}
+.att-mode-empty small { display: block; max-width: 460px; margin: 6px auto 0; font-size: 12px; }
 
 .att-days {
   td { vertical-align: middle; }

@@ -10,7 +10,7 @@ import {
   DAY_STATES, HALF_LABELS, minutesText, periodLabel, usePostData,
   type AttendanceEmployee, type DayState, type MonthlyData,
 } from './attendanceApi';
-import { CycleChip, MonthStepper, StateLegend } from './attendanceKit';
+import { AttModeTag, CycleChip, MonthStepper, StateLegend } from './attendanceKit';
 import AttendanceEmployeeDrawer from './AttendanceEmployeeDrawer';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
@@ -44,7 +44,10 @@ const AttendanceMonthly = () => {
   const sum = (pick: (s: MonthlyData['data'][number]['stats']) => number) => shown.reduce((n, r) => n + pick(r.stats), 0);
 
   const workdays = data?.days.filter((d) => d.workday).length ?? 0;
-  const expected = sum((s) => s.employed_days - s.pending_days - s.leave_days - s.unpaid_days);
+  // ມື້ທີ່ບໍ່ໄດ້ສະແກນຂອງຄົນທີ່ບໍ່ຕ້ອງສະແກນ ບໍ່ນັບໃນອັດຕາມາວຽກ
+  const expected = sum((s) => s.employed_days - s.pending_days - s.leave_days - s.unpaid_days - (s.exempt_days ?? 0));
+  const hasExempt = rows.some((r) => r.states.includes('exempt'));
+  const legend: DayState[] = hasExempt ? [...LEGEND, 'exempt'] : LEGEND;
   const present = sum((s) => s.present_days);
 
   const exportRows = () => {
@@ -62,6 +65,7 @@ const AttendanceMonthly = () => {
       [t('attLateMinutes')]: r.stats.late_minutes,
       [t('attEarlyMinutes')]: r.stats.early_minutes,
       [t('attAbsentDays')]: r.stats.absent_days,
+      ...(hasExempt ? { [t('attExemptDays')]: r.stats.exempt_days ?? 0 } : {}),
       [t('attLeaveDays')]: r.stats.leave_days,
       [t('attUnpaidDays')]: r.stats.unpaid_days,
       [t('attOffworkDays')]: r.stats.offday_work_days,
@@ -114,7 +118,7 @@ const AttendanceMonthly = () => {
             </div>
           </div>
 
-          <StateLegend states={LEGEND} half />
+          <StateLegend states={legend} half />
 
           {!shown.length ? (
             <div className="acc-class-empty"><i className="fa-solid fa-table-cells" /><p>{t('noData')}</p></div>
@@ -146,7 +150,7 @@ const AttendanceMonthly = () => {
                           <button type="button" className="hr-person" onClick={() => setViewing({ employee: r.employee })}>
                             <HrAvatar url={r.employee.profile_url} name={r.employee.first_name} size="sm" />
                             <span>
-                              <b>{fullName(r.employee)}</b>
+                              <b>{fullName(r.employee)}<AttModeTag mode={r.employee.attendance_mode} compact /></b>
                               <small className="acc-gl-ref">{r.employee.emp_code}</small>
                             </span>
                           </button>

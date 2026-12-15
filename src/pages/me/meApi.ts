@@ -15,7 +15,8 @@ import type { LeaveFile } from '../hr/attendance/LeaveFiles';
 
 /** GET /attendance/me?month=YYYY-MM */
 export type MyAttendanceData = {
-  employee: EmployeeRef;
+  /** attendance_mode = ຮູບແບບການເຂົ້າວຽກທີ່ HR ຕັ້ງ (ATT_*) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  employee: EmployeeRef & { attendance_mode?: number };
   company: {
     name_la: string;
     name_en: string | null;

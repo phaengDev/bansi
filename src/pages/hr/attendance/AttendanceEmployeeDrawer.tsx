@@ -7,9 +7,9 @@ import { canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
-import { dayLabel, editableState, periodLabel, usePostData, type AttendanceEmployee, type EmployeeMonthData } from './attendanceApi';
+import { ATT_NO_SCAN, dayLabel, editableState, periodLabel, usePostData, type AttendanceEmployee, type EmployeeMonthData } from './attendanceApi';
 import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
-import { AttendanceDayTable, AttendanceSummary, planFormProps } from './attendanceKit';
+import { AttModeTag, AttendanceDayTable, AttendanceSummary, planFormProps } from './attendanceKit';
 import AttendanceForm from './AttendanceForm';
 
 type Day = EmployeeMonthData['days'][number];
@@ -61,7 +61,7 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
         <div className="acc-stmt-head">
           <HrAvatar url={employee.profile_url} name={employee.first_name} />
           <span className="acc-stmt-title">
-            <Drawer.Title>{fullName(employee)}</Drawer.Title>
+            <Drawer.Title>{fullName(employee)}<AttModeTag mode={employee.attendance_mode} /></Drawer.Title>
             <small>
               {employee.emp_code}{employee.department ? ` · ${employee.department.depart_name}` : ''} · {periodLabel(period)}
               {data?.start && data.end && !isCalendarCycle({ start: data.start, end: data.end }) && ` (${cycleText({ start: data.start, end: data.end })})`}
@@ -77,7 +77,7 @@ const AttendanceEmployeeDrawer = ({ employee, period, focusDate, onClose, onChan
             {data.locked && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLocked')}</p>}
             {!data.locked && data.days.some((d) => d.locked) && <p className="acc-bg-note is-warn"><i className="fa-solid fa-lock" /> {t('attLockedPartial')}</p>}
             <AttendanceSummary summary={s} />
-            <AttendanceDayTable days={data.days} grace={data.grace} focusDate={focusDate} focusRef={focusRef}
+            <AttendanceDayTable days={data.days} grace={data.grace} exempt={employee.attendance_mode === ATT_NO_SCAN} focusDate={focusDate} focusRef={focusRef}
               onRowClick={(day) => (dayOpen(day) && editableState(day.state) ? () => setEditing(day) : null)}
               actions={(day) => (
                 <>

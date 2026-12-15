@@ -209,6 +209,8 @@ export const ATTENDANCE_MENU: SidebarPopupGroup[] = [
     items: [
       { key: 'holidays', icon: 'fa-solid fa-umbrella-beach', label: 'attHolidays' },
       { key: 'leaveTypes', icon: 'fa-solid fa-plane-departure', label: 'lvTypes' },
+      // ຍົກເວັ້ນລາຍຄົນ — ຫົວໜ້າ/ຜູ້ບໍລິຫານທີ່ບໍ່ຕ້ອງສະແກນ ຫຼື ບໍ່ຫັກເງິນຂາດ/ຊ້າ (HR ເລືອກເອງ)
+      { key: 'attendanceModes', icon: 'fa-solid fa-user-tie', label: 'amPage' },
     ],
   },
 ];

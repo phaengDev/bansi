@@ -4,7 +4,7 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import {
-  DAY_STATES, HALF_LABELS, minutesText, toPeriod, weekdayKey,
+  ATT_MODES, DAY_STATES, HALF_LABELS, minutesText, toPeriod, weekdayKey,
   type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type HalfRef, type MonthStats,
 } from './attendanceApi';
 
@@ -53,15 +53,30 @@ export const ClockCell = ({ record, side }: { record: AttendanceRecord | null; s
 };
 
 /** ມາຊ້າ / ອອກກ່ອນ (ສະເພາະທີ່ເກີນນາທີຜ່ອນຜັນ) */
-export const LateCell = ({ record, grace }: { record: AttendanceRecord | null; grace: number }) => {
+/** exempt = ຄົນທີ່ບໍ່ຕ້ອງສະແກນ — ມາຊ້າ / ອອກກ່ອນ ບໍ່ນັບ (ບໍ່ສະແດງ) */
+export const LateCell = ({ record, grace, exempt }: { record: AttendanceRecord | null; grace: number; exempt?: boolean }) => {
   const t = useT();
-  const late = record && record.late_minutes > grace ? record.late_minutes : 0;
-  const early = record && record.early_minutes > grace ? record.early_minutes : 0;
+  const late = !exempt && record && record.late_minutes > grace ? record.late_minutes : 0;
+  const early = !exempt && record && record.early_minutes > grace ? record.early_minutes : 0;
   if (!late && !early) return <span className="acc-gl-ref">—</span>;
   return (
     <span className="att-late">
       {!!late && <em className="is-late"><i className="fa-solid fa-person-running" /> {minutesText(late, t)}</em>}
       {!!early && <em className="is-early"><i className="fa-solid fa-door-open" /> {minutesText(early, t)}</em>}
+    </span>
+  );
+};
+
+/**
+ * ປ້າຍຮູບແບບການເຂົ້າວຽກຂ້າງຊື່ — ສະເພາະຄົນທີ່ HR ຍົກເວັ້ນ (ບໍ່ຕ້ອງສະແກນ / ສະແກນແຕ່ບໍ່ຫັກເງິນ); compact = ໄອຄອນຢ່າງດຽວ (ຕາລາງເດືອນ)
+ */
+export const AttModeTag = ({ mode, compact }: { mode?: number | null; compact?: boolean }) => {
+  const t = useT();
+  const meta = mode ? ATT_MODES[mode] : null;
+  if (!meta) return null;
+  return (
+    <span className={`att-mode-tag ${meta.tone}${compact ? ' is-compact' : ''}`} title={`${t(meta.label)} — ${t(meta.hint)}`}>
+      <i className={`fa-solid ${meta.icon}`} />{!compact && ` ${t(meta.label)}`}
     </span>
   );
 };
@@ -134,7 +149,9 @@ export const AttendanceSummary = ({ summary }: { summary: MonthStats }) => {
     <div className="att-summary">
       <span><b>{s.present_days}</b><small>{t('attPresentDays')}</small></span>
       <span className="is-late"><b>{s.late_days}</b><small>{t('attLateDays')} · {minutesText(s.late_minutes + s.early_minutes, t)}</small></span>
-      <span className="is-absent"><b>{s.absent_days}</b><small>{t('attAbsentDays')}</small></span>
+      {s.exempt_days
+        ? <span className="is-exempt"><b>{s.exempt_days}</b><small>{t('attExemptDays')}</small></span>
+        : <span className="is-absent"><b>{s.absent_days}</b><small>{t('attAbsentDays')}</small></span>}
       <span className="is-leave"><b>{s.leave_days + s.unpaid_days}</b><small>{t('attLeaveDays')}{s.unpaid_days ? ` · ${s.unpaid_days} ${t('attStateUnpaid')}` : ''}</small></span>
       <span><b>{s.employed_days}/{s.workdays}</b><small>{t('attWorkdays')}</small></span>
     </div>
@@ -154,9 +171,11 @@ export type AttendanceDay = DayInfo & {
  * ທຸກມື້ຂອງເດືອນ: ວັນທີ (+ ວັນພັກ / ມື້ຂອງອາທິດ), ສະຖານະ (+ ໝາຍເຫດ), ເຂົ້າ, ອອກ, ມາຊ້າ/ອອກກ່ອນ.
  * actions = ຖັນສຸດທ້າຍຂອງແຖວ (ເຊັ່ນ ແກ້ໄຂ / ແຈ້ງລືມສະແກນ); onRowClick = ກົດທັງແຖວ (null = ກົດບໍ່ໄດ້)
  */
-export const AttendanceDayTable = ({ days, grace, focusDate, focusRef, onRowClick, actions }: {
+export const AttendanceDayTable = ({ days, grace, exempt, focusDate, focusRef, onRowClick, actions }: {
   days: AttendanceDay[];
   grace: number;
+  /** ຄົນທີ່ບໍ່ຕ້ອງສະແກນ — ບໍ່ສະແດງມາຊ້າ / ອອກກ່ອນ */
+  exempt?: boolean;
   focusDate?: string;
   focusRef?: Ref<HTMLTableRowElement>;
   onRowClick?: (day: AttendanceDay) => (() => void) | null;
@@ -195,7 +214,7 @@ export const AttendanceDayTable = ({ days, grace, focusDate, focusRef, onRowClic
               </td>
               <td><ClockCell record={day.record} side="in" /></td>
               <td><ClockCell record={day.record} side="out" /></td>
-              <td><LateCell record={day.record} grace={grace} /></td>
+              <td><LateCell record={day.record} grace={grace} exempt={exempt} /></td>
               {actions && <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>{actions(day)}</td>}
             </tr>
           );
