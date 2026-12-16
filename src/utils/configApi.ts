@@ -50,6 +50,7 @@ const withAuth = (config?: AxiosRequestConfig): AxiosRequestConfig => {
  * ມີຜົນກັບທຸກບ່ອນທີ່ສະແດງຕົວເລກຜ່ານ formatNumber / formatDecimal / numeral; ຊ່ອງປ້ອນຕົວເລກ (InputNumber) ຄືເກົ່າ.
  * ຈື່ໄວ້ໃນ localStorage ໃຫ້ໂຫຼດໜ້າໃໝ່ແລ້ວໃຊ້ທັນທີ ກ່ອນດຶງຕັ້ງຄ່າຈາກ api
  */
+
 export type NumberStyle = 1 | 2;
 const NUMBER_STYLE_KEY = 'numberFormat';
 numeral.register('locale', 'lo-dot', {
@@ -73,6 +74,7 @@ const storedNumberStyle = (): NumberStyle => {
         return 1;
     }
 };
+
 applyNumberStyle(storedNumberStyle());
 
 /** ຟໍແມັດຕົວເລກ:  1,000,000 */

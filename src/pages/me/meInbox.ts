@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { CONFIG, getApi } from '../../utils/configApi';
 import type { ApprovalKind, MyApprovals, MyNotification, MyNotificationData } from './meApi';
 import { refreshAccountingPending } from '../account/accountingPending';
+import { goToLogin } from '../../utils/session';
 
 /**
  * ກ່ອງຂອງຂ້ອຍ — ຄຳຂໍທີ່ລໍຂ້ອຍອະນຸມັດ (GET /approve/me) ແລະ ແຈ້ງເຕືອນ (GET /notification/me).
@@ -94,6 +95,7 @@ const connect = async () => {
       headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
       signal: controller.signal,
     });
+    if (res.status === 401) return goToLogin();
     if (res.status >= 400 && res.status < 500) return;
     if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
     backoff = 10_000;

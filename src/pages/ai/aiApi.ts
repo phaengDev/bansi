@@ -1,6 +1,7 @@
 import { CONFIG, getApi, getToken, postApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { notifyDataChanged, type DataKind } from '../../utils/hook/useDataChanged';
+import { goToLogin } from '../../utils/session';
 
 /**
  * ຜູ້ຊ່ວຍ AI ຂອງໜ້າເວັບ — GET /ai/status (ເປີດໃຊ້ບໍ, ຖາມໄດ້ອີກຈັກເທື່ອ) ແລະ POST /ai/chat (ຄຳຕອບເປັນສາຍ NDJSON).
@@ -225,6 +226,10 @@ export const askAi = async (
     body: JSON.stringify({ messages, lang }),
     signal,
   });
+  if (res.status === 401) {
+    goToLogin();
+    throw new AiError('');
+  }
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => null);
     throw new AiError(String(data?.message ?? `HTTP ${res.status}`));

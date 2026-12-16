@@ -16,7 +16,7 @@ import {
  * ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ (GET /ai/status). ໃສ່ເທື່ອດຽວໃນ Shell
  */
 
-const SIZE = 52;
+const SIZE = 56;
 const EDGE = 8;
 const GAP = 12;
 const POS_KEY = 'ai-bubble-pos';
@@ -28,6 +28,8 @@ const PANEL_H = 720;
 const LARGE_W = 1040;
 const TASKBAR_H = 56;
 const LARGE_KEY = 'ai-panel-large';
+/** ເຄີຍເປີດຜູ້ຊ່ວຍ AI ແລ້ວ — ກ່ອນນັ້ນປ້າຍ "ຖາມຜູ້ຊ່ວຍ AI" ຂຶ້ນຂ້າງປຸ່ມຕະຫຼອດ, ຫຼັງຈາກນັ້ນຂຶ້ນສະເພາະຕອນເອົາເມົາຊີ້ */
+const USED_KEY = 'ai-used';
 /** ລາກເກີນນີ້ (px) = ຍ້າຍ, ບໍ່ແມ່ນກົດ */
 const DRAG_THRESHOLD = 4;
 
@@ -66,13 +68,15 @@ const panelBox = (pos: Pos, large: boolean) => {
   };
 };
 
-const readLarge = () => {
+const readFlag = (key: string) => {
   try {
-    return localStorage.getItem(LARGE_KEY) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 };
+
+const readLarge = () => readFlag(LARGE_KEY);
 
 /** ເປີດເບິ່ງລາຍການທີ່ບັນທຶກແລ້ວ */
 const VIEW_PAGE: Record<AiAction['kind'], [string, string]> = {
@@ -124,6 +128,8 @@ const AiAssistant: React.FC = () => {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [large, setLarge] = useState(readLarge);
+  const [used, setUsed] = useState(() => readFlag(USED_KEY));
+  const [hover, setHover] = useState(false);
   const [pos, setPos] = useState<Pos>(readPos);
   const [messages, setMessages] = useState<AiMessage[]>(loadHistory);
   const [input, setInput] = useState('');
@@ -156,6 +162,14 @@ const AiAssistant: React.FC = () => {
 
   useEffect(() => {
     if (!open) return;
+    if (!used) {
+      setUsed(true);
+      try {
+        localStorage.setItem(USED_KEY, '1');
+      } catch {
+        /* ບໍ່ເປັນຫຍັງ */
+      }
+    }
     refreshStatus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
     const onKey = (event: KeyboardEvent) => {
@@ -285,6 +299,8 @@ const AiAssistant: React.FC = () => {
   if (!status?.enabled) return null;
 
   const box = open ? panelBox(pos, large) : null;
+  /** ປ້າຍຢູ່ຂ້າງທີ່ມີບ່ອນຫວ່າງ: ປຸ່ມຢູ່ເຄິ່ງຂວາຂອງຈໍ = ປ້າຍຢູ່ຊ້າຍ */
+  const hintOnLeft = window.innerWidth - pos.r - SIZE / 2 > window.innerWidth / 2;
   const left = status.left;
   const userName = localStorage.getItem('user_name')?.trim();
   const greeting = t('aiGreeting').replace('{name}', userName ? ` ${userName}` : '');
@@ -303,14 +319,39 @@ const AiAssistant: React.FC = () => {
         onClick={(event) => {
           if (event.detail === 0) setOpen((o) => !o);
         }}
+        onPointerEnter={() => setHover(true)}
+        onPointerLeave={() => setHover(false)}
       >
-        {open ? <i className="fa-solid fa-xmark" aria-hidden="true" /> : <AiIcon size={27} />}
+        {open ? (
+          <i className="fa-solid fa-xmark" aria-hidden="true" />
+        ) : (
+          <>
+            {/* ຂອບສີໝູນອ້ອມ + ແສງວິ່ງຜ່ານໄອຄອນ + ດາວກະພິບ — ໃຫ້ຮູ້ວ່າເປັນ AI */}
+            <span className="ai-bubble-ring" aria-hidden="true" />
+            <AiIcon size={SIZE} />
+            <span className="ai-bubble-shine" aria-hidden="true" />
+            <span className="ai-bubble-spark is-a" aria-hidden="true" />
+            <span className="ai-bubble-spark is-b" aria-hidden="true" />
+          </>
+        )}
       </button>
+      {!open && (!used || hover) && (
+        <span
+          className={`ai-bubble-hint ${hintOnLeft ? 'is-left' : 'is-right'}`}
+          style={{
+            bottom: pos.b + SIZE / 2,
+            ...(hintOnLeft ? { right: pos.r + SIZE + 14 } : { left: window.innerWidth - pos.r + 14 }),
+          }}
+          aria-hidden="true"
+        >
+          <i className="fa-solid fa-wand-magic-sparkles" /> {t('aiHint')}
+        </span>
+      )}
 
       {box && (
         <section className={`ai-panel${large ? ' is-large' : ''}`} style={box} role="dialog" aria-label={t('aiTitle')}>
           <header className="ai-panel-head" {...headerDrag}>
-            <span className="ai-panel-icon"><AiIcon size={20} /></span>
+            <span className="ai-panel-icon"><AiIcon size={34} /></span>
             <span className="ai-panel-title">
               <strong>{t('aiTitle')}</strong>
               <small>{t('aiSubtitle')}</small>

@@ -5343,6 +5343,7 @@ export const laoDict = {
   aiRetry: { la: 'ຖາມໃໝ່', en: 'Ask again', cn: '重新提问' },
   aiDisclaimer: { la: 'AI ອາດຜິດພາດໄດ້ — ກວດຕົວເລກສຳຄັນກັບລາຍງານອີກຄັ້ງ', en: 'AI can make mistakes — check important figures in the reports', cn: 'AI 可能出错——重要数字请以报表为准' },
   aiNetworkError: { la: 'ເຊື່ອມຕໍ່ບໍ່ໄດ້ — ກວດອິນເຕີເນັດ ແລ້ວລອງໃໝ່', en: 'Could not connect — check the internet and try again', cn: '无法连接——请检查网络后重试' },
+  aiHint: { la: 'ຖາມຜູ້ຊ່ວຍ AI ໄດ້ເລີຍ', en: 'Ask the AI assistant', cn: '问问 AI 助手' },
   aiEnlarge: { la: 'ຂະຫຍາຍກ່ອງ', en: 'Enlarge', cn: '放大' },
   aiShrink: { la: 'ຫຍໍ້ກ່ອງ', en: 'Make smaller', cn: '缩小' },
   aiOpened: { la: 'ເປີດ: {s}', en: 'Opened: {s}', cn: '已打开：{s}' },
