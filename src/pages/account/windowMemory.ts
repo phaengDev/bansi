@@ -75,10 +75,11 @@ const OPEN_EVENT = 'window-open-request';
 
 /**
  * ເປີດໜ້າຕ່າງ `windowId` (ເປີດຢູ່ແລ້ວ = ຂຶ້ນມາໜ້າ) ແລ້ວໄປທີ່ໜ້າ `key` ຂອງແຖບຊ້າຍ — ໃຊ້ຂ້າມໜ້າຕ່າງ
- * (ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ). Shell ເປີດໃຫ້ (ສະເພາະເມນູທີ່ຜູ້ໃຊ້ມີສິດ)
+ * (ເຊັ່ນ ກະເຮັດວຽກ → ຕາຕະລາງກະ). Shell ເປີດໃຫ້ (ສະເພາະເມນູທີ່ຜູ້ໃຊ້ມີສິດ).
+ * railId = id ຂອງ useRailKey ເມື່ອບໍ່ຄືກັບ id ຂອງໜ້າຕ່າງ (ເຊັ່ນ financialStatements → "statements")
  */
-export const openWindowPage = (windowId: string, key: string) => {
-  requestRailKey(windowId, key);
+export const openWindowPage = (windowId: string, key: string, railId = windowId) => {
+  requestRailKey(railId, key);
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: windowId }));
 };
 

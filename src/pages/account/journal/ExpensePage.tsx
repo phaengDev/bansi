@@ -14,6 +14,7 @@ import { RecurringForm } from './RecurringExpensePage';
 import { DailyChart, DayHead, MonthSwitch } from './JournalParts';
 import { TRANSFER, formatQty } from './journalKit';
 import { SearchBox } from '../setting/settingKit';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 type StatusFilter = 'all' | 'active' | 'cancelled';
 type Summary = { currency: string; genus: string | null; total: number; tax: number; count: number };
@@ -84,6 +85,8 @@ const ExpensePage = ({ startNew = false }: { startNew?: boolean }) => {
     fetchData();
     fetchAccounts();
   };
+  // ຜູ້ຊ່ວຍ AI ບັນທຶກລາຍຈ່າຍ = ໂຫຼດຄືນ
+  useDataChanged('expense', reload);
 
   const cancelExpense = (row: Expense) =>
     Notific.confirm(`${t('expenseCancelConfirm')} (${row.number})`, async () => {

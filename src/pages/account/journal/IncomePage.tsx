@@ -12,6 +12,7 @@ import IncomeForm, { TRANSFER, incomeDateOf, type Income } from './IncomeForm';
 import IncomeDetail from './IncomeDetail';
 import { DailyChart, DayHead, MonthSwitch } from './JournalParts';
 import { SearchBox } from '../setting/settingKit';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 type StatusFilter = 'all' | 'active' | 'cancelled';
 type Summary = { currency: string; genus: string | null; total: number; tax: number; count: number };
@@ -80,6 +81,8 @@ const IncomePage = ({ startNew = false }: { startNew?: boolean }) => {
     fetchData();
     fetchAccounts();
   };
+  // ຜູ້ຊ່ວຍ AI ບັນທຶກລາຍຮັບ = ໂຫຼດຄືນ
+  useDataChanged('income', reload);
 
   const cancelIncome = (row: Income) =>
     Notific.confirm(`${t('incomeCancelConfirm')} (${row.number})`, async () => {

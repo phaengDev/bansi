@@ -19,6 +19,7 @@ import { toneStyle, useLogoTones } from './logoTone';
 import { CASH_CLASS_CODE } from '../journal/journalKit';
 import { SearchBox } from '../setting/settingKit';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 /** ວິທີສະແດງ: ບັດ (ລາກຈັດລຽງໄດ້), ພາບລວມ (ຕາຕະລາງເຫັນທຸກບັນຊີ), ກຣາບ (ແຕ່ລະສະກຸນ ແຕ່ລະທະນາຄານ) */
@@ -167,6 +168,9 @@ const TreasuryAccountPage = () => {
     fetchTypes();
     fetchData();
   }, []);
+
+  // ຜູ້ຊ່ວຍ AI ບັນທຶກລາຍຮັບ / ລາຍຈ່າຍ / ໂອນເງິນ = ຍອດປ່ຽນ
+  useDataChanged('treasury', fetchData);
 
   /** ລຳດັບບັດຂອງກຸ່ມ (ປະເພດບັນຊີ) ທັງໝົດ — ລວມບັດທີ່ຖືກກັ່ນອອກ */
   const groupIds = (list: TreasuryAccount[], typeId: number) => list.filter((r) => r.type_treasuryid === typeId).map((r) => r._uuid);

@@ -13,6 +13,7 @@ import { MY_WINDOWS, useMyPageRequest } from '../me/meNav';
 import MySpaceTray from '../me/MySpaceTray';
 import { useCreditAppRequest } from '../credit/creditNav';
 import QuoteHost from '../crm/QuoteHost';
+import AiAssistant from '../ai/AiAssistant';
 import MenuUnlockModal from './MenuUnlockModal';
 import { PlanBadge } from './PlanSummary';
 import MenuContextMenu from './MenuContextMenu';
@@ -510,6 +511,9 @@ const AccountShell: React.FC = () => {
 
       {/* ຜູ້ຕິດຕາມເອກະສານ CRM ທີ່ບໍ່ມີເມນູໃບສະເໜີລາຄາ — ກົດແຈ້ງເຕືອນແລ້ວເປີດເອກະສານໃນໜ້າຕ່າງຂອງມັນເອງ */}
       {menusLoaded && !menuOf('crmQuotes') && <QuoteHost desktopRef={desktopRef} labels={windowLabels} />}
+
+      {/* ຜູ້ຊ່ວຍ AI — ປຸ່ມລອຍທີ່ລາກຍ້າຍໄດ້ (ຖາມວິທີໃຊ້ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ); ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ */}
+      <AiAssistant />
 
       {unlocking && menuOf(unlocking) && (
         <MenuUnlockModal

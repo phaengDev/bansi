@@ -1,0 +1,531 @@
+// ຜູ້ຊ່ວຍ AI ຂອງ desktop (src/pages/ai/AiAssistant.tsx) — ປຸ່ມມົນລອຍທີ່ລາກຍ້າຍໄດ້ + ກ່ອງຖາມ-ຕອບ.
+// ສີຫົວກ່ອງໃຊ້ຕົວແປດຽວກັບແຖບຫົວໜ້າຕ່າງ (--app-chrome-*) — ປ່ຽນຕາມພາບພື້ນຫຼັງຂອງ desktop.
+// ຢູ່ເທິງໜ້າຕ່າງ (z 12–20), ລຸ່ມ taskbar popup (40)
+
+.ai-bubble {
+  position: fixed;
+  z-index: 35;
+  display: grid;
+  padding: 0;
+  place-items: center;
+  color: #fff;
+  font-size: 19px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #1ed0ef, #0783cf 62%, #0b4f9c);
+  box-shadow:
+    0 10px 26px rgba(0, 32, 92, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+
+  &:hover { transform: translateY(-1px) scale(1.04); box-shadow: 0 14px 32px rgba(0, 32, 92, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+  &:active { cursor: grabbing; }
+  &:focus-visible { outline: 3px solid rgba(30, 208, 239, 0.6); outline-offset: 3px; }
+  &.is-open { background: linear-gradient(145deg, #3b5f86, #1d3a5f); }
+
+  // ກຳລັງຕອບ (ປິດກ່ອງໄວ້) — ວົງໝູນອ້ອມປຸ່ມ
+  &.is-busy::after {
+    position: absolute;
+    inset: -4px;
+    content: '';
+    border: 2px solid transparent;
+    border-top-color: #1ed0ef;
+    border-radius: 50%;
+    animation: ai-spin 900ms linear infinite;
+  }
+
+  > i, > svg { pointer-events: none; }
+  > svg { filter: drop-shadow(0 1px 1px rgba(0, 30, 80, 0.35)); }
+}
+
+.ai-panel {
+  position: fixed;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #24364a;
+  border: 1px solid rgba(219, 238, 250, 0.82);
+  border-radius: 14px;
+  background: #f4f8fb;
+  box-shadow:
+    0 30px 80px rgba(0, 15, 52, 0.45),
+    0 8px 24px rgba(0, 27, 76, 0.24);
+  animation: ai-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  // ຂະຫຍາຍ — ຂໍ້ຄວາມກວ້າງສຸດ ~860px ຢູ່ກາງ ອ່ານງ່າຍ
+  &.is-large {
+    .ai-panel-body { padding: 18px max(18px, calc((100% - 860px) / 2)) 12px; }
+    .ai-panel-foot { padding-inline: max(14px, calc((100% - 860px) / 2)); }
+    .ai-msg.is-ai { width: 100%; max-width: 100%; }
+  }
+}
+
+.ai-panel-head {
+  display: flex;
+  min-height: 52px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  color: #eaf7ff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(90deg, var(--app-chrome-start, rgba(5, 49, 100, 0.96)), var(--app-chrome-end, rgba(8, 99, 166, 0.92))),
+    var(--app-chrome-base, rgba(8, 46, 91, 0.95));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:active { cursor: grabbing; }
+
+  > button {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    place-items: center;
+    padding: 0;
+    color: #eaf7ff;
+    font-size: 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}
+
+.ai-panel-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1ed0ef, #0783cf);
+  box-shadow: 0 4px 10px rgba(0, 22, 72, 0.28);
+}
+
+.ai-panel-title {
+  display: grid;
+  min-width: 0;
+  margin-inline-end: auto;
+  line-height: 1.3;
+
+  strong { font-size: 14.5px; font-weight: 700; }
+  small { overflow: hidden; color: rgba(229, 244, 255, 0.72); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.ai-panel-body {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 14px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+// ---- ຂໍ້ຄວາມ
+.ai-msg {
+  max-width: 92%;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  p { margin: 0; }
+
+  &.is-user {
+    align-self: flex-end;
+    padding: 9px 13px;
+    color: #fff;
+    border-radius: 14px 14px 4px 14px;
+    background: linear-gradient(145deg, #0e8fd6, #0b62b6);
+    box-shadow: 0 4px 12px rgba(11, 98, 182, 0.22);
+    white-space: pre-wrap;
+  }
+
+  &.is-ai {
+    align-self: flex-start;
+    width: 92%;
+    padding: 10px 13px 8px;
+    border: 1px solid #e0eaf2;
+    border-radius: 14px 14px 14px 4px;
+    background: #fff;
+    box-shadow: 0 3px 10px rgba(16, 42, 74, 0.06);
+  }
+
+  // ຄຳທັກທາຍ — ກວ້າງຕາມຂໍ້ຄວາມ
+  &.is-greeting { width: auto; padding-bottom: 10px; }
+
+  &.is-error {
+    color: #9b2c2c;
+    border-color: #f3caca;
+    background: #fff6f6;
+  }
+}
+
+.ai-msg-steps {
+  display: block;
+  margin-top: 8px;
+  color: #8496a7;
+  font-size: 11px;
+  line-height: 1.5;
+
+  i { margin-inline-end: 3px; font-size: 10px; }
+}
+
+.ai-msg-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+
+  button {
+    padding: 2px 8px;
+    color: #6a7d8f;
+    font-size: 11.5px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+
+    i { margin-inline-end: 3px; }
+    &:hover:not(:disabled) { color: #0b62b6; background: #eef5fb; }
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.ai-typing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 4px;
+  color: #6a7d8f;
+  font-size: 12.5px;
+}
+
+.ai-dots {
+  display: inline-flex;
+  gap: 4px;
+
+  i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0e8fd6;
+    animation: ai-dot 1.1s ease-in-out infinite;
+
+    &:nth-child(2) { animation-delay: 0.15s; }
+    &:nth-child(3) { animation-delay: 0.3s; }
+  }
+}
+
+// ---- Markdown ຂອງຄຳຕອບ
+.ai-md {
+  > * + * { margin-top: 8px; }
+
+  h4 {
+    margin: 12px 0 4px;
+    color: #0b3f74;
+    font-size: 14px;
+    font-weight: 700;
+
+    &:first-child { margin-top: 0; }
+    &.is-h1, &.is-h2 { font-size: 14.5px; }
+  }
+
+  ul, ol { margin-bottom: 0; padding-inline-start: 20px; }
+  li + li { margin-top: 3px; }
+  strong { color: #0b3f74; font-weight: 700; }
+
+  code {
+    padding: 1px 5px;
+    font-size: 12px;
+    border-radius: 5px;
+    background: #eef3f8;
+  }
+}
+
+.ai-md-table {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e0eaf2;
+  border-radius: 9px;
+
+  table { width: 100%; font-size: 13px; border-collapse: collapse; }
+  // ຂໍ້ຄວາມຕັດແຖວໄດ້ — ຕົວເລກຢູ່ແຖວດຽວ ບໍ່ໃຫ້ຖັນຍອດເງິນຫຼົ່ນອອກນອກກ່ອງ
+  th, td { padding: 6px 9px; text-align: start; vertical-align: top; border-bottom: 1px solid #edf2f7; overflow-wrap: normal; }
+  th { color: #445a70; font-weight: 700; white-space: nowrap; background: #f3f8fc; }
+  td.is-num { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+}
+
+// ---- ໜ້າຕ່າງທີ່ AI ເປີດໃຫ້ (ກົດເພື່ອເປີດອີກ)
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ai-chip {
+  padding: 4px 10px;
+  color: #0b62b6;
+  font-size: 12px;
+  border: 1px solid #cfe3f3;
+  border-radius: 999px;
+  background: #f1f8fe;
+  cursor: pointer;
+
+  i { margin-inline-end: 4px; font-size: 10.5px; }
+  &:hover { border-color: #8cc4ec; background: #e4f2fc; }
+}
+
+// ---- ບັດລາຍການທີ່ AI ກະກຽມ (ລໍຖ້າຜູ້ໃຊ້ກົດບັນທຶກ)
+.ai-card {
+  --ai-card-tone: #0e8fd6;
+  --ai-card-soft: #eaf5fd;
+  margin-top: 10px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid #d9e6f0;
+  border-inline-start: 4px solid var(--ai-card-tone);
+  border-radius: 11px;
+  background: #fbfdff;
+
+  &.is-income { --ai-card-tone: #12a26b; --ai-card-soft: #e8f8f0; }
+  &.is-expense { --ai-card-tone: #e0663c; --ai-card-soft: #fdf0ea; }
+  &.is-transfer { --ai-card-tone: #6a5bd6; --ai-card-soft: #efedfc; }
+  &.is-cancelled { opacity: 0.62; }
+}
+
+.ai-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--ai-card-soft);
+
+  strong { margin-inline-end: auto; color: #1d3550; font-size: 13.5px; }
+}
+
+.ai-card-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: #fff;
+  font-size: 11px;
+  border-radius: 7px;
+  background: var(--ai-card-tone);
+}
+
+.ai-card-badge {
+  padding: 1px 8px;
+  color: var(--ai-card-tone);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #fff;
+
+  .is-done & { color: #fff; border-color: #12a26b; background: #12a26b; }
+}
+
+.ai-card-lines {
+  display: grid;
+  margin: 0;
+  padding: 8px 12px 4px;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(96px, 34%) 1fr;
+    gap: 10px;
+    padding: 3px 0;
+  }
+
+  dt { color: #6a7d8f; font-weight: 400; }
+  dd { margin: 0; color: #24364a; font-weight: 500; overflow-wrap: anywhere; }
+}
+
+.ai-card-items {
+  margin: 2px 12px 4px;
+  padding: 6px 10px;
+  list-style: none;
+  border-radius: 8px;
+  background: #f3f7fb;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 0;
+
+    span:first-child { min-width: 0; color: #24364a; overflow-wrap: anywhere; }
+    span:last-child { flex: 0 0 auto; color: #445a70; font-variant-numeric: tabular-nums; }
+  }
+}
+
+.ai-card-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 12px 0;
+  padding: 7px 0 8px;
+  border-top: 1px dashed #d5e2ee;
+
+  span { color: #6a7d8f; }
+  strong { color: var(--ai-card-tone); font-size: 16px; font-variant-numeric: tabular-nums; }
+}
+
+.ai-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid #e8eff5;
+  background: #fff;
+
+  > small { flex: 1 1 180px; min-width: 0; color: #7a8c9d; font-size: 11.5px; line-height: 1.45; }
+}
+
+.ai-card-state {
+  i { margin-inline-end: 4px; }
+  &.is-ok { color: #12865a !important; font-weight: 600; }
+  &.is-bad { color: #b83a3a !important; }
+}
+
+.ai-card-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-inline-start: auto;
+
+  button {
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+
+    i { margin-inline-end: 4px; }
+  }
+
+  .is-ghost {
+    color: #445a70;
+    border: 1px solid #d5e2ee;
+    background: #fff;
+
+    &:hover { border-color: #b4c8da; background: #f4f8fb; }
+  }
+
+  .is-primary {
+    color: #fff;
+    border: 1px solid transparent;
+    background: linear-gradient(145deg, #0e8fd6, #0b62b6);
+    box-shadow: 0 3px 8px rgba(11, 98, 182, 0.25);
+
+    &:hover { filter: brightness(1.06); }
+  }
+}
+
+// ---- ຊ່ອງພິມ
+.ai-panel-foot {
+  flex: 0 0 auto;
+  padding: 10px 12px 8px;
+  border-top: 1px solid #e3ecf3;
+  background: #fff;
+}
+
+.ai-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid #d5e2ee;
+  border-radius: 13px;
+  background: #f8fbfd;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+
+  &:focus-within { border-color: #6fb8e8; box-shadow: 0 0 0 3px rgba(14, 143, 214, 0.12); background: #fff; }
+
+  textarea {
+    min-height: 24px;
+    max-height: 120px;
+    flex: 1 1 auto;
+    margin: 4px 0;
+    padding: 0;
+    color: #24364a;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.55;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    resize: none;
+  }
+
+  button {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    place-items: center;
+    padding: 0;
+    color: #fff;
+    font-size: 13px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #0e8fd6, #0b62b6);
+    cursor: pointer;
+
+    &:disabled { color: #9fb3c5; background: #e6eef5; cursor: default; }
+    &.is-stop { background: #3b5f86; }
+  }
+}
+
+.ai-foot-note {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  color: #8496a7;
+  font-size: 10.5px;
+  line-height: 1.4;
+
+  span:first-child { flex: 0 0 auto; }
+  span:last-child { min-width: 0; text-align: end; }
+  .is-low { color: #c0392b; font-weight: 600; }
+}
+
+@keyframes ai-open {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ai-dot {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+@keyframes ai-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media print {
+  .ai-bubble, .ai-panel { display: none !important; }
+}

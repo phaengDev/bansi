@@ -1,0 +1,434 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLanguage, useT } from '../../context/LanguageContext';
+import { openWindowPage } from '../account/windowMemory';
+import AiActionCard from './AiActionCard';
+import AiIcon from './AiIcon';
+import AiMarkdown from './AiMarkdown';
+import {
+  AiError, actionOf, askAi, fetchAiStatus, historyToSend, loadHistory, saveAction, saveHistory,
+  type AiAction, type AiMessage, type AiStatus,
+} from './aiApi';
+
+/**
+ * ຜູ້ຊ່ວຍ AI ຂອງ desktop — ປຸ່ມມົນລອຍ (ລາກໄປວາງບ່ອນໃດກໍ່ໄດ້, ຈື່ຕຳແໜ່ງ) + ກ່ອງຖາມ-ຕອບ ທີ່ເປີດຂ້າງປຸ່ມ (ຂະຫຍາຍໄດ້).
+ * ຖາມວິທີໃຊ້ລະບົບ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ (ສະເພາະເມນູທີ່ມີສິດ — ກວດຢູ່ api-bansi /ai/chat), ສັ່ງເປີດໜ້າຕ່າງ,
+ * ແລະ ໃຫ້ກະກຽມ ລາຍຮັບ / ລາຍຈ່າຍ / ໂອນເງິນ ເປັນບັດ — ບັນທຶກແທ້ເມື່ອຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ.
+ * ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ (GET /ai/status). ໃສ່ເທື່ອດຽວໃນ Shell
+ */
+
+const SIZE = 52;
+const EDGE = 8;
+const GAP = 12;
+const POS_KEY = 'ai-bubble-pos';
+/** ຂ້າງເທິງ taskbar (56px) ມຸມຂວາລຸ່ມ */
+const DEFAULT_POS = { r: 22, b: 74 };
+const PANEL_W = 520;
+const PANEL_H = 720;
+/** ຂະຫຍາຍ: ກວ້າງສຸດ ແລະ ສູງເຕັມຈໍເໜືອ taskbar */
+const LARGE_W = 1040;
+const TASKBAR_H = 56;
+const LARGE_KEY = 'ai-panel-large';
+/** ລາກເກີນນີ້ (px) = ຍ້າຍ, ບໍ່ແມ່ນກົດ */
+const DRAG_THRESHOLD = 4;
+
+type Pos = { r: number; b: number };
+
+const clamp = (pos: Pos): Pos => ({
+  r: Math.min(Math.max(pos.r, EDGE), Math.max(EDGE, window.innerWidth - SIZE - EDGE)),
+  b: Math.min(Math.max(pos.b, EDGE), Math.max(EDGE, window.innerHeight - SIZE - EDGE)),
+});
+
+const readPos = (): Pos => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    if (Number.isFinite(raw?.r) && Number.isFinite(raw?.b)) return clamp(raw);
+  } catch {
+    /* ຄ່າເສຍ */
+  }
+  return clamp(DEFAULT_POS);
+};
+
+/** ກ່ອງເປີດທາງທີ່ມີບ່ອນຫວ່າງ: ປຸ່ມຢູ່ເຄິ່ງຂວາ = ຊິດຂວາຂອງປຸ່ມ, ເຄິ່ງລຸ່ມ = ຢູ່ເທິງປຸ່ມ */
+const panelBox = (pos: Pos, large: boolean) => {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const width = Math.min(large ? LARGE_W : PANEL_W, W - EDGE * 2);
+  const height = large ? Math.max(320, H - TASKBAR_H - EDGE * 2) : Math.min(PANEL_H, H - EDGE * 2);
+  const left = W - pos.r - SIZE;
+  const top = H - pos.b - SIZE;
+  const x = left + SIZE / 2 > W / 2 ? left + SIZE - width : left;
+  const y = top + SIZE / 2 > H / 2 ? top - GAP - height : top + SIZE + GAP;
+  return {
+    width,
+    height,
+    left: Math.min(Math.max(x, EDGE), W - width - EDGE),
+    top: Math.min(Math.max(y, EDGE), H - height - EDGE),
+  };
+};
+
+const readLarge = () => {
+  try {
+    return localStorage.getItem(LARGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** ເປີດເບິ່ງລາຍການທີ່ບັນທຶກແລ້ວ */
+const VIEW_PAGE: Record<AiAction['kind'], [string, string]> = {
+  income: ['journal', 'income'],
+  expense: ['journal', 'expense'],
+  transfer: ['cashBank', ''],
+};
+
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** ລາກດ້ວຍ pointer — ສົ່ງ onTap ເມື່ອບໍ່ໄດ້ລາກ */
+const useDrag = (pos: Pos, setPos: (pos: Pos) => void, onTap?: () => void) => {
+  const start = useRef<{ x: number; y: number; pos: Pos; moved: boolean } | null>(null);
+  const onPointerDown = (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    // ປຸ່ມໃນຫົວກ່ອງ (ໃໝ່ / ປິດ) ບໍ່ແມ່ນບ່ອນລາກ
+    if ((event.target as HTMLElement).closest('[data-no-drag]')) return;
+    start.current = { x: event.clientX, y: event.clientY, pos, moved: false };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  };
+  const onPointerMove = (event: React.PointerEvent) => {
+    const s = start.current;
+    if (!s) return;
+    const dx = event.clientX - s.x;
+    const dy = event.clientY - s.y;
+    if (!s.moved && Math.abs(dx) + Math.abs(dy) < DRAG_THRESHOLD) return;
+    s.moved = true;
+    setPos(clamp({ r: s.pos.r - dx, b: s.pos.b - dy }));
+  };
+  const onPointerUp = (event: React.PointerEvent) => {
+    const s = start.current;
+    start.current = null;
+    if (!s) return;
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    if (s.moved) {
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify(clamp({ r: s.pos.r - (event.clientX - s.x), b: s.pos.b - (event.clientY - s.y) })));
+      } catch {
+        /* ບໍ່ເປັນຫຍັງ */
+      }
+    } else onTap?.();
+  };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: () => (start.current = null) };
+};
+
+const AiAssistant: React.FC = () => {
+  const t = useT();
+  const { lang } = useLanguage();
+  const [status, setStatus] = useState<AiStatus | null>(null);
+  const [open, setOpen] = useState(false);
+  const [large, setLarge] = useState(readLarge);
+  const [pos, setPos] = useState<Pos>(readPos);
+  const [messages, setMessages] = useState<AiMessage[]>(loadHistory);
+  const [input, setInput] = useState('');
+  const [copied, setCopied] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const stick = useRef(true);
+  const busy = messages.some((m) => m.pending);
+
+  const refreshStatus = useCallback(() => {
+    fetchAiStatus().then(setStatus).catch(() => setStatus((s) => s ?? { enabled: false, limit: 0, left: 0 }));
+  }, []);
+
+  useEffect(refreshStatus, [refreshStatus]);
+
+  // ໜ້າຈໍປ່ຽນຂະໜາດ = ດຶງປຸ່ມກັບເຂົ້າໃນຈໍ
+  useEffect(() => {
+    const onResize = () => setPos((p) => clamp(p));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!busy) saveHistory(messages);
+  }, [messages, busy]);
+
+  // ປິດ desktop / ອອກຈາກລະບົບ ຂະນະກຳລັງຕອບ = ຢຸດ
+  useEffect(() => () => abort.current?.abort(), []);
+
+  useEffect(() => {
+    if (!open) return;
+    refreshStatus();
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, refreshStatus]);
+
+  // ເລື່ອນລົງລຸ່ມສຸດເມື່ອມີຂໍ້ຄວາມໃໝ່ (ຖ້າຜູ້ໃຊ້ບໍ່ໄດ້ເລື່ອນຂຶ້ນໄປອ່ານເບື້ອງເທິງ)
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list && stick.current) list.scrollTop = list.scrollHeight;
+  }, [messages, open]);
+
+  // ຊ່ອງພິມສູງຕາມຂໍ້ຄວາມ (ສູງສຸດ ~5 ແຖວ)
+  useLayoutEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 120)}px`;
+  }, [input, open]);
+
+  const update = (id: string, change: (m: AiMessage) => AiMessage) => setMessages((list) => list.map((m) => (m.id === id ? change(m) : m)));
+
+  /** base = ບົດສົນທະນາກ່ອນຄຳຖາມນີ້ (ຖາມໃໝ່ = ບໍ່ມີຄຳຖາມ / ຄຳຕອບທີ່ຜິດພາດ) */
+  const send = async (text: string, base: AiMessage[] = messages) => {
+    const question = text.trim();
+    if (!question || busy) return;
+    const user: AiMessage = { id: newId(), role: 'user', content: question };
+    const reply: AiMessage = { id: newId(), role: 'assistant', content: '', pending: true, steps: [] };
+    const history = historyToSend([...base, user]);
+    setMessages([...base, user, reply]);
+    setInput('');
+    stick.current = true;
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      await askAi(history, lang, (event) => {
+        if (event.type === 'step') update(reply.id, (m) => ({ ...m, steps: [...(m.steps ?? []).filter((s) => s !== event.label), event.label] }));
+        else if (event.type === 'text') update(reply.id, (m) => ({ ...m, content: m.content + event.delta }));
+        else if (event.type === 'reset') update(reply.id, (m) => ({ ...m, content: '' }));
+        else if (event.type === 'open') {
+          openWindowPage(event.window, event.tab, event.rail);
+          // ກ່ອງໃຫຍ່ບັງໜ້າຕ່າງທີ່ເປີດ — ຫຍໍ້ລົງ (ບໍ່ຈື່)
+          setLarge(false);
+          const opened = { window: event.window, rail: event.rail, tab: event.tab, label: event.label };
+          update(reply.id, (m) => ({ ...m, opened: [...(m.opened ?? []), opened] }));
+        } else if (event.type === 'action') {
+          const action = actionOf({ ...(event.action as object), status: 'pending' });
+          if (action) update(reply.id, (m) => ({ ...m, actions: [...(m.actions ?? []), action] }));
+        }
+        else if (event.type === 'reply') {
+          update(reply.id, (m) => ({ ...m, content: event.reply, pending: false }));
+          setStatus((s) => (s ? { ...s, left: event.left } : s));
+        } else if (event.type === 'error') update(reply.id, (m) => ({ ...m, content: event.message, pending: false, error: true }));
+      }, controller.signal);
+      // ສາຍຂາດກ່ອນຄຳຕອບສຸດທ້າຍ
+      update(reply.id, (m) => (m.pending ? { ...m, pending: false, error: !m.content, content: m.content || t('aiNetworkError') } : m));
+    } catch (error) {
+      const message = controller.signal.aborted ? t('aiStopped') : error instanceof AiError ? error.message : t('aiNetworkError');
+      update(reply.id, (m) => ({ ...m, pending: false, error: !controller.signal.aborted || !m.content, content: m.content && controller.signal.aborted ? m.content : message }));
+    } finally {
+      if (abort.current === controller) abort.current = null;
+    }
+  };
+
+  const stop = () => abort.current?.abort();
+
+  const setAction = (messageId: string, actionId: string, change: Partial<AiAction>) =>
+    update(messageId, (m) => ({ ...m, actions: m.actions?.map((a) => (a.id === actionId ? { ...a, ...change } : a)) }));
+
+  /** ຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ — ສົ່ງດ້ວຍ token ຂອງຜູ້ໃຊ້ (server ກວດສິດ / ຍອດເງິນ / ງວດ ອີກເທື່ອ) */
+  const confirmAction = async (messageId: string, action: AiAction) => {
+    setAction(messageId, action.id, { status: 'saving', message: undefined });
+    try {
+      const number = await saveAction(action);
+      setAction(messageId, action.id, { status: 'done', number });
+    } catch (error) {
+      setAction(messageId, action.id, { status: 'error', message: error instanceof AiError ? error.message : t('aiNetworkError') });
+    }
+  };
+
+  const viewAction = (action: AiAction) => {
+    const [windowId, tab] = VIEW_PAGE[action.kind];
+    setLarge(false);
+    openWindowPage(windowId, tab);
+  };
+
+  const toggleLarge = () =>
+    setLarge((value) => {
+      try {
+        localStorage.setItem(LARGE_KEY, value ? '0' : '1');
+      } catch {
+        /* ບໍ່ເປັນຫຍັງ */
+      }
+      return !value;
+    });
+
+  const newChat = () => {
+    abort.current?.abort();
+    setMessages([]);
+    setInput('');
+    inputRef.current?.focus();
+  };
+
+  /** ຖາມຄຳຖາມກ່ອນຄຳຕອບທີ່ຜິດພາດອີກເທື່ອ (ເອົາຄູ່ເກົ່າອອກ) */
+  const retry = (index: number) => {
+    const question = messages[index - 1];
+    if (question?.role !== 'user') return;
+    send(question.content, messages.filter((_, i) => i !== index && i !== index - 1));
+  };
+
+  const copy = (message: AiMessage) => {
+    navigator.clipboard?.writeText(message.content).then(() => {
+      setCopied(message.id);
+      window.setTimeout(() => setCopied((id) => (id === message.id ? null : id)), 1500);
+    }).catch(() => undefined);
+  };
+
+  const bubbleDrag = useDrag(pos, setPos, () => setOpen((o) => !o));
+  const headerDrag = useDrag(pos, setPos);
+
+  if (!status?.enabled) return null;
+
+  const box = open ? panelBox(pos, large) : null;
+  const left = status.left;
+  const userName = localStorage.getItem('user_name')?.trim();
+  const greeting = t('aiGreeting').replace('{name}', userName ? ` ${userName}` : '');
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`ai-bubble${open ? ' is-open' : ''}${busy ? ' is-busy' : ''}`}
+        style={{ right: pos.r, bottom: pos.b, width: SIZE, height: SIZE }}
+        title={t('aiOpen')}
+        aria-label={t('aiOpen')}
+        aria-expanded={open}
+        {...bubbleDrag}
+        // ກົດດ້ວຍແປ້ນພິມ (Enter / Space) — ເມົາ / ນິ້ວ ໃຊ້ pointer ຂອງ useDrag
+        onClick={(event) => {
+          if (event.detail === 0) setOpen((o) => !o);
+        }}
+      >
+        {open ? <i className="fa-solid fa-xmark" aria-hidden="true" /> : <AiIcon size={27} />}
+      </button>
+
+      {box && (
+        <section className={`ai-panel${large ? ' is-large' : ''}`} style={box} role="dialog" aria-label={t('aiTitle')}>
+          <header className="ai-panel-head" {...headerDrag}>
+            <span className="ai-panel-icon"><AiIcon size={20} /></span>
+            <span className="ai-panel-title">
+              <strong>{t('aiTitle')}</strong>
+              <small>{t('aiSubtitle')}</small>
+            </span>
+            <button type="button" data-no-drag onClick={newChat} disabled={!messages.length} title={t('aiNewChat')} aria-label={t('aiNewChat')}>
+              <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+            </button>
+            <button type="button" data-no-drag onClick={toggleLarge} title={t(large ? 'aiShrink' : 'aiEnlarge')} aria-label={t(large ? 'aiShrink' : 'aiEnlarge')}>
+              <i className={`fa-solid ${large ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center'}`} aria-hidden="true" />
+            </button>
+            <button type="button" data-no-drag onClick={() => setOpen(false)} title={t('close')} aria-label={t('close')}>
+              <i className="fa-solid fa-xmark" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div
+            className="ai-panel-body"
+            ref={listRef}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            }}
+          >
+            {/* ຄຳທັກທາຍ — ຂໍ້ຄວາມທຳອິດຂອງ AI ໃນທຸກບົດສົນທະນາ (ບໍ່ເກັບ ແລະ ບໍ່ສົ່ງໃຫ້ AI) */}
+            <div className="ai-msg is-ai is-greeting"><p>{greeting}</p></div>
+            {messages.map((m, index) =>
+              m.role === 'user' ? (
+                <div key={m.id} className="ai-msg is-user"><p>{m.content}</p></div>
+              ) : (
+                <div key={m.id} className={`ai-msg is-ai${m.error ? ' is-error' : ''}${m.pending ? ' is-pending' : ''}`}>
+                  {m.content ? (
+                    m.error ? <p>{m.content}</p> : <AiMarkdown text={m.content} />
+                  ) : m.pending ? (
+                    <div className="ai-typing">
+                      <span className="ai-dots" aria-hidden="true"><i /><i /><i /></span>
+                      {m.steps?.length ? t('aiReading').replace('{s}', m.steps[m.steps.length - 1]) : t('aiThinking')}
+                    </div>
+                  ) : null}
+                  {!!m.opened?.length && (
+                    <div className="ai-chips">
+                      {m.opened.map((o, i) => (
+                        <button key={`${o.window}-${i}`} type="button" className="ai-chip" onClick={() => openWindowPage(o.window, o.tab, o.rail)}>
+                          <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /> {t('aiOpened').replace('{s}', o.label)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {m.actions?.map((action) => (
+                    <AiActionCard
+                      key={action.id}
+                      action={action}
+                      onSave={() => confirmAction(m.id, action)}
+                      onCancel={() => setAction(m.id, action.id, { status: 'cancelled' })}
+                      onView={() => viewAction(action)}
+                    />
+                  ))}
+                  {!m.pending && !!m.steps?.length && !m.error && (
+                    <small className="ai-msg-steps"><i className="fa-solid fa-database" aria-hidden="true" /> {m.steps.join(' · ')}</small>
+                  )}
+                  {!m.pending && (
+                    <div className="ai-msg-tools">
+                      {m.error ? (
+                        <button type="button" onClick={() => retry(index)} disabled={busy}>
+                          <i className="fa-solid fa-rotate-right" aria-hidden="true" /> {t('aiRetry')}
+                        </button>
+                      ) : m.content ? (
+                        <button type="button" onClick={() => copy(m)}>
+                          <i className={`fa-solid ${copied === m.id ? 'fa-check' : 'fa-copy'}`} aria-hidden="true" /> {t(copied === m.id ? 'aiCopied' : 'aiCopy')}
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              ),
+            )}
+          </div>
+
+          <footer className="ai-panel-foot">
+            <form
+              className="ai-compose"
+              onSubmit={(event) => {
+                event.preventDefault();
+                send(input);
+              }}
+            >
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                maxLength={4000}
+                placeholder={t('aiPlaceholder')}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    send(input);
+                  }
+                }}
+              />
+              {busy ? (
+                <button type="button" className="is-stop" onClick={stop} title={t('aiStop')} aria-label={t('aiStop')}>
+                  <i className="fa-solid fa-stop" aria-hidden="true" />
+                </button>
+              ) : (
+                <button type="submit" disabled={!input.trim() || left <= 0} title={t('aiSend')} aria-label={t('aiSend')}>
+                  <i className="fa-solid fa-paper-plane" aria-hidden="true" />
+                </button>
+              )}
+            </form>
+            <small className="ai-foot-note">
+              <span className={left <= 5 ? 'is-low' : undefined}>{t('aiLeft').replace('{n}', String(left))}</span>
+              <span>{t('aiDisclaimer')}</span>
+            </small>
+          </footer>
+        </section>
+      )}
+    </>
+  );
+};
+
+export default AiAssistant;
