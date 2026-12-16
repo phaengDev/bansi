@@ -1,6 +1,7 @@
 // ຜູ້ຊ່ວຍ AI ຂອງ desktop (src/pages/ai/AiAssistant.tsx) — ປຸ່ມມົນລອຍທີ່ລາກຍ້າຍໄດ້ + ກ່ອງຖາມ-ຕອບ.
 // ສີຫົວກ່ອງໃຊ້ຕົວແປດຽວກັບແຖບຫົວໜ້າຕ່າງ (--app-chrome-*) — ປ່ຽນຕາມພາບພື້ນຫຼັງຂອງ desktop.
-// ຢູ່ເທິງໜ້າຕ່າງ (z 12–20), ລຸ່ມ taskbar popup (40)
+// ປຸ່ມລອຍ (35) ຢູ່ເທິງໜ້າຕ່າງ (z 12–19), ລຸ່ມ taskbar popup (40). ກ່ອງຖາມ-ຕອບຢູ່ໃນລຳດັບຊັ້ນດຽວກັບໜ້າຕ່າງ
+// (z ຕັ້ງໃນ AiAssistant ຈາກ components/Elements/windowStack.ts) — ກົດອັນໃດ ອັນນັ້ນຂຶ້ນທັບເທິງ
 
 .ai-bubble {
   position: fixed;
@@ -151,7 +152,6 @@
 
 .ai-panel {
   position: fixed;
-  z-index: 36;
   display: flex;
   flex-direction: column;
   overflow: hidden;

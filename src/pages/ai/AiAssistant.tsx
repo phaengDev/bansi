@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage, useT } from '../../context/LanguageContext';
 import { openWindowPage } from '../account/windowMemory';
+import { useStackLayer } from '../../components/Elements/windowStack';
 import AiActionCard from './AiActionCard';
 import AiIcon from './AiIcon';
 import AiMarkdown from './AiMarkdown';
@@ -55,7 +56,9 @@ const panelBox = (pos: Pos, large: boolean) => {
   const W = window.innerWidth;
   const H = window.innerHeight;
   const width = Math.min(large ? LARGE_W : PANEL_W, W - EDGE * 2);
-  const height = large ? Math.max(320, H - TASKBAR_H - EDGE * 2) : Math.min(PANEL_H, H - EDGE * 2);
+  // ກ່ອງຢູ່ໃນຊັ້ນດຽວກັບໜ້າຕ່າງ (ລຸ່ມ taskbar) — ບໍ່ໃຫ້ລົງໄປທັບ taskbar
+  const bottom = H - TASKBAR_H - EDGE;
+  const height = Math.max(320, large ? bottom - EDGE : Math.min(PANEL_H, bottom - EDGE));
   const left = W - pos.r - SIZE;
   const top = H - pos.b - SIZE;
   const x = left + SIZE / 2 > W / 2 ? left + SIZE - width : left;
@@ -64,7 +67,7 @@ const panelBox = (pos: Pos, large: boolean) => {
     width,
     height,
     left: Math.min(Math.max(x, EDGE), W - width - EDGE),
-    top: Math.min(Math.max(y, EDGE), H - height - EDGE),
+    top: Math.max(EDGE, Math.min(y, bottom - height)),
   };
 };
 
@@ -127,6 +130,12 @@ const AiAssistant: React.FC = () => {
   const { lang } = useLanguage();
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [open, setOpen] = useState(false);
+  // ກ່ອງຢູ່ໃນລຳດັບຊັ້ນດຽວກັບໜ້າຕ່າງ desktop: ກົດອັນໃດ ອັນນັ້ນຂຶ້ນທັບເທິງ
+  const { zIndex: panelZ, bringToFront: raisePanel, isFrontNow, front } = useStackLayer(open, true);
+  // ເປີດກ່ອງ = ຂຶ້ນທັບທຸກໜ້າຕ່າງ (ກ່ອນແຕ້ມ — ບໍ່ໃຫ້ເຫັນມັນຢູ່ລຸ່ມໜ້າຕ່າງແວບໜຶ່ງ)
+  useLayoutEffect(() => {
+    if (open) raisePanel();
+  }, [open, raisePanel]);
   const [large, setLarge] = useState(readLarge);
   const [used, setUsed] = useState(() => readFlag(USED_KEY));
   const [hover, setHover] = useState(false);
@@ -173,14 +182,15 @@ const AiAssistant: React.FC = () => {
     refreshStatus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      // ມີໜ້າຕ່າງທັບຢູ່ = Escape ເປັນຂອງໜ້າຕ່າງນັ້ນ
+      if (event.key === 'Escape' && isFrontNow()) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, refreshStatus]);
+  }, [open, refreshStatus, isFrontNow]);
 
   // ເລື່ອນລົງລຸ່ມສຸດເມື່ອມີຂໍ້ຄວາມໃໝ່ (ຖ້າຜູ້ໃຊ້ບໍ່ໄດ້ເລື່ອນຂຶ້ນໄປອ່ານເບື້ອງເທິງ)
   useLayoutEffect(() => {
@@ -293,12 +303,15 @@ const AiAssistant: React.FC = () => {
     }).catch(() => undefined);
   };
 
-  const bubbleDrag = useDrag(pos, setPos, () => setOpen((o) => !o));
+  /** ເປີດຢູ່ແຕ່ມີໜ້າຕ່າງທັບ = ດຶງກ່ອງຂຶ້ນເທິງ; ນອກນັ້ນ ເປີດ / ປິດ */
+  const onBubble = () => (open && !front ? raisePanel() : setOpen((o) => !o));
+  const bubbleDrag = useDrag(pos, setPos, onBubble);
   const headerDrag = useDrag(pos, setPos);
 
   if (!status?.enabled) return null;
 
   const box = open ? panelBox(pos, large) : null;
+  const showClose = open && front;
   /** ປ້າຍຢູ່ຂ້າງທີ່ມີບ່ອນຫວ່າງ: ປຸ່ມຢູ່ເຄິ່ງຂວາຂອງຈໍ = ປ້າຍຢູ່ຊ້າຍ */
   const hintOnLeft = window.innerWidth - pos.r - SIZE / 2 > window.innerWidth / 2;
   const left = status.left;
@@ -309,20 +322,21 @@ const AiAssistant: React.FC = () => {
     <>
       <button
         type="button"
-        className={`ai-bubble${open ? ' is-open' : ''}${busy ? ' is-busy' : ''}`}
-        style={{ right: pos.r, bottom: pos.b, width: SIZE, height: SIZE }}
+        className={`ai-bubble${showClose ? ' is-open' : ''}${busy ? ' is-busy' : ''}`}
+        // ກ່ອງຢູ່ເທິງສຸດ = ປຸ່ມຢູ່ຊັ້ນດຽວກັບກ່ອງ (ກ່ອງທັບປຸ່ມ); ມີໜ້າຕ່າງທັບກ່ອງ = ປຸ່ມຢູ່ເທິງໜ້າຕ່າງ ໃຫ້ກົດດຶງກ່ອງຄືນໄດ້
+        style={{ right: pos.r, bottom: pos.b, width: SIZE, height: SIZE, zIndex: showClose ? panelZ : undefined }}
         title={t('aiOpen')}
         aria-label={t('aiOpen')}
         aria-expanded={open}
         {...bubbleDrag}
         // ກົດດ້ວຍແປ້ນພິມ (Enter / Space) — ເມົາ / ນິ້ວ ໃຊ້ pointer ຂອງ useDrag
         onClick={(event) => {
-          if (event.detail === 0) setOpen((o) => !o);
+          if (event.detail === 0) onBubble();
         }}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
       >
-        {open ? (
+        {showClose ? (
           <i className="fa-solid fa-xmark" aria-hidden="true" />
         ) : (
           <>
@@ -349,7 +363,13 @@ const AiAssistant: React.FC = () => {
       )}
 
       {box && (
-        <section className={`ai-panel${large ? ' is-large' : ''}`} style={box} role="dialog" aria-label={t('aiTitle')}>
+        <section
+          className={`ai-panel${large ? ' is-large' : ''}`}
+          style={{ ...box, zIndex: panelZ }}
+          role="dialog"
+          aria-label={t('aiTitle')}
+          onPointerDown={raisePanel}
+        >
           <header className="ai-panel-head" {...headerDrag}>
             <span className="ai-panel-icon"><AiIcon size={34} /></span>
             <span className="ai-panel-title">

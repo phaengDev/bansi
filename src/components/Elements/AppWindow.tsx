@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStackLayer } from './windowStack';
 
 export type AppWindowLabels = {
   minimize: string;
@@ -78,42 +79,6 @@ type AppWindowProps = {
   children: React.ReactNode;
 };
 
-/**
- * Stacking order shared by every <AppWindow> on the page: clicking a window (or opening/restoring
- * one) moves it in front of the others, which is what lets two open windows be shuffled front-to-back.
- *
- * The band is deliberately bounded rather than an ever-climbing counter — anything the app layers
- * *above* its windows sits just overhead (on the Life desktop the Start menu is at 20 and the taskbar
- * at 30), so an unbounded counter would eventually push a window over the top of them.
- */
-const Z_BASE = 12;
-const Z_CEILING = 19;
-
-type StackEntry = { z: number; apply: (z: number) => void };
-
-const windowStack = new Set<StackEntry>();
-
-/** Moves `entry` in front of every other mounted window, renumbering if the band would overflow. */
-const raiseToFront = (entry: StackEntry) => {
-  const others = [...windowStack].filter((item) => item !== entry);
-  const highest = others.reduce((max, item) => Math.max(max, item.z), Z_BASE);
-  if (entry.z > highest) return;
-
-  if (highest < Z_CEILING) {
-    entry.z = highest + 1;
-  } else {
-    // Squash everyone back down to the base, keeping the order they are already in.
-    others
-      .sort((a, b) => a.z - b.z)
-      .forEach((item, index) => {
-        item.z = Math.min(Z_BASE + index, Z_CEILING - 1);
-        item.apply(item.z);
-      });
-    entry.z = Z_CEILING;
-  }
-  entry.apply(entry.z);
-};
-
 const getInitialPosition = (width: number): Position => {
   if (typeof window === 'undefined') return { x: 260, y: 34 };
   const windowWidth = Math.min(width, window.innerWidth - 32);
@@ -176,21 +141,11 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(defaultMaximized);
   const [position, setPosition] = useState<Position>(() => getInitialPosition(width));
-  const [zIndex, setZIndex] = useState(Z_BASE);
-  const stackEntryRef = useRef<StackEntry>({ z: Z_BASE, apply: setZIndex });
+  // Shared with the other windows and the AI panel (./windowStack): the last one clicked is on top.
+  const { zIndex, bringToFront } = useStackLayer(open && !minimized);
   // null until the user drags a border — then it overrides the `width`/`height` props, and (like the
   // dragged position) sticks for the rest of the session so the window reopens the way they left it.
   const [size, setSize] = useState<Size | null>(null);
-
-  // Join the shared stack for as long as this window is mounted.
-  useEffect(() => {
-    const entry = stackEntryRef.current;
-    windowStack.add(entry);
-    return () => { windowStack.delete(entry); };
-  }, []);
-
-  /** Lift this window above the other open ones — no-op when it is already the front-most. */
-  const bringToFront = () => raiseToFront(stackEntryRef.current);
 
   // Mirrors how <Modal> starts fresh each time it opens: un-minimize on open, and reset
   // minimize/maximize back to `defaultMaximized` once fully closed so the next open starts fresh again.
@@ -204,7 +159,7 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
       setMaximized(defaultMaximized);
     }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, bringToFront]);
 
   useEffect(() => {
     onMinimizedChange?.(minimized);
@@ -216,7 +171,7 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
       bringToFront();
     },
     minimize: () => setMinimized(true),
-  }), []);
+  }), [bringToFront]);
 
   const getBounds = () => {
     const rect = desktopRef?.current?.getBoundingClientRect();
