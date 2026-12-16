@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAccountMenus, useMyEmployee } from '../account/accountMenus'
 import { planHas, useCompanyPlan } from '../account/companyPlan'
-import { useGetData } from '../hr/attendance/attendanceApi'
+import { useGetData, type Holiday } from '../hr/attendance/attendanceApi'
 import { TASK_DONE, type Task } from '../hr/task/taskApi'
 import { isPlanDone, type WorkPlan, type WorkPlanPage, type WorkPlanRange } from '../me/meApi'
 import { getApi, postApi } from '../../utils/configApi'
@@ -165,4 +165,29 @@ export const useCalendarTasks = (from: string, to: string) => {
   }, [rows, today])
 
   return { source, tasksOn, counts, loading, reload }
+}
+
+/**
+ * ວັນພັກທີ່ HR ບັນທຶກໄວ້ (GET /holiday/fetch, ທຸກບໍລິສັດ ບໍ່ຂຶ້ນກັບແພັກເກດ) ຂອງແຕ່ລະປີໃນຕາລາງ — ຖາມປີລະເທື່ອ ຕອນເປີດປະຕິທິນ.
+ * ຜົນ: ປີ → ລາຍການ; ບໍ່ມີ key = ກຳລັງໂຫຼດ, null = ໂຫຼດບໍ່ໄດ້ (ບໍ່ເດັ້ງແຈ້ງເຕືອນ ຄືວຽກມອບໝາຍ)
+ */
+export const useCalendarHolidays = (years: number[]) => {
+  const [byYear, setByYear] = useState<Record<number, Holiday[] | null>>({})
+  const asked = useRef(new Set<number>())
+  const key = [...new Set(years)].sort().join(',')
+
+  useEffect(() => {
+    key.split(',').map(Number).forEach((year) => {
+      if (asked.current.has(year)) return
+      asked.current.add(year)
+      getApi('/holiday/fetch', { params: { year } })
+        .then((res) => setByYear((prev) => ({ ...prev, [year]: res.data?.data ?? [] })))
+        .catch((error) => {
+          console.error(error)
+          setByYear((prev) => ({ ...prev, [year]: null }))
+        })
+    })
+  }, [key])
+
+  return byYear
 }

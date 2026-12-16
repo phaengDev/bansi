@@ -509,7 +509,7 @@ export const laoDict = {
   taskDone: { la: 'ສຳເລັດແລ້ວ', en: 'Done', cn: '已完成' },
   taskOverdue: { la: 'ເກີນກຳນົດ', en: 'Overdue', cn: '已逾期' },
   taskImportant: { la: 'ສຳຄັນ', en: 'Important', cn: '重要' },
-  taskNotImportant: { la: 'ບໍ່ສຳຄັນ', en: 'Not important', cn: '不重要' },
+  taskNotImportant: { la: 'ທົ່ວໄປ', en: 'General', cn: '一般' },
   taskUrgent: { la: 'ເລັ່ງດ່ວນ', en: 'Urgent', cn: '紧急' },
   taskNotUrgent: { la: 'ບໍ່ເລັ່ງດ່ວນ', en: 'Not urgent', cn: '不紧急' },
   taskQDoNow: { la: 'ເຮັດທັນທີ', en: 'Do it now', cn: '立即做' },

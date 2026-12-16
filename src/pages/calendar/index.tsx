@@ -7,9 +7,9 @@ import { PlanDetail, PlanForm } from '../me/MyWorkPlans'
 import { openMyPage } from '../me/meNav'
 import type { WorkPlan } from '../me/meApi'
 import type { Task } from '../hr/task/taskApi'
-import { getMarkersForYear, markerLabel } from './calendarMarkers'
+import { markerLabel, markersForYear, type CalendarMarker } from './calendarMarkers'
 import { getLaoLunarDate, type LaoLunarDate } from './laoLunarCalendar'
-import { useCalendarPlans, useCalendarTasks, type DayPlans, type DayTasks } from './calendarPlans'
+import { useCalendarHolidays, useCalendarPlans, useCalendarTasks, type DayPlans, type DayTasks } from './calendarPlans'
 import CalendarDayPlans from './CalendarDayPlans'
 import CalendarTaskModal from './CalendarTaskModal'
 
@@ -59,7 +59,7 @@ const gridRangeOf = (year: number, month: number) => {
 }
 
 const lunarDayText = (lunar: LaoLunarDate) => `${lunar.phase === 'waxing' ? 'ຂຶ້ນ' : 'ແຮມ'} ${lunar.phaseDay} ຄ່ຳ`
-const markersOn = (key: string) => getMarkersForYear(Number(key.slice(0, 4))).filter((marker) => marker.date === key)
+const NO_MARKERS: CalendarMarker[] = []
 
 const WanPhraIcon = ({ className }: { className?: string }) => (
   <img className={className} src="/assets/img/calendar/wan-phra-buddha.png" alt="" aria-hidden="true" />
@@ -110,14 +110,25 @@ const CalendarPage: React.FC = () => {
 
   const currentYear = visibleMonth.getFullYear()
   const currentMonth = visibleMonth.getMonth()
-  const markers = useMemo(() => getMarkersForYear(currentYear), [currentYear])
   const { from, to } = useMemo(() => gridRangeOf(currentYear, currentMonth), [currentYear, currentMonth])
+  // ຕາລາງອາດຂ້າມປີ (ທ້າຍທັນວາ / ຕົ້ນມັງກອນ) — ວັນພັກ HR ຂອງທຸກປີທີ່ເຫັນ
+  const gridYears = useMemo(() => [...new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])], [from, to])
+  const holidays = useCalendarHolidays(gridYears)
+  const markersByDay = useMemo(() => {
+    const days = new Map<string, CalendarMarker[]>()
+    for (const year of gridYears) {
+      for (const marker of markersForYear(year, holidays[year])) days.set(marker.date, [...(days.get(marker.date) ?? []), marker])
+    }
+    return days
+  }, [gridYears, holidays])
+  const markersOn = (key: string) => markersByDay.get(key) ?? NO_MARKERS
   const plans = useCalendarPlans(from, to)
   const tasks = useCalendarTasks(from, to)
   const todayKey = plans.today ?? toDateKey(today)
 
   const selectedDateValue = dateFromKey(selectedDate)
-  const monthMarkers = markers.filter((marker) => Number(marker.date.slice(5, 7)) === currentMonth + 1)
+  const monthKey = `${currentYear}-${pad(currentMonth + 1)}`
+  const monthMarkers = [...markersByDay.entries()].filter(([key]) => key.startsWith(monthKey)).flatMap(([, list]) => list)
   // ເດືອນລາວທີ່ຢູ່ໃນເດືອນນີ້ (ເຊັ່ນ ດ. 12 – ດ. 1)
   const lunarMonths = [
     getLaoLunarDate(visibleMonth).monthLabel,
@@ -198,6 +209,7 @@ const CalendarPage: React.FC = () => {
     return [
       date.getDay() === 0 || date.getDay() === 6 ? 'rsuite-calendar-weekend' : '',
       markersOn(key).some((marker) => marker.type === 'official') ? 'rsuite-calendar-official' : '',
+      markersOn(key).some((marker) => marker.type === 'company') ? 'rsuite-calendar-company' : '',
       getLaoLunarDate(date).isWanPhra ? 'rsuite-calendar-wan-phra' : '',
       busy ? 'rsuite-calendar-has-work' : '',
     ].filter(Boolean).join(' ') || undefined
@@ -297,6 +309,7 @@ const CalendarPage: React.FC = () => {
         <footer className="calendar-legend">
           <span><WanPhraIcon className="wan-phra-legend-icon" /> ວັນພຣະ/ວັນສິນ</span>
           <span><i className="official" /> ວັນພັກທາງການ</span>
+          <span><i className="company" /> ວັນພັກບໍ່ເປັນທາງການ</span>
           <span><i className="important" /> ວັນສຳຄັນ</span>
           <span><i className="festival" /> ວັນບຸນປະເພນີ</span>
           {plans.linked && (
@@ -335,7 +348,7 @@ const CalendarPage: React.FC = () => {
                 </button>
               ))}
             </div>
-          ) : <p className="empty-month-marker">ເດືອນນີ້ບໍ່ມີວັນພັກທາງການທີ່ກຳນົດໄວ້</p>}
+          ) : <p className="empty-month-marker">ເດືອນນີ້ບໍ່ມີວັນພັກ ຫຼື ວັນສຳຄັນ</p>}
         </div>
       </section>
 

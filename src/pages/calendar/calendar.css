@@ -7,6 +7,7 @@
   --calendar-ink-soft: #6a7d77;
   --calendar-green: #164f43;
   --calendar-red: #b83236;
+  --calendar-company: #7c4dbe;
   --calendar-gold: #d6a64a;
   --calendar-line: #e6ebe8;
   --calendar-plan: #2f7fb5;
@@ -201,7 +202,9 @@
   background: var(--calendar-red);
   box-shadow: 0 3px 8px rgba(184, 50, 54, .25);
 }
-.work-rsuite-calendar .rsuite-calendar-official::after { position: absolute; z-index: 2; top: 0; right: 0; width: 0; height: 0; border-top: 10px solid var(--calendar-red); border-left: 10px solid transparent; content: ''; }
+.work-rsuite-calendar .rsuite-calendar-official::after,
+.work-rsuite-calendar .rsuite-calendar-company::after { position: absolute; z-index: 2; top: 0; right: 0; width: 0; height: 0; border-top: 10px solid var(--calendar-red); border-left: 10px solid transparent; content: ''; }
+.work-rsuite-calendar .rsuite-calendar-company:not(.rsuite-calendar-official)::after { border-top-color: var(--calendar-company); }
 .work-rsuite-calendar .rsuite-calendar-wan-phra .rs-calendar-table-cell-content { background-image: linear-gradient(150deg, rgba(214, 166, 74, .09), transparent 55%); }
 .day-content { display: contents; }
 .day-badges { display: flex; flex-wrap: wrap; grid-row: 1; grid-column: 2; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; padding-top: 3px; }
@@ -266,6 +269,7 @@
   white-space: nowrap;
 }
 .day-marker.official { color: #9f292d; background: #fae9e9; }
+.day-marker.company { color: #6a3fae; background: #f1eafd; }
 .day-marker.important { color: #77540f; background: #fff3d6; }
 .day-marker.festival { color: #24614f; background: #e2f2ea; }
 .day-marker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -276,6 +280,7 @@
 .calendar-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .calendar-legend i { width: 8px; height: 8px; border-radius: 2px; }
 .calendar-legend i.official { background: var(--calendar-red); }
+.calendar-legend i.company { background: var(--calendar-company); }
 .calendar-legend i.important { background: var(--calendar-gold); }
 .calendar-legend i.festival { background: #4a997d; }
 .calendar-legend .day-plan-badge,
@@ -328,6 +333,7 @@
 .month-marker-list button.is-active { border-color: var(--calendar-green); box-shadow: inset 0 0 0 1px var(--calendar-green); }
 .marker-date { display: grid; width: 32px; height: 32px; color: #fff; border-radius: 8px; font: 800 13px/1 'Open Sans', sans-serif; place-items: center; }
 .marker-date.official { background: var(--calendar-red); }
+.marker-date.company { background: var(--calendar-company); }
 .marker-date.important { color: #6c4e13; background: #efd081; }
 .marker-date.festival { background: #4a8f77; }
 .month-marker-list button > span:nth-child(2) { min-width: 0; }
