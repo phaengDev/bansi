@@ -1,6 +1,6 @@
 import { deleteApi, postApi, putApi } from '../../../utils/configApi';
 import type { EmployeeRef } from '../hrApi';
-import type { PayrollAccount } from './payrollApi';
+import type { PayCurrency, PayrollAccount } from './payrollApi';
 
 /**
  * ເງິນເບີກລ່ວງໜ້າ — api-bansi: /advance/*. ລໍຖ້າອະນຸມັດ → ອະນຸມັດ (ລໍຖ້າຈ່າຍ) → ຈ່າຍແລ້ວ (ເງິນອອກ + ລົງບັນຊີ, ຫັກຄືນຈາກເງິນເດືອນ) → ຄືນຄົບ
@@ -48,6 +48,8 @@ export type RepaymentRow = AdvanceRepayment & {
   recorded_by: string | null;
   confirmed_by: string | null;
   confirmedAt: string | null;
+  /** ສະກຸນຂອງເງິນເບີກ */
+  currency?: PayCurrency;
 };
 
 export type SalaryAdvance = {
@@ -68,6 +70,8 @@ export type SalaryAdvance = {
   source: number;
   account_id: number | null;
   account?: PayrollAccount | null;
+  /** ສະກຸນຂອງໃບເບີກ (null = ກີບ) = ສະກຸນເງິນເດືອນຕອນສ້າງ — ຈ່າຍ / ຮັບຄືນ ຜ່ານບັນຊີສະກຸນດຽວກັນ */
+  currency_id?: number | null;
   pay_date: string | null;
   review_note: string | null;
   createdAt: string;
@@ -79,6 +83,7 @@ export type SalaryAdvance = {
 export type PaidAdvance = Pick<SalaryAdvance, '_uuid' | 'number' | 'employee_id' | 'amount' | 'repaid' | 'balance' | 'status' | 'pay_date' | 'account'> & {
   employee: EmployeeRef | null;
   paid_by: string | null;
+  currency?: PayCurrency;
 };
 
 export type AdvanceData = {

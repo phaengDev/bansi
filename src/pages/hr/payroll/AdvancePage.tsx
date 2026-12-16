@@ -12,8 +12,8 @@ import { HrAvatar } from '../hrKit';
 import { periodLabel, usePostData } from '../attendance/attendanceApi';
 import { FormSection, SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
-import { kip } from './payrollApi';
-import { AdvanceField, AdvancePayModal, AdvanceStatusPill, MoneyField, RepaidBar } from './advanceKit';
+import { payAmount, payMoney, useCurrencyOf, usePayMoney } from './payrollApi';
+import { AdvanceField, AdvancePayModal, AdvanceStatusPill, MoneyField, RepaidBar, monthlyOf, useAdvanceMoney, type AdvanceCurrency } from './advanceKit';
 import {
   ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi,
   type AdvanceData, type SalaryAdvance,
@@ -38,18 +38,21 @@ const toMonthDate = (period: string) => moment(`${period}-01`).toDate();
 const Field = AdvanceField;
 
 /** ຈຳນວນງວດ + ເດືອນເລີ່ມຫັກ + ຜົນຫັກຕໍ່ເດືອນ — ໃຊ້ໃນຟອມບັນທຶກແທນ, ອະນຸມັດ ແລະ ປ່ຽນແຜນ */
-const ScheduleFields = ({ amount, installments, period, onInstallments, onPeriod }: {
+const ScheduleFields = ({ amount, installments, period, onInstallments, onPeriod, currency }: {
   amount: number;
   installments: number;
   period: string;
   onInstallments: (value: number) => void;
   onPeriod: (value: string) => void;
+  /** ສະກຸນຂອງໃບເບີກ (ບໍ່ສົ່ງ = ໃບໃໝ່ = ສະກຸນເງິນເດືອນ) */
+  currency?: AdvanceCurrency | null;
 }) => {
   const t = useT();
-  const monthly = Math.ceil(amount / Math.max(1, installments));
+  const fx = useAdvanceMoney(currency);
+  const monthly = monthlyOf(amount, installments, fx.cur);
   return (
     <>
-      <Field label={t('advInstallments')} required hint={amount > 0 ? `${t('advMonthly')} ₭ ${kip(monthly)}` : undefined}>
+      <Field label={t('advInstallments')} required hint={amount > 0 ? `${t('advMonthly')} ${fx.money(monthly)}` : undefined}>
         <NumberInput value={installments} onChange={(v) => onInstallments(Math.min(MAX_INSTALLMENTS, Math.max(1, Math.round(Number(v) || 1))))}
           postfix={t('advMonths')} min={1} max={MAX_INSTALLMENTS}
         />
@@ -125,6 +128,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
   const [period, setPeriod] = useState(row.start_period);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const fx = useAdvanceMoney(row);
   const salary = Number(row.employee?.basic_salary) || 0;
 
   const submit = async () => {
@@ -147,7 +151,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
       <div className="lv-review">
         <Person row={row} />
         <div className="lv-review-facts is-two">
-          <span><i className="fa-solid fa-sack-dollar" /><small>{t('advRequested')}</small><b>₭ {kip(row.requested_amount)}</b></span>
+          <span><i className="fa-solid fa-sack-dollar" /><small>{t('advRequested')}</small><b>{fx.money(row.requested_amount)}</b></span>
           <span><i className="fa-regular fa-paper-plane" /><small>{t('leaveRequestedAt')}</small><b>{moment(row.createdAt).format('DD/MM/YYYY HH:mm')}</b></span>
         </div>
         <div className="lv-review-reason">
@@ -157,10 +161,10 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: { row: SalaryAdvance; mode
         {approve && (
           <Form fluid>
             <FormSection title={t('advSchedule')}>
-              <Field label={t('advAmount')} required wide hint={salary > 0 ? `${Math.round((amount / salary) * 100)}% ${t('advOfSalary')} ₭ ${kip(salary)}` : undefined}>
-                <MoneyField value={amount} onChange={setAmount} />
+              <Field label={t('advAmount')} required wide hint={salary > 0 ? `${Math.round((amount / salary) * 100)}% ${t('advOfSalary')} ${fx.money(salary)}` : undefined}>
+                <MoneyField value={amount} onChange={setAmount} currency={row} />
               </Field>
-              <ScheduleFields amount={amount} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} />
+              <ScheduleFields amount={amount} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} currency={row} />
             </FormSection>
           </Form>
         )}
@@ -186,6 +190,7 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
   const [date, setDate] = useState(new Date());
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const fx = useAdvanceMoney(row);
 
   const submit = async () => {
     if (amount <= 0) return Notific.warning('advAmountRequired');
@@ -202,12 +207,12 @@ const RepayModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose: ()
     >
       <Form fluid>
         <div className="pay-pay-total">
-          <span><small>{t('advBalance')}</small><b>₭ {kip(row.balance)}</b></span>
+          <span><small>{t('advBalance')}</small><b>{fx.money(row.balance)}</b></span>
           <em><i className="fa-solid fa-user" /> {fullName(row.employee) || '—'}</em>
         </div>
-        {pending > 0 && <p className="acc-bg-note is-warn"><i className="fa-solid fa-hourglass-half" /> {t('advRepayPendingNote').replace('{a}', kip(pending))}</p>}
+        {pending > 0 && <p className="acc-bg-note is-warn"><i className="fa-solid fa-hourglass-half" /> {t('advRepayPendingNote').replace('{a}', fx.amount(pending))}</p>}
         <FormSection title={t('advDetails')}>
-          <Field label={t('advRepayAmount')} required wide><MoneyField value={amount} onChange={setAmount} max={left} /></Field>
+          <Field label={t('advRepayAmount')} required wide><MoneyField value={amount} onChange={setAmount} max={left} currency={row} /></Field>
           <Field label={t('advRepayDate')} required>
             <DatePicker value={date} onChange={(d) => d && setDate(d)} oneTap format="dd/MM/yyyy" block cleanable={false}
               shouldDisableDate={(d) => moment(d).isAfter(moment(), 'day')}
@@ -227,6 +232,7 @@ const ScheduleModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose:
   const [installments, setInstallments] = useState(Math.max(1, Math.ceil(row.balance / Math.max(1, row.monthly_deduction))));
   const [period, setPeriod] = useState(row.start_period);
   const [saving, setSaving] = useState(false);
+  const fx = useAdvanceMoney(row);
 
   const submit = async () => {
     const ok = await runSave(() => advanceApi.schedule(row, { installments, start_period: period }), setSaving);
@@ -240,11 +246,11 @@ const ScheduleModal = ({ row, onClose, onSaved }: { row: SalaryAdvance; onClose:
     <SettingModal title={t('advReschedule')} hint={t('advRescheduleHint')} icon="fa-calendar-days" saving={saving} onClose={onClose} onSubmit={submit}>
       <Form fluid>
         <div className="pay-pay-total">
-          <span><small>{t('advBalance')}</small><b>₭ {kip(row.balance)}</b></span>
+          <span><small>{t('advBalance')}</small><b>{fx.money(row.balance)}</b></span>
           <em><i className="fa-solid fa-user" /> {fullName(row.employee) || '—'}</em>
         </div>
         <FormSection title={t('advSchedule')}>
-          <ScheduleFields amount={row.balance} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} />
+          <ScheduleFields amount={row.balance} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} currency={row} />
         </FormSection>
       </Form>
     </SettingModal>
@@ -270,6 +276,11 @@ const AdvancePage = () => {
   const [keyword, setKeyword] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const { data, loading, reload: reloadList } = usePostData<AdvanceData>('/advance/fetch', { year, status });
+  // ຍອດຄ້າງລວມ = ສະກຸນເງິນເດືອນ (ປ່ຽນສະກຸນບໍ່ໄດ້ ຂະນະມີໃບເບີກຄ້າງ); ແຕ່ລະແຖວ = ສະກຸນຂອງໃບ
+  const fx = usePayMoney();
+  const currencyOf = useCurrencyOf();
+  const rowMoney = (row: SalaryAdvance, value: number) => payMoney(value, currencyOf(row.currency_id));
+  const rowAmount = (row: SalaryAdvance, value: number) => payAmount(value, currencyOf(row.currency_id));
   // ລາຍການປ່ຽນ (ອະນຸມັດ / ປະຕິເສດ / ຈ່າຍ) = ຕົວເລກລໍຖ້າຢູ່ເມນູຊ້າຍ ແລະ ໄອຄອນ desktop ອັບເດດນຳ
   const reload = () => {
     reloadList();
@@ -300,7 +311,7 @@ const AdvancePage = () => {
       Notific.error(getErrorMessage(error));
     }
   };
-  const cancel = (row: SalaryAdvance) => Notific.confirm(`${t('advCancelConfirm')} ₭ ${kip(row.amount)}`, act(() => advanceApi.cancel(row)));
+  const cancel = (row: SalaryAdvance) => Notific.confirm(`${t('advCancelConfirm')} ${rowMoney(row, row.amount)}`, act(() => advanceApi.cancel(row)));
   const unpay = (row: SalaryAdvance) => Notific.confirm(`${t(hrPays ? 'advUnpayHrConfirm' : 'advUnpayConfirm')} ${row.number ?? ''}`, act(() => advanceApi.unpay(row)));
 
   return (
@@ -332,7 +343,7 @@ const AdvancePage = () => {
           <div className="acc-rp-kpis">
             <div className="acc-rp-kpi is-main">
               <small>{t('advOutstanding')}</small>
-              <b>₭ {kip(summary?.outstanding ?? 0)}</b>
+              <b>{fx.money(summary?.outstanding ?? 0)}</b>
               <em>{summary?.active ?? 0} {t('advStatusActive')}</em>
             </div>
             <div className="acc-rp-kpi">
@@ -393,15 +404,15 @@ const AdvancePage = () => {
                           </span>
                         </td>
                         <td className="is-num">
-                          <b>{kip(r.amount)}</b>
-                          {r.requested_amount !== r.amount && <small className="acc-gl-ref d-block">{t('advRequested')} {kip(r.requested_amount)}</small>}
+                          <b>{rowMoney(r, r.amount)}</b>
+                          {r.requested_amount !== r.amount && <small className="acc-gl-ref d-block">{t('advRequested')} {rowAmount(r, r.requested_amount)}</small>}
                         </td>
                         <td>
-                          <b>{kip(r.monthly_deduction)}</b> × {r.installments}
+                          <b>{rowAmount(r, r.monthly_deduction)}</b> × {r.installments}
                           <small className="acc-gl-ref d-block">{t('advStartPeriod')} {periodLabel(r.start_period)}</small>
                         </td>
                         <td className={`is-num${r.status === ADV_ACTIVE ? ' pay-minus' : ''}`}>
-                          {r.status === ADV_ACTIVE || r.status === ADV_SETTLED ? <>{r.balance > 0 ? kip(r.balance) : '0'}<RepaidBar row={r} /></> : '—'}
+                          {r.status === ADV_ACTIVE || r.status === ADV_SETTLED ? <>{r.balance > 0 ? rowAmount(r, r.balance) : '0'}<RepaidBar row={r} /></> : '—'}
                         </td>
                         <td className="att-note">{r.reason}</td>
                         <td>

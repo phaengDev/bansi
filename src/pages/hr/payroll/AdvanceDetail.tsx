@@ -11,8 +11,7 @@ import { HrAvatar } from '../hrKit';
 import { periodLabel } from '../attendance/attendanceApi';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { useHrPays } from '../../account/accountMenus';
-import { kip } from './payrollApi';
-import { AdvanceProgress, AdvanceStatusPill, ConfirmRepaymentModal } from './advanceKit';
+import { AdvanceProgress, AdvanceStatusPill, ConfirmRepaymentModal, useAdvanceMoney } from './advanceKit';
 import { BY_CASH, REPAY_PENDING, advanceApi, type AdvanceRepayment, type SalaryAdvance } from './advanceApi';
 
 /**
@@ -34,6 +33,7 @@ const AdvanceDetail = ({ id, initial, handlesMoney, onClose, onChanged }: {
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState<AdvanceRepayment | null>(null);
   const [version, setVersion] = useState(0);
+  const fx = useAdvanceMoney(row);
 
   useEffect(() => {
     getApi(`/advance/${btoa(String(id))}`)
@@ -42,7 +42,7 @@ const AdvanceDetail = ({ id, initial, handlesMoney, onClose, onChanged }: {
       .finally(() => setLoading(false));
   }, [id, version]);
 
-  const removeRepayment = (repayment: AdvanceRepayment) => Notific.confirm(`${t('advRepaymentCancelConfirm')} ₭ ${kip(repayment.amount)}`, async () => {
+  const removeRepayment = (repayment: AdvanceRepayment) => Notific.confirm(`${t('advRepaymentCancelConfirm')} ${fx.money(repayment.amount)}`, async () => {
     try {
       setRow(await advanceApi.deleteRepayment(repayment));
       Notific.success('saveSuccessDone');
@@ -70,7 +70,7 @@ const AdvanceDetail = ({ id, initial, handlesMoney, onClose, onChanged }: {
           <>
             <AdvanceProgress row={row} />
             <dl className="adv-facts">
-              <div><dt>{t('advMonthly')}</dt><dd>₭ {kip(row.monthly_deduction)} · {row.installments} {t('advMonths')}</dd></div>
+              <div><dt>{t('advMonthly')}</dt><dd>{fx.money(row.monthly_deduction)} · {row.installments} {t('advMonths')}</dd></div>
               <div><dt>{t('advStartPeriod')}</dt><dd>{periodLabel(row.start_period)}</dd></div>
               {row.pay_date && <div><dt>{t('payDate')}</dt><dd>{moment(row.pay_date).format('DD/MM/YYYY')}</dd></div>}
               <div className="is-wide"><dt>{t('advReason')}</dt><dd>{row.reason}</dd></div>
@@ -93,7 +93,7 @@ const AdvanceDetail = ({ id, initial, handlesMoney, onClose, onChanged }: {
                     <b>{cash ? t('advByCash') : `${t('advByPayroll')} ${r.period ? periodLabel(r.period) : ''}`}{pending && <> · <span className="adv-pending">{t(hrPays ? 'advRepayWaitingHr' : 'advRepayWaiting')}</span></>}</b>
                     <small>{moment(r.repay_date).format('DD/MM/YYYY')}{r.note ? ` · ${r.note}` : ''}</small>
                   </span>
-                  <em>₭ {kip(r.amount)}</em>
+                  <em>{fx.money(r.amount)}</em>
                   {pending && handlesMoney && canEdit && (
                     <button type="button" className="acc-gl-act" title={t('advConfirmRepay')} aria-label={t('advConfirmRepay')} onClick={() => setConfirming(r)}>
                       <i className="fa-solid fa-check" />
@@ -114,7 +114,7 @@ const AdvanceDetail = ({ id, initial, handlesMoney, onClose, onChanged }: {
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('close')}</Button>
       </Modal.Footer>
       {confirming && row && (
-        <ConfirmRepaymentModal repayment={{ ...confirming, number: row.number }} who={fullName(row.employee)} onClose={() => setConfirming(null)}
+        <ConfirmRepaymentModal repayment={{ ...confirming, number: row.number }} who={fullName(row.employee)} currency={row} onClose={() => setConfirming(null)}
           onSaved={() => {
             setVersion((v) => v + 1);
             refreshAccountingPending();

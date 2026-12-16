@@ -7,11 +7,12 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
-import { useFinanceCategories } from '../../../utils/selectOption';
-import { FormStep } from '../../account/setting/settingKit';
-import { runSave } from '../../account/setting/settingApi';
-import { cycleOfPeriod, cycleText, kip, kipFormatter, refreshPayrollCycle, type PayrollSettings, type TaxBracket } from './payrollApi';
-import { OT_KINDS, periodLabel } from '../attendance/attendanceApi';
+import { useCurrency, useFinanceCategories } from '../../../utils/selectOption';
+import { ChoiceTiles, FormStep } from '../../account/setting/settingKit';
+import { runSave, useSettingList } from '../../account/setting/settingApi';
+import { CurrencyPicker } from '../../../components/Elements/CurrencyPicker';
+import { KIP, LATE_LEAVE, LATE_MONEY, cycleOfPeriod, cycleText, payAmount, payFormatter, refreshPayrollCycle, type PayrollSettings, type TaxBracket } from './payrollApi';
+import { OT_KINDS, periodLabel, type LeaveType } from '../attendance/attendanceApi';
 
 /** ຖັນອັດຕາ OT ໃນຕັ້ງຄ່າ ↔ ປະເພດ OT (tbl_overtime.kind) */
 const OT_RATE_FIELDS = [
@@ -71,10 +72,15 @@ const PayrollSettingPage = () => {
   const [saving, setSaving] = useState(false);
   const expenseCategories = useFinanceCategories(2);
   const hrPays = useHrPays();
+  const currencies = useCurrency();
+  const { rows: leaveTypes } = useSettingList<LeaveType>('/leave-type/fetch');
+  /** ສະກຸນທີ່ບັນທຶກໄວ້ — ປ່ຽນ = ຖາມຢືນຢັນກ່ອນບັນທຶກ (ຕົວເລກເງິນເດືອນບໍ່ຖືກແປງ) */
+  const [savedCurrency, setSavedCurrency] = useState<number | null>(null);
 
   const load = (data: PayrollSettings) => {
     setValues(data);
     setBrackets(withKeys(data.tax_brackets));
+    setSavedCurrency(data.currency_id ?? null);
   };
 
   useEffect(() => {
@@ -102,11 +108,14 @@ const PayrollSettingPage = () => {
     return [...list.slice(0, -1), { key: ++seq, upto: prev * 2 || 1000000, rate: last?.rate ?? 0 }, ...(last ? [last] : [])];
   });
 
-  const submit = async () => {
+  // ກີບ = null ໃນ API; ຊ່ອງເລືອກສະແດງ LAK
+  const kipId = currencies.find((c) => String(c.label).toUpperCase() === KIP.code)?.value ?? null;
+  const currencyCode = (id: number | null) => (id ? currencies.find((c) => c.value === id)?.label : null) ?? KIP.code;
+  const foreign = !!values.currency_id;
+  const activeLeaveTypes = leaveTypes.filter((lt) => Number(lt.status) === 1 || lt._uuid === values.late_leave_type_id);
+
+  const save = async () => {
     const list = brackets.map((b, i) => ({ upto: i === brackets.length - 1 ? null : num(b.upto), rate: num(b.rate) }));
-    for (let i = 1; i < list.length - 1; i++) {
-      if (num(list[i].upto) <= num(list[i - 1].upto)) return Notific.warning('payBracketOrder');
-    }
     const ok = await runSave(async () => {
       const res = await putApi('/payroll/setting', { ...values, tax_brackets: list });
       load(res.data.data);
@@ -116,8 +125,23 @@ const PayrollSettingPage = () => {
     return ok;
   };
 
+  const submit = () => {
+    const list = brackets.map((b) => num(b.upto));
+    for (let i = 1; i < list.length - 1; i++) {
+      if (list[i] <= list[i - 1]) return Notific.warning('payBracketOrder');
+    }
+    if (values.late_method === LATE_LEAVE && !values.late_leave_type_id) return Notific.warning('payLateLeavePick');
+    // ປ່ຽນສະກຸນ: ຕົວເລກເງິນເດືອນ / ເງິນອຸດໜູນ / OT ທີ່ມີຢູ່ ບໍ່ຖືກແປງ — ໃຫ້ HR ຢືນຢັນ
+    if ((values.currency_id ?? null) !== savedCurrency) {
+      return Notific.confirm(`${t('payCurrencyConfirm')} ${currencyCode(values.currency_id)}? ${t('payCurrencyForeignNote')}`, () => void save());
+    }
+    void save();
+  };
+
+  // ເພດານ ປກສ / ເງິນເດືອນທີ່ OT ບໍ່ເສຍອາກອນ / ຂັ້ນອາກອນ ເປັນກີບສະເໝີ (ກົດໝາຍ) — ເງິນເດືອນສະກຸນອື່ນແປງເປັນກີບກ່ອນທຽບ
+  const kipFormat = payFormatter(KIP);
   const money = (key: 'sso_salary_cap' | 'ot_tax_free_salary', off: boolean) => (
-    <NumberInput value={values[key]} onChange={(v) => set(key, num(v))} formatter={kipFormatter} controls={false} prefix="₭" min={0} disabled={!canEdit || off} />
+    <NumberInput value={values[key]} onChange={(v) => set(key, num(v))} formatter={kipFormat} controls={false} prefix={KIP.symbol} min={0} disabled={!canEdit || off} />
   );
   const rate = (key: 'sso_employee_rate' | 'sso_employer_rate') => (
     <NumberInput value={values[key]} onChange={(v) => set(key, num(v))} postfix="%" min={0} max={100} step={0.5} disabled={!canEdit || !values.sso_enabled} />
@@ -148,6 +172,18 @@ const PayrollSettingPage = () => {
                   <small>{t('payCycleNextMonth')}</small>
                 </span>
               </p>
+              <div className="is-wide">
+                <Field label={t('payCurrency')} hint={t('payCurrencyHint')}>
+                  <CurrencyPicker value={values.currency_id ?? kipId} cleanable={false} disabled={!canEdit}
+                    onChange={(id) => set('currency_id', id && id !== kipId ? id : null)}
+                  />
+                </Field>
+              </div>
+              {foreign && (
+                <p className="is-wide acc-bg-note is-warn pay-currency-note">
+                  <i className="fa-solid fa-triangle-exclamation" /> {t('payCurrencyForeignNote')}
+                </p>
+              )}
             </FormStep>
 
             <FormStep no={2} done={values.sso_enabled} title={t('paySso')} hint={t('paySsoSettingHint')}
@@ -162,6 +198,27 @@ const PayrollSettingPage = () => {
             <FormStep no={3} done={values.deduct_absent || values.deduct_late} title={t('payAttendanceDeduction')} hint={t('payAttendanceSettingHint')}>
               <PolicyRow on={values.deduct_absent} onChange={(on) => set('deduct_absent', on)} title={t('payDeductAbsent')} hint={t('payDeductAbsentHint')} />
               <PolicyRow on={values.deduct_late} onChange={(on) => set('deduct_late', on)} title={t('payDeductLate')} hint={t('payDeductLateHint')} />
+              {values.deduct_late && (
+                <>
+                  <ChoiceTiles<number> className="is-wide" label={t('payLateMethod')} value={values.late_method ?? LATE_MONEY} disabled={!canEdit}
+                    onChange={(method) => set('late_method', method)}
+                    options={[
+                      { value: LATE_MONEY, label: t('payLateMoney'), icon: 'fa-coins', hint: t('payLateMoneyHint') },
+                      { value: LATE_LEAVE, label: t('payLateLeave'), icon: 'fa-umbrella-beach', hint: t('payLateLeaveHint') },
+                    ]}
+                  />
+                  {values.late_method === LATE_LEAVE && (
+                    <div className="is-wide">
+                      <Field label={`${t('payLateLeaveType')} *`} hint={t('payLateLeaveTypeHint')}>
+                        <SelectPicker block cleanable={false} searchable={activeLeaveTypes.length > 8} disabled={!canEdit} popupClassName="acc-book-menu"
+                          data={activeLeaveTypes.map((lt) => ({ value: lt._uuid, label: lt.max_per_year ? `${lt.name} · ${lt.max_per_year} ${t('leaveDayUnit')}` : lt.name }))}
+                          value={values.late_leave_type_id} onChange={(v) => set('late_leave_type_id', v ?? null)} placeholder={t('lvPickType')}
+                        />
+                      </Field>
+                    </div>
+                  )}
+                </>
+              )}
               <Field label={t('payGrace')} hint={t('payGraceHint')}>
                 <NumberInput value={values.late_grace_minutes} onChange={(v) => set('late_grace_minutes', Math.max(0, Math.round(num(v))))}
                   postfix={t('attMin')} min={0} max={120} disabled={!canEdit}
@@ -202,11 +259,11 @@ const PayrollSettingPage = () => {
                   const from = i === 0 ? 0 : num(brackets[i - 1].upto);
                   return (
                     <div key={b.key} className="pay-bracket">
-                      <span className="pay-bracket-from">{i === 0 ? '0' : `> ${kip(from)}`}</span>
+                      <span className="pay-bracket-from">{i === 0 ? '0' : `> ${payAmount(from, KIP)}`}</span>
                       {last ? (
                         <span className="pay-bracket-open">{t('payBracketAbove')}</span>
                       ) : (
-                        <NumberInput value={b.upto ?? 0} onChange={(v) => updateBracket(b.key, { upto: num(v) })} formatter={kipFormatter}
+                        <NumberInput value={b.upto ?? 0} onChange={(v) => updateBracket(b.key, { upto: num(v) })} formatter={kipFormat}
                           controls={false} prefix="≤ ₭" min={0} disabled={!canEdit || !taxActive}
                         />
                       )}

@@ -11,7 +11,7 @@ import { useCanSeeSalary } from '../../account/accountMenus';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { SearchBox } from '../../account/setting/settingKit';
-import { kip, usePayrollCurrentPeriod } from '../payroll/payrollApi';
+import { usePayrollCurrentPeriod, usePayMoney } from '../payroll/payrollApi';
 import {
   OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_TYPES, dayLabel, hoursText, periodLabel, toPeriod, usePostData, weekdayKey, type Overtime, type OvertimeData,
 } from './attendanceApi';
@@ -27,14 +27,15 @@ const KindPill = ({ kind }: { kind: number }) => {
 /** ວິທີຈ່າຍ + ເງິນ: ຕາມອັດຕາ "150%" / ຕໍ່ຊົ່ວໂມງ "50,000/ຊມ → 175,000" / ເໝົາ "200,000" */
 const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
   const t = useT();
+  const fx = usePayMoney();
   const meta = OT_PAY_TYPES[row.pay_type] ?? OT_PAY_TYPES[1];
   return (
     <span className={`ot-pay is-pay-${row.pay_type}`}>
       <small><i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}</small>
       <b>
-        {row.pay_type === OT_PAY_HOURLY ? `₭ ${kip(row.fixed_amount)}` : row.pay_type === OT_PAY_LUMP ? `₭ ${kip(row.amount)}` : `${rate}%`}
+        {row.pay_type === OT_PAY_HOURLY ? `${fx.money(row.fixed_amount)}` : row.pay_type === OT_PAY_LUMP ? `${fx.money(row.amount)}` : `${rate}%`}
       </b>
-      {row.pay_type === OT_PAY_HOURLY && <small>{kip(row.amount)} / {t('attHour')}</small>}
+      {row.pay_type === OT_PAY_HOURLY && <small>{fx.amount(row.amount)} / {t('attHour')}</small>}
     </span>
   );
 };
@@ -45,6 +46,7 @@ const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
  */
 const OvertimePage = () => {
   const t = useT();
+  const fx = usePayMoney();
   /** ເງິນ OT ໂດຍປະມານ ຄິດຈາກເງິນເດືອນ — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ (backend ສົ່ງ null ໃຫ້ຄົນອື່ນ) */
   const canSeeSalary = useCanSeeSalary();
   // ເດືອນ = ຮອບເງິນເດືອນ (OT ຈ່າຍໃນເງິນເດືອນເດືອນນັ້ນ) — ຍັງບໍ່ເລືອກເອງ = ເດືອນເງິນເດືອນປັດຈຸບັນ
@@ -142,7 +144,7 @@ const OvertimePage = () => {
             {canSeeSalary && (
               <div className="acc-rp-kpi">
                 <small>{t('otEstimate')}</small>
-                <b>₭ {kip(totalEstimate)}</b>
+                <b>{fx.money(totalEstimate)}</b>
                 <em>{t('otEstimateHint')}</em>
               </div>
             )}
@@ -259,7 +261,7 @@ const OvertimePage = () => {
                           <td key={k} className={`text-end${s.by_kind[Number(k)] ? '' : ' acc-gl-ref'}`}>{s.by_kind[Number(k)] ? hoursText(s.by_kind[Number(k)], t) : '—'}</td>
                         ))}
                         <td className="text-end"><b>{hoursText(s.hours, t)}</b></td>
-                        {canSeeSalary && <td className="text-end"><b>₭ {kip(s.estimate)}</b></td>}
+                        {canSeeSalary && <td className="text-end"><b>{fx.money(s.estimate)}</b></td>}
                       </tr>
                     ))}
                   </tbody>

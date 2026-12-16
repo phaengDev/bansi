@@ -9,22 +9,28 @@ import type { SubRef } from '../../account/journal/journalKit';
 import ExpenseSubPicker, { EMPTY_PICK, type SubPick } from '../../account/journal/ExpenseSubPicker';
 import { runSave } from '../../account/setting/settingApi';
 import { periodLabel } from '../attendance/attendanceApi';
-import { LakAccountSelect, useLakAccounts } from './LakAccountSelect';
-import { cycleOfPeriod, kip, type Payroll } from './payrollApi';
+import { PayAccountSelect, usePayAccounts } from './PayAccountSelect';
+import { KIP, cycleOfPeriod, isKip, kipTotalOf, payAmount, payMoney, type Payroll, usePayMoney } from './payrollApi';
 
 /**
- * ຈ່າຍເງິນເດືອນ — ເລືອກບັນຊີເງິນຄັງສະກຸນກີບ (ຍອດໃຊ້ໄດ້ຕ້ອງພໍ) ແລະ ວັນທີຈ່າຍ. ບັນທຶກແລ້ວ: ເງິນອອກຈາກບັນຊີ +
+ * ຈ່າຍເງິນເດືອນ — ເລືອກບັນຊີເງິນຄັງສະກຸນຂອງໃບ (ກີບ / ສະກຸນເງິນເດືອນ; ຍອດໃຊ້ໄດ້ຕ້ອງພໍ) ແລະ ວັນທີຈ່າຍ. ບັນທຶກແລ້ວ: ເງິນອອກຈາກບັນຊີ +
  * ລົງບັນຊີຄູ່ອັດຕະໂນມັດ (ຕາມການຜູກບັນຊີ ຜັງບັນຊີ → ຜູກບັນຊີ). ຕິກ "ບັນທຶກເປັນລາຍຈ່າຍ" = ສ້າງລາຍຈ່າຍຄູ່ (ປະເພດ → ລາຍການຍ່ອຍ)
  * ໃຫ້ເຫັນໃນໜ້າລາຍຈ່າຍ / ລາຍງານ — ບໍ່ຫັກເງິນ ຫຼື ລົງບັນຊີຊ້ຳ. ຄ່າຕັ້ງຕົ້ນ = ຕາມການຈ່າຍເທື່ອກ່ອນ
  */
 /** ຍອດລວມທີ່ຟອມຈ່າຍໃຊ້ — ໃບເງິນເດືອນເຕັມ ຫຼື ລາຍການໃນໜ້າຈ່າຍເງິນເດືອນຂອງບັນຊີ */
 export type PayrollTotals = Pick<Payroll, '_uuid' | 'period' | 'start_date' | 'end_date' | 'employees' | 'total_net' | 'total_gross' | 'total_tax'
-  | 'total_sso_employee' | 'total_sso_employer' | 'total_other_deduction' | 'total_advance_deduction'>;
+  | 'total_sso_employee' | 'total_sso_employer' | 'total_other_deduction' | 'total_advance_deduction'
+  | 'currency' | 'total_tax_lak' | 'total_sso_employee_lak' | 'total_sso_employer_lak'>;
 
 const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals; onClose: () => void; onPaid: (payroll: Payroll) => void }) => {
   const t = useT();
   const [saving, setSaving] = useState(false);
-  const accounts = useLakAccounts();
+  const fx = usePayMoney(payroll.currency);
+  const accounts = usePayAccounts(fx.cur);
+  const foreign = !isKip(fx.cur);
+  // ອາກອນ / ປກສ ລົງບັນຊີເປັນກີບ (ນຳສົ່ງລັດ); ສ່ວນອື່ນເປັນສະກຸນຂອງໃບ
+  const kip = (field: 'total_tax' | 'total_sso_employee' | 'total_sso_employer') => kipTotalOf(payroll, field);
+  const line = (value: number, inKip = false) => (inKip ? payMoney(value, KIP) : foreign ? fx.money(value) : fx.amount(value));
   const [accountId, setAccountId] = useState<number | null>(null);
   // ຮອບຂອງໃບ (ວັນຕັດຮອບ) — ໃບເກົ່າບໍ່ມີວັນທີ = ເດືອນປະຕິທິນ
   const cycle = cycleOfPeriod(payroll.period, 0, payroll);
@@ -86,14 +92,14 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
         <div className="pay-pay-total">
           <span>
             <small>{t('payNetTotal')}</small>
-            <b>₭ {kip(payroll.total_net)}</b>
+            <b>{fx.money(payroll.total_net)}</b>
           </span>
           <em><i className="fa-solid fa-users" /> {payroll.employees} {t('hrPeople')}</em>
         </div>
         <FormSection title={t('payFromAccount')}>
           <div className="is-wide rs-form-group">
-            <label className="form-label">{t('payAccount')}<span className="text-danger">*</span></label>
-            <LakAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={payroll.total_net} />
+            <label className="form-label">{t('payAccount')} ({fx.cur.code})<span className="text-danger">*</span></label>
+            <PayAccountSelect accounts={accounts} value={accountId} onChange={setAccountId} amount={payroll.total_net} currency={fx.cur} />
           </div>
           <div className="rs-form-group">
             <label className="form-label">{t('payDate')}<span className="text-danger">*</span></label>
@@ -112,7 +118,7 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
               <span className="pay-record-icon"><i className="fa-solid fa-receipt" /></span>
               <span className="pay-record-text">
                 <b>{t('payRecordExpenseLabel')}</b>
-                <small>{t('payRecordExpenseHint')} ₭ {kip(payroll.total_net)}</small>
+                <small>{t('payRecordExpenseHint')} {fx.money(payroll.total_net)}</small>
               </span>
             </SwitchRow>
           </div>
@@ -122,23 +128,31 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
           {/* ຫຼັກຄ້າງຮັບຄ້າງຈ່າຍ (api glPosting.postPayroll): ຈ່າຍຫຼັງສິ້ນເດືອນ = ລາຍຈ່າຍລົງວັນສິ້ນເດືອນ ຜ່ານ ເງິນເດືອນຄ້າງຈ່າຍ */}
           <div className="is-wide pay-posting">
             {accrued && <small className="pay-posting-head"><i className="fa-solid fa-calendar-check" /> {t('payAccrualOn')} {periodEnd.format('DD/MM/YYYY')}</small>}
-            <span><em className="is-dr">Dr</em> {t('payPostSalary')} <b>{kip(payroll.total_gross)}</b></span>
-            {!!payroll.total_sso_employer && <span><em className="is-dr">Dr</em> {t('paySsoEmployer')} <b>{kip(payroll.total_sso_employer)}</b></span>}
-            <span><em className="is-cr">Cr</em> {accrued ? t('glRoleSalaryPayable') : account?.acountName ?? t('payAccount')} <b>{kip(payroll.total_net)}</b></span>
+            <span><em className="is-dr">Dr</em> {t('payPostSalary')} <b>{line(payroll.total_gross)}</b></span>
+            {!!payroll.total_sso_employer && <span><em className="is-dr">Dr</em> {t('paySsoEmployer')} <b>{line(kip('total_sso_employer'), foreign)}</b></span>}
+            <span><em className="is-cr">Cr</em> {accrued ? t('glRoleSalaryPayable') : account?.acountName ?? t('payAccount')} <b>{line(payroll.total_net)}</b></span>
             {!!(payroll.total_sso_employee + payroll.total_sso_employer) && (
-              <span><em className="is-cr">Cr</em> {t('payPostSsoPayable')} <b>{kip(payroll.total_sso_employee + payroll.total_sso_employer)}</b></span>
+              <span><em className="is-cr">Cr</em> {t('payPostSsoPayable')} <b>{line(kip('total_sso_employee') + kip('total_sso_employer'), foreign)}</b></span>
             )}
-            {!!payroll.total_tax && <span><em className="is-cr">Cr</em> {t('payPostTaxPayable')} <b>{kip(payroll.total_tax)}</b></span>}
-            {!!payroll.total_other_deduction && <span><em className="is-cr">Cr</em> {t('payOtherDeduction')} <b>{kip(payroll.total_other_deduction)}</b></span>}
-            {!!payroll.total_advance_deduction && <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{kip(payroll.total_advance_deduction)}</b></span>}
+            {!!payroll.total_tax && <span><em className="is-cr">Cr</em> {t('payPostTaxPayable')} <b>{line(kip('total_tax'), foreign)}</b></span>}
+            {!!payroll.total_other_deduction && <span><em className="is-cr">Cr</em> {t('payOtherDeduction')} <b>{line(payroll.total_other_deduction)}</b></span>}
+            {!!payroll.total_advance_deduction && <span><em className="is-cr">Cr</em> {t('advPostAccount')} <b>{line(payroll.total_advance_deduction)}</b></span>}
             {accrued && (
               <>
                 <small className="pay-posting-head"><i className="fa-solid fa-money-bill-transfer" /> {t('payPaidOn')} {moment(date).format('DD/MM/YYYY')}</small>
-                <span><em className="is-dr">Dr</em> {t('glRoleSalaryPayable')} <b>{kip(payroll.total_net)}</b></span>
-                <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{kip(payroll.total_net)}</b></span>
+                <span><em className="is-dr">Dr</em> {t('glRoleSalaryPayable')} <b>{line(payroll.total_net)}</b></span>
+                <span><em className="is-cr">Cr</em> {account?.acountName ?? t('payAccount')} <b>{line(payroll.total_net)}</b></span>
               </>
             )}
           </div>
+          {foreign && (
+            <p className="is-wide acc-bg-note pay-accrual-note">
+              <i className="fa-solid fa-right-left" />{' '}
+              <span>
+                {t('payFxRate')} 1 {fx.cur.code} = {payAmount(fx.cur.rate, KIP)} {KIP.symbol} · {t('payFxPostHint')}
+              </span>
+            </p>
+          )}
           {accrued && <p className="is-wide acc-bg-note pay-accrual-note"><i className="fa-solid fa-circle-info" /> <span>{t('payAccrualHint')}</span></p>}
         </FormSection>
       </Form>

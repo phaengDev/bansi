@@ -13,7 +13,7 @@ import { useHrFeatures } from '../../account/accountSettings';
 import { useCanSeeSalary } from '../../account/accountMenus';
 import { AttachmentPicker, FormStep, PickerField, SettingModal } from '../../account/setting/settingKit';
 import { fromApiDate, toApiDate } from '../../account/setting/settingApi';
-import { kipFormatter, kip } from '../payroll/payrollApi';
+import { usePayMoney } from '../payroll/payrollApi';
 import { DOCUMENT_ACCEPT, MAX_FILE, downloadWithAuth, useHrOptions } from '../hrApi';
 import { MOVEMENT_KINDS, kindOf, type Movement, type MovementCurrent, type MovementFieldKey } from './movementApi';
 
@@ -34,6 +34,7 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const features = useHrFeatures();
   const canSeeSalary = useCanSeeSalary();
@@ -197,8 +198,8 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
               )}
               {canSeeSalary && (
                 <div className={`mv-field${changed.salary ? ' is-changed' : ''}`}>
-                  <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} formatter={kipFormatter} controls={false} prefix="₭" required={false} />
-                  {hint('salary', `₭ ${kip(Number(cur.basic_salary) || 0)}`)}
+                  <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} formatter={fx.formatter} controls={false} prefix={fx.symbol} required={false} />
+                  {hint('salary', `${fx.money(Number(cur.basic_salary) || 0)}`)}
                 </div>
               )}
               <div className={`mv-field${changed.employee_type ? ' is-changed' : ''}`}>

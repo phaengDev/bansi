@@ -7,7 +7,7 @@ import { useT } from '../../../context/LanguageContext';
 import { CardAction, ListState, MetaChip, SettingCard, SettingToolbar } from '../../account/setting/settingKit';
 import { useStatusToggle } from '../../account/setting/settingApi';
 import { openWindowPage } from '../../account/windowMemory';
-import { kip } from '../payroll/payrollApi';
+import { usePayMoney } from '../payroll/payrollApi';
 import { useHrList, workHours } from '../hrApi';
 import { daysOffText } from '../workTimeKit';
 import { shiftStyle, shiftTimeText, type Shift } from './shiftKit';
@@ -19,6 +19,7 @@ import ShiftForm from './ShiftForm';
  */
 const ShiftPage = () => {
   const t = useT();
+  const fx = usePayMoney();
   const { rows, loading, reload } = useHrList<Shift>('/shift/fetch');
   const statusToggle = useStatusToggle('/shift', reload);
   const [keyword, setKeyword] = useState('');
@@ -78,7 +79,7 @@ const ShiftPage = () => {
                       ? t('shRotatingChip').replace('{n}', String(r.weekly_off))
                       : r.days_off ? daysOffText(r.days_off, t) || t('brNoDayOff') : t('shDaysOffFollow')}
                   </MetaChip>
-                  {r.allowance > 0 && <MetaChip icon="fa-coins" tone="gold">{kip(r.allowance)} ₭ / {t('shDay')}</MetaChip>}
+                  {r.allowance > 0 && <MetaChip icon="fa-coins" tone="gold">{fx.money(r.allowance)} / {t('shDay')}</MetaChip>}
                   <MetaChip icon="fa-users" tone="green">{r.staff ?? 0} {t('hrPeople')}</MetaChip>
                 </>
               }

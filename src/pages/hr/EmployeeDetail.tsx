@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, DatePicker, Modal } from 'rsuite';
 import moment from 'moment';
-import { formatNumber, getApi, putApi } from '../../utils/configApi';
+import { getApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canEdit } from '../../utils/localStorage';
@@ -23,6 +23,7 @@ import { useShifts } from '../../utils/selectOption';
 import { useBranchName } from './branch/branchKit';
 import { ShiftChip, shiftTimeText } from './attendance/shiftKit';
 import { AttModeTag } from './attendance/attendanceKit';
+import { usePayMoney } from './payroll/payrollApi';
 
 const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—');
 
@@ -43,6 +44,7 @@ const ResignModal = ({ employee, summary, onClose, onSaved }: {
   onSaved: (saved: Employee) => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   const [date, setDate] = useState<Date | null>(new Date());
   const [saving, setSaving] = useState(false);
   const linkedUser = employee.user && Number(employee.user.status) === 1 ? employee.user : null;
@@ -81,7 +83,7 @@ const ResignModal = ({ employee, summary, onClose, onSaved }: {
           )}
           {!!summary?.advance_balance && (
             <div className="hr-note is-warn">
-              <i className="fa-solid fa-hand-holding-dollar" /> {t('hrResignAdvance')} ₭ {formatNumber(summary.advance_balance)}
+              <i className="fa-solid fa-hand-holding-dollar" /> {t('hrResignAdvance')} {fx.money(summary.advance_balance)}
             </div>
           )}
           {!!summary?.pending && (
@@ -124,6 +126,7 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
   onOpenEmployee?: (id: number) => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   /** ບໍ່ມີສິດເມນູເງິນເດືອນ = ບໍ່ສະແດງເງິນເດືອນ, ເງິນເບີກຄ້າງ ແລະ ເງິນເດືອນງວດລ່າສຸດ (API ສົ່ງ null) */
   const canSeeSalary = useCanSeeSalary();
   const features = useHrFeatures();
@@ -206,8 +209,8 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
     ...(Number(employee.attendance_mode) ? [['amField', <AttModeTag mode={employee.attendance_mode} />] as [string, ReactNode, boolean?]] : []),
     ['hrStartDate', <>{showDate(employee.start_date)} <small>{spanText(employee.start_date, employee.end_date, t)}</small></>],
     ...(employee.end_date ? [['hrEndDate', showDate(employee.end_date)] as [string, ReactNode, boolean?]] : []),
-    ...(canSeeSalary ? [['hrBasicSalary', employee.basic_salary ? `₭ ${formatNumber(employee.basic_salary)}` : '—'] as [string, ReactNode, boolean?]] : []),
-    ...(canSeeSalary && employee.basic_salary ? [['hrAnnualSalary', <>₭ {formatNumber(Number(employee.basic_salary) * 12)} <small>× 12</small></>] as [string, ReactNode, boolean?]] : []),
+    ...(canSeeSalary ? [['hrBasicSalary', employee.basic_salary ? fx.money(employee.basic_salary) : '—'] as [string, ReactNode, boolean?]] : []),
+    ...(canSeeSalary && employee.basic_salary ? [['hrAnnualSalary', <>{fx.money(Number(employee.basic_salary) * 12)} <small>× 12</small></>] as [string, ReactNode, boolean?]] : []),
     ['hrGender', gender ? <><i className={`fa-solid ${gender.icon}`} /> {t(gender.label)}</> : '—'],
     ['hrBirthday', <>{showDate(employee.birthday)} <small>{employee.birthday ? `${moment().diff(moment(employee.birthday), 'years')} ${t('hrYears')}` : ''}</small></>],
     ['hrPhone', employee.phone || '—'],
@@ -288,11 +291,11 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
               <>
                 <span className={summary.advance_balance ? 'is-due' : ''}>
                   <small><i className="fa-solid fa-hand-holding-dollar" /> {t('advBalance')}</small>
-                  <b>₭ {formatNumber(summary.advance_balance)}</b>
+                  <b>{fx.money(summary.advance_balance)}</b>
                 </span>
                 <span>
                   <small><i className="fa-solid fa-money-check-dollar" /> {t('hrLastPayroll')}</small>
-                  <b>{summary.last_payroll ? `₭ ${formatNumber(summary.last_payroll.net)}` : '—'}</b>
+                  <b>{summary.last_payroll ? fx.money(summary.last_payroll.net) : '—'}</b>
                   {summary.last_payroll && <em>{moment(`${summary.last_payroll.period}-01`).format('MM/YYYY')}</em>}
                 </span>
               </>

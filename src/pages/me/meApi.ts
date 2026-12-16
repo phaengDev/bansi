@@ -1,7 +1,7 @@
 import type { AttendanceRecord, HalfRef, LeaveBalance, MonthStats } from '../hr/attendance/attendanceApi';
 import type { Correction, LeaveRequest } from '../hr/attendance/requestKit';
 import type { SalaryAdvance } from '../hr/payroll/advanceApi';
-import type { PayrollLine } from '../hr/payroll/payrollApi';
+import type { PayCurrency, PayrollLine } from '../hr/payroll/payrollApi';
 import type { Task, TaskFile, TaskItem } from '../hr/task/taskApi';
 import type { DueInput } from '../hr/task/TaskBits';
 import type { AttendanceDay } from '../hr/attendance/attendanceKit';
@@ -63,6 +63,8 @@ export type MyAdvanceData = {
   data: SalaryAdvance[];
   balance: number;
   rules: { enabled: boolean; max_percent: number; max_amount: number | null; max_installments: number; start_period: string; pending: boolean };
+  /** ສະກຸນເງິນເດືອນຂອງບໍລິສັດ (ເງິນເບີກໃໝ່ເປັນສະກຸນນີ້) */
+  currency?: PayCurrency;
 };
 
 /** ເປີດໜ້າໃນພື້ນທີ່ຂອງຂ້ອຍ ພ້ອມສິ່ງທີ່ຈະເຮັດ — ເຊັ່ນ ເປີດຟອມຂໍໃໝ່ (ຈາກປຸ່ມລັດໃນ "ມື້ນີ້") ຫຼື ແຈ້ງລືມສະແກນຂອງມື້ໜຶ່ງ */
@@ -74,7 +76,11 @@ export type MyOpen = (key: string, intent?: MyIntent) => void;
 export const idOf = (row: { _uuid: number }) => btoa(String(row._uuid));
 
 /** GET /payroll/me?year=YYYY — ສະລິບທີ່ຈ່າຍແລ້ວ (ເດືອນໃໝ່ສຸດກ່ອນ) + ບໍລິສັດ (ຫົວສະລິບ) */
-export type MyPayslip = PayrollLine & { payroll: { _uuid: number; period: string; workdays: number; number: string | null; pay_date: string | null } };
+export type MyPayslip = PayrollLine & {
+  payroll: { _uuid: number; period: string; workdays: number; number: string | null; pay_date: string | null };
+  /** ສະກຸນຂອງໃບເງິນເດືອນນັ້ນ */
+  currency?: PayCurrency;
+};
 export type MyPayslipData = {
   data: MyPayslip[];
   company: { name_la: string; name_en: string | null; logo_url: string | null } | null;
@@ -91,6 +97,8 @@ export type MyPayPreview = {
   today: string;
   complete: boolean;
   line: PayrollLine;
+  /** ສະກຸນຂອງໃບ (ຈ່າຍແລ້ວ) ຫຼື ຂອງບໍລິສັດ (ຄາດຄະເນ / HR ກຳລັງກວດ) */
+  currency?: PayCurrency;
 };
 
 /** ວຽກໃນພື້ນທີ່ຂອງຂ້ອຍ (GET /task/me, /task/me/assigned) — ໂຄງດຽວກັບວຽກໃນໜ້າ HR + ຜູ້ມອບໝາຍ */

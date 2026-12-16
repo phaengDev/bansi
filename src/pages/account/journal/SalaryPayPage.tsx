@@ -8,7 +8,7 @@ import { putApi } from '../../../utils/configApi';
 import { ReasonModal, YearStepper } from '../setting/settingKit';
 import { refreshAccountingPending, useAccountingPending, type PendingPayroll } from '../accountingPending';
 import { periodLabel, usePostData } from '../../hr/attendance/attendanceApi';
-import { cycleOfPeriod, cycleText, isCalendarCycle, kip, type Payroll } from '../../hr/payroll/payrollApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, type Payroll, KIP, kipTotalOf, payMoney, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
 import PayrollPayModal from '../../hr/payroll/PayrollPayModal';
 import PayrollDetail from '../../hr/payroll/PayrollDetail';
 import PayrollHistory from '../../hr/payroll/PayrollHistory';
@@ -25,6 +25,7 @@ const SalaryPayPage = () => {
   const { data, loading, reload } = usePostData<{ data: Payroll[] }>('/accounting/payroll/fetch', { year });
   const [openId, setOpenId] = useState<number | null>(null);
   const [action, setAction] = useState<{ kind: 'pay' | 'return'; row: PendingPayroll } | null>(null);
+  const fx = usePayMoney();
 
   const changed = () => {
     refreshAccountingPending();
@@ -51,22 +52,22 @@ const SalaryPayPage = () => {
       <div className="acc-rp-kpis">
         <div className="acc-rp-kpi is-main">
           <small>{t('payStatusSubmitted')}</small>
-          <b>₭ {kip(sum(waiting, (p) => p.total_net))}</b>
+          <b>{totalByCurrency(waiting, (p) => p.total_net, fx.cur)}</b>
           <em>{waiting.length} {t('deskDocs')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('payYrPaid')} {year}</small>
-          <b>₭ {kip(sum(paid, (p) => p.total_net))}</b>
+          <b>{totalByCurrency(paid, (p) => p.total_net, fx.cur)}</b>
           <em className="is-flat">{paid.length} {t('payHistTimes')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('paySso')} {year}</small>
-          <b>₭ {kip(sum(paid, (p) => p.total_sso_employee + p.total_sso_employer))}</b>
+          <b>{payMoney(sum(paid, (p) => kipTotalOf(p, 'total_sso_employee') + kipTotalOf(p, 'total_sso_employer')), KIP)}</b>
           <em className="is-flat">{t('deskToRemit')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('payTax')} {year}</small>
-          <b>₭ {kip(sum(paid, (p) => p.total_tax))}</b>
+          <b>{payMoney(sum(paid, (p) => kipTotalOf(p, 'total_tax')), KIP)}</b>
           <em className="is-flat">{t('deskToRemit')}</em>
         </div>
       </div>
@@ -77,12 +78,13 @@ const SalaryPayPage = () => {
             {waiting.map((p) => {
               const cycle = cycleOfPeriod(p.period, 0, p);
               return (
-                <DeskItem key={p._uuid} tone="violet" icon="fa-money-check-dollar" label={t('payNetTotal')} amount={kip(p.total_net)}
+                <DeskItem key={p._uuid} tone="violet" icon="fa-money-check-dollar" label={t('payNetTotal')} amount={payMoney(p.total_net, p.currency)}
                   title={<>{t('accountAppPayroll')} {periodLabel(p.period)}{!isCalendarCycle(cycle) && <small className="acc-desk-cycle"> · {cycleText(cycle)}</small>}</>}
                   detail={[
-                    `${p.employees} ${t('hrPeople')}`, `${t('payGross')} ${kip(p.total_gross)}`, `${t('payTax')} ${kip(p.total_tax)}`,
-                    `${t('paySso')} ${kip(p.total_sso_employee + p.total_sso_employer)}`,
-                    p.total_advance_deduction > 0 && `${t('payAdvanceShort')} ${kip(p.total_advance_deduction)}`,
+                    // ອາກອນ / ປກສ ເປັນກີບ (ນຳສົ່ງລັດ) — ໃບສະກຸນອື່ນຈຶ່ງມີສັນຍາລັກທັງສອງ
+                    `${p.employees} ${t('hrPeople')}`, `${t('payGross')} ${payMoney(p.total_gross, p.currency)}`, `${t('payTax')} ${payMoney(kipTotalOf(p, 'total_tax'), KIP)}`,
+                    `${t('paySso')} ${payMoney(kipTotalOf(p, 'total_sso_employee') + kipTotalOf(p, 'total_sso_employer'), KIP)}`,
+                    p.total_advance_deduction > 0 && `${t('payAdvanceShort')} ${payMoney(p.total_advance_deduction, p.currency)}`,
                   ].filter(Boolean).join(' · ')}
                   by={<><i className="fa-solid fa-paper-plane" /> {byWhen(p.submitted_by, p.submittedAt)}</>}
                 >

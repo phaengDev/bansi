@@ -15,12 +15,13 @@ import {
 import { runSave, saveSetting, useStatusToggle } from '../../account/setting/settingApi';
 import { HrAvatar } from '../hrKit';
 import { fullName, useHrList } from '../hrApi';
-import { kip, kipFormatter } from './payrollApi';
+import { usePayMoney } from './payrollApi';
 import { ALLOWANCE_MONTHLY, ALLOWANCE_PER_DAY, AllowanceModal, BasisChip, type AllowanceType } from './allowanceKit';
 
 /** ຟອມປະເພດ — ຊື່, ວິທີຄິດ, ອາກອນ / ປກສ, ຈຳນວນຕາມຕຳແໜ່ງ (ຫວ່າງ = ຕຳແໜ່ງນັ້ນບໍ່ໄດ້ຮັບ) */
 const TypeForm = ({ data, count, onClose, onSaved }: { data: AllowanceType | null; count: number; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
+  const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const positions = usePositions();
   const [saving, setSaving] = useState(false);
@@ -85,7 +86,7 @@ const TypeForm = ({ data, count, onClose, onSaved }: { data: AllowanceType | nul
             {positions.map((p) => (
               <label key={p._uuid} className={Number(amounts[p._uuid]) > 0 ? 'is-set' : ''}>
                 <span>{p.position_name}</span>
-                <NumberInput value={amounts[p._uuid] ?? ''} formatter={kipFormatter} controls={false} prefix="₭" placeholder="0"
+                <NumberInput value={amounts[p._uuid] ?? ''} formatter={fx.formatter} controls={false} prefix={fx.symbol} placeholder="0"
                   onChange={(v) => setAmounts((prev) => ({ ...prev, [p._uuid]: v === '' || v === null ? null : Number(String(v).replace(/,/g, '')) }))}
                 />
               </label>
@@ -100,6 +101,7 @@ const TypeForm = ({ data, count, onClose, onSaved }: { data: AllowanceType | nul
 /** ແຖບ "ປະເພດ" — ບັດຂອງແຕ່ລະປະເພດ */
 const TypesTab = ({ rows, loading, reload }: { rows: AllowanceType[]; loading: boolean; reload: () => void }) => {
   const t = useT();
+  const fx = usePayMoney();
   const statusToggle = useStatusToggle('/allowance/type', reload);
   const [editing, setEditing] = useState<AllowanceType | null | undefined>(undefined);
   const positions = usePositions();
@@ -130,7 +132,7 @@ const TypesTab = ({ rows, loading, reload }: { rows: AllowanceType[]; loading: b
               badge={<i className="fa-solid fa-coins" />}
               title={r.name}
               subtitle={r.positions.length
-                ? r.positions.slice(0, 3).map((p) => `${posName(p.position_id)} ₭ ${kip(p.amount)}`).join(' · ') + (r.positions.length > 3 ? ' …' : '')
+                ? r.positions.slice(0, 3).map((p) => `${posName(p.position_id)} ${fx.money(p.amount)}`).join(' · ') + (r.positions.length > 3 ? ' …' : '')
                 : t('alPersonalOnly')}
               meta={
                 <>
@@ -164,6 +166,7 @@ type OverviewRow = {
 /** ແຖບ "ລາຍຄົນ" — ຕາຕະລາງ ພະນັກງານ × ປະເພດ (ມື້ນີ້); ກົດຕາລາງ = ຕັ້ງ / ປ່ຽນ ຈຳນວນລາຍຄົນ */
 const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
   const t = useT();
+  const fx = usePayMoney();
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<{ row: OverviewRow; type: AllowanceType } | null>(null);
@@ -213,12 +216,12 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
                             title={cell ? t(cell.source === 'personal' ? 'alFromPersonal' : 'alFromPosition') : t('alSetPersonal')}
                             onClick={() => setEditing({ row: r, type: x })}
                           >
-                            {cell ? kip(cell.amount) : <i className="fa-solid fa-plus" />}
+                            {cell ? fx.amount(cell.amount) : <i className="fa-solid fa-plus" />}
                           </button>
                         </td>
                       );
                     })}
-                    <td className="is-num al-total-cell">{monthlyTotal(r) ? kip(monthlyTotal(r)) : '—'}</td>
+                    <td className="is-num al-total-cell">{monthlyTotal(r) ? fx.amount(monthlyTotal(r)) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -227,8 +230,8 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
         </div>
       )}
       <div className="sh-legend">
-        <span><span className="al-cell is-position">₭</span> {t('alFromPosition')}</span>
-        <span><span className="al-cell is-personal">₭</span> {t('alFromPersonal')}</span>
+        <span><span className="al-cell is-position">{fx.symbol}</span> {t('alFromPosition')}</span>
+        <span><span className="al-cell is-personal">{fx.symbol}</span> {t('alFromPersonal')}</span>
       </div>
       {editing && (
         <AllowanceModal employeeId={editing.row._uuid} employeeName={`${editing.row.emp_code} ${fullName(editing.row)}`} types={types}

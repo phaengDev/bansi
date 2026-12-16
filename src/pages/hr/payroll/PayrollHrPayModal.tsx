@@ -6,7 +6,7 @@ import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { periodLabel } from '../attendance/attendanceApi';
-import { cycleOfPeriod, kip, type Payroll } from './payrollApi';
+import { cycleOfPeriod, type Payroll, usePayMoney } from './payrollApi';
 
 /**
  * ຈ່າຍເງິນເດືອນ ຂອງບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (useHrPays) — HR ຢືນຢັນຈົບເລີຍ: ບໍ່ເລືອກບັນຊີ, ບໍ່ລົງບັນຊີ, ບໍ່ບັນທຶກລາຍຈ່າຍ;
@@ -14,6 +14,7 @@ import { cycleOfPeriod, kip, type Payroll } from './payrollApi';
  */
 const PayrollHrPayModal = ({ payroll, onClose, onPaid }: { payroll: Payroll; onClose: () => void; onPaid: (payroll: Payroll) => void }) => {
   const t = useT();
+  const fx = usePayMoney(payroll.currency);
   const [saving, setSaving] = useState(false);
   const periodStart = moment(cycleOfPeriod(payroll.period, 0, payroll).start);
   const [date, setDate] = useState(new Date());
@@ -33,7 +34,7 @@ const PayrollHrPayModal = ({ payroll, onClose, onPaid }: { payroll: Payroll; onC
         <div className="pay-pay-total">
           <span>
             <small>{t('payNetTotal')}</small>
-            <b>₭ {kip(payroll.total_net)}</b>
+            <b>{fx.money(payroll.total_net)}</b>
           </span>
           <em><i className="fa-solid fa-users" /> {payroll.employees} {t('hrPeople')}</em>
         </div>

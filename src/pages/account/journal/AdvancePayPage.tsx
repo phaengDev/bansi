@@ -10,7 +10,7 @@ import { refreshAccountingPending, useAccountingPending, type PendingAdvance, ty
 import { fullName } from '../../hr/hrApi';
 import { HrAvatar } from '../../hr/hrKit';
 import { periodLabel, usePostData } from '../../hr/attendance/attendanceApi';
-import { accountText, kip } from '../../hr/payroll/payrollApi';
+import { accountText, payAmount, payMoney, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
 import { ADV_ACTIVE, advanceApi, type PaidAdvance } from '../../hr/payroll/advanceApi';
 import { AdvancePayModal, AdvanceStatusPill, ConfirmRepaymentModal } from '../../hr/payroll/advanceKit';
 import AdvanceDetail from '../../hr/payroll/AdvanceDetail';
@@ -42,6 +42,8 @@ const AdvancePayPage = () => {
   const { data, loading, reload } = usePostData<{ data: PaidAdvance[]; outstanding: number }>('/accounting/advance/fetch', { year });
   const [action, setAction] = useState<Action | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+  // ເງິນເບີກທີ່ຍັງເປີດຢູ່ເປັນສະກຸນເງິນເດືອນຂອງບໍລິສັດ (ປ່ຽນສະກຸນບໍ່ໄດ້ ຂະນະມີໃບເບີກຄ້າງ); ປະຫວັດອາດຕ່າງສະກຸນ
+  const fx = usePayMoney();
 
   const changed = () => {
     refreshAccountingPending();
@@ -75,22 +77,22 @@ const AdvancePayPage = () => {
       <div className="acc-rp-kpis">
         <div className="acc-rp-kpi is-main">
           <small>{t('advOutstanding')}</small>
-          <b>₭ {kip(data?.outstanding ?? 0)}</b>
+          <b>{fx.money(data?.outstanding ?? 0)}</b>
           <em>{t('advPostAccount')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('deskAdvancePay')}</small>
-          <b>₭ {kip(sum(advances))}</b>
+          <b>{fx.money(sum(advances))}</b>
           <em className="is-flat">{advances.length} {t('deskDocs')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('deskRepay')}</small>
-          <b>₭ {kip(sum(repayments))}</b>
+          <b>{fx.money(sum(repayments))}</b>
           <em className="is-flat">{repayments.length} {t('deskDocs')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('payYrPaid')} {year}</small>
-          <b>₭ {kip(sum(paid))}</b>
+          <b>{totalByCurrency(paid, (a) => a.amount, fx.cur)}</b>
           <em className="is-flat">{paid.length} {t('payHistTimes')}</em>
         </div>
       </div>
@@ -106,8 +108,8 @@ const AdvancePayPage = () => {
             {!advances.length ? <DeskEmpty text={t('deskNoAdvance')} /> : (
               <ul className="acc-desk-list">
                 {advances.map((a) => (
-                  <DeskItem key={a._uuid} tone="gold" icon="fa-hand-holding-dollar" label={t('advAmount')} amount={kip(a.amount)} title={a.employee || '—'}
-                    detail={`${kip(a.monthly_deduction)} × ${a.installments} ${t('advMonths')} · ${t('advStartPeriod')} ${periodLabel(a.start_period)}${a.reason ? ` · ${a.reason}` : ''}`}
+                  <DeskItem key={a._uuid} tone="gold" icon="fa-hand-holding-dollar" label={t('advAmount')} amount={payMoney(a.amount, a.currency)} title={a.employee || '—'}
+                    detail={`${payAmount(a.monthly_deduction, a.currency)} × ${a.installments} ${t('advMonths')} · ${t('advStartPeriod')} ${periodLabel(a.start_period)}${a.reason ? ` · ${a.reason}` : ''}`}
                     by={<><i className="fa-solid fa-circle-check" /> {byWhen(a.approved_by, a.approvedAt)}</>}
                   >
                     <button type="button" className="acc-rp-btn is-primary" disabled={!canEdit} onClick={() => setAction({ kind: 'pay', row: a })}><i className="fa-solid fa-money-bill-transfer" /> {t('advPay')}</button>
@@ -120,8 +122,8 @@ const AdvancePayPage = () => {
             {!repayments.length ? <DeskEmpty text={t('deskNoRepay')} /> : (
               <ul className="acc-desk-list">
                 {repayments.map((r) => (
-                  <DeskItem key={r._uuid} tone="emerald" icon="fa-money-bill-wave" label={t('advRepayAmount')} amount={kip(r.amount)} title={r.employee || '—'}
-                    detail={`${[r.number, moment(r.repay_date).format('DD/MM/YYYY'), r.note].filter(Boolean).join(' · ')} · ${t('advBalance')} ${kip(r.left)}`}
+                  <DeskItem key={r._uuid} tone="emerald" icon="fa-money-bill-wave" label={t('advRepayAmount')} amount={payMoney(r.amount, r.currency)} title={r.employee || '—'}
+                    detail={`${[r.number, moment(r.repay_date).format('DD/MM/YYYY'), r.note].filter(Boolean).join(' · ')} · ${t('advBalance')} ${payAmount(r.left, r.currency)}`}
                     by={<><i className="fa-solid fa-user-pen" /> {r.recorded_by ?? '—'}</>}
                   >
                     <button type="button" className="acc-rp-btn" onClick={() => setOpenId(r.advance_id)}><i className="fa-solid fa-clock-rotate-left" /> {t('advHistoryShort')}</button>
@@ -162,8 +164,8 @@ const AdvancePayPage = () => {
                           <span><b>{fullName(a.employee) || '—'}</b><small className="acc-gl-ref">{a.employee?.emp_code}</small></span>
                         </span>
                       </td>
-                      <td className="is-num"><b>{kip(a.amount)}</b></td>
-                      <td className={`is-num${a.balance > 0 ? ' pay-minus' : ''}`}>{a.balance > 0 ? kip(a.balance) : '—'}</td>
+                      <td className="is-num"><b>{payMoney(a.amount, a.currency)}</b></td>
+                      <td className={`is-num${a.balance > 0 ? ' pay-minus' : ''}`}>{a.balance > 0 ? payAmount(a.balance, a.currency) : '—'}</td>
                       <td>{accountText(a.account) || '—'}</td>
                       <td><AdvanceStatusPill status={a.status} /></td>
                       <td>{a.paid_by ?? '—'}</td>

@@ -7,9 +7,7 @@ import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { ListState } from '../../account/setting/settingKit';
 import { periodLabel } from '../attendance/attendanceApi';
-import {
-  PAID, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, kip, payrollState, usePayrolls, type Payroll,
-} from './payrollApi';
+import { PAID, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, payrollState, usePayrolls, type Payroll, usePayMoney, usePayCurrency, totalByCurrency, kipValueOf, payAmount, payMoney } from './payrollApi';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { useDateNames } from '../../../utils/dateNames';
 import { useHrPays } from '../../account/accountMenus';
@@ -33,9 +31,10 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
   const paid = state.key === 'paid';
   const cycle = cycleOfPeriod(run.period, 0, run);
   const deductions = employeeDeductions(run);
+  const fx = usePayMoney(run.currency);
   return (
     <button type="button" className={`pay-book is-${state.key}`} onClick={onOpen}
-      aria-label={`${monthName(run.period)} · ₭ ${kip(run.total_net)}`}
+      aria-label={`${monthName(run.period)} · ${fx.money(run.total_net)}`}
     >
       <span className="pay-book-stamp">
         <i className={`fa-solid ${state.icon}`} /> {t(state.label)}
@@ -47,10 +46,10 @@ const PayrollBook = ({ run, onOpen }: { run: Payroll; onOpen: () => void }) => {
         {!isCalendarCycle(cycle) && <em className="pay-book-cycle"><i className="fa-regular fa-calendar" /> {cycleText(cycle)}</em>}
       </span>
       <span className="pay-book-lines">
-        <BookLine label={t('payGross')} amount={kip(run.total_gross)} />
-        <BookLine label={t('payDeductionTotal')} amount={deductions ? `−${kip(deductions)}` : '0'} tone="minus" />
-        <BookLine label={t('paySsoEmployer')} amount={kip(run.total_sso_employer)} />
-        <BookLine label={t('payNet')} amount={`₭ ${kip(run.total_net)}`} tone="total" />
+        <BookLine label={t('payGross')} amount={fx.amount(run.total_gross)} />
+        <BookLine label={t('payDeductionTotal')} amount={deductions ? `−${fx.amount(deductions)}` : '0'} tone="minus" />
+        <BookLine label={t('paySsoEmployer')} amount={fx.amount(run.total_sso_employer)} />
+        <BookLine label={t('payNet')} amount={`${fx.money(run.total_net)}`} tone="total" />
       </span>
       <span className="pay-book-foot">
         {paid
@@ -101,9 +100,11 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
   const runs = months.filter((m) => m.run).map((m) => m.run!);
   const paid = runs.filter((r) => Number(r.status) === PAID);
   const drafts = runs.filter((r) => Number(r.status) !== PAID);
-  const sum = (list: Payroll[], pick: (r: Payroll) => number) => list.reduce((n, r) => n + (Number(pick(r)) || 0), 0);
-  const peak = Math.max(1, ...runs.map((r) => Number(r.total_net) || 0));
-  const remit = sum(paid, (r) => Number(r.total_sso_employee) + Number(r.total_sso_employer) + Number(r.total_tax));
+  const company = usePayCurrency();
+  // ໃບຕ່າງສະກຸນ (ປ່ຽນສະກຸນກາງປີ) ລວມແຍກຕາມສະກຸນ; ກຣາບທຽບເປັນກີບ
+  const total = (list: Payroll[], pick: (r: Payroll) => number, symbol = true) => totalByCurrency(list, pick, company, symbol);
+  const peak = Math.max(1, ...runs.map((r) => kipValueOf(r.total_net, r)));
+  const remit = (r: Payroll) => Number(r.total_sso_employee) + Number(r.total_sso_employer) + Number(r.total_tax);
 
   /** ປຸ່ມ/ສະຖານະຂອງເດືອນທີ່ບໍ່ມີເງິນເດືອນ */
   const emptyAction = (cell: MonthCell) => {
@@ -123,17 +124,17 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
       <div className="pay-yr-kpis">
         <div className="is-main">
           <small>{t('payYrPaid')} · {paid.length} {t('payYrMonths')}</small>
-          <b>₭ {kip(sum(paid, (r) => r.total_net))}</b>
-          <em>{t('payGross')} ₭ {kip(sum(paid, (r) => r.total_gross))}</em>
+          <b>{total(paid, (r) => r.total_net)}</b>
+          <em>{t('payGross')} {total(paid, (r) => r.total_gross)}</em>
         </div>
         <div className={drafts.length ? 'is-warn' : ''}>
           <small>{t('payYrDraft')} · {drafts.length} {t('payYrMonths')}</small>
-          <b>₭ {kip(sum(drafts, (r) => r.total_net))}</b>
+          <b>{total(drafts, (r) => r.total_net)}</b>
           <em>{drafts.length ? t('payYrDraftHint') : t('payYrNoDraft')}</em>
         </div>
         <div>
           <small>{t('payYrRemit')}</small>
-          <b>₭ {kip(remit)}</b>
+          <b>{total(paid, remit)}</b>
           <em>{t('payYrRemitHint')}</em>
         </div>
         <div>
@@ -155,7 +156,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
         </header>
         <div className="pay-yr-bars">
           {months.map((cell) => {
-            const net = Number(cell.run?.total_net) || 0;
+            const net = cell.run ? kipValueOf(cell.run.total_net, cell.run) : 0;
             const state = cell.run ? `is-${payrollState(cell.run.status).key}` : cell.kind ? `is-${cell.kind}` : 'is-none';
             const content = (
               <>
@@ -168,7 +169,7 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                 <small>{moment(`${cell.period}-01`).format('MM')}</small>
               </>
             );
-            const title = cell.run ? `${monthName(cell.period)} · ₭ ${kip(net)}` : monthName(cell.period);
+            const title = cell.run ? `${monthName(cell.period)} · ${payMoney(cell.run.total_net, cell.run.currency)}` : monthName(cell.period);
             if (cell.run) {
               return <button key={cell.period} type="button" className={`pay-yr-bar ${state}`} title={title} onClick={() => onOpen(cell.run!._uuid)}>{content}</button>;
             }
@@ -227,10 +228,10 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
                       </span>
                     </td>
                     <td>{run.employees}</td>
-                    <td>{kip(run.total_gross)}</td>
-                    <td className="is-minus">{deductions ? `−${kip(deductions)}` : '0'}</td>
-                    <td>{kip(run.total_sso_employer)}</td>
-                    <td className="is-net">{kip(run.total_net)}</td>
+                    <td>{payAmount(run.total_gross, run.currency)}</td>
+                    <td className="is-minus">{deductions ? `−${payAmount(deductions, run.currency)}` : '0'}</td>
+                    <td>{payAmount(run.total_sso_employer, run.currency)}</td>
+                    <td className="is-net">{payMoney(run.total_net, run.currency)}</td>
                     <td>
                       {state.key === 'paid'
                         ? <>{moment(run.pay_date).format('DD/MM/YYYY')}{run.account && <small>{accountText(run.account)}</small>}</>
@@ -245,10 +246,10 @@ const PayrollYearView = ({ year, months, creating, onOpen, onCreate, cycleOf }: 
             <tfoot>
               <tr>
                 <td colSpan={3}>{t('total')} · {runs.length} {t('payYrMonths')}</td>
-                <td>{kip(sum(runs, (r) => r.total_gross))}</td>
-                <td className="is-minus">−{kip(sum(runs, (r) => employeeDeductions(r)))}</td>
-                <td>{kip(sum(runs, (r) => r.total_sso_employer))}</td>
-                <td className="is-net">{kip(sum(runs, (r) => r.total_net))}</td>
+                <td>{total(runs, (r) => r.total_gross, false)}</td>
+                <td className="is-minus">−{total(runs, (r) => employeeDeductions(r), false)}</td>
+                <td>{total(runs, (r) => r.total_sso_employer, false)}</td>
+                <td className="is-net">{total(runs, (r) => r.total_net)}</td>
                 <td />
               </tr>
             </tfoot>

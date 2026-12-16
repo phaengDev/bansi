@@ -3,7 +3,7 @@ import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { periodLabel, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
-import { kip, lineAdditions, lineDeductions, useCompany, type PayrollLine } from '../hr/payroll/payrollApi';
+import { lineAdditions, lineDeductions, payAmount, payMoney, useCompany, type PayCurrency, type PayrollLine, usePayMoney } from '../hr/payroll/payrollApi';
 import { PayslipModal } from '../hr/payroll/Payslip';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
@@ -27,10 +27,11 @@ const MyPay = () => {
   const t = useT();
   const [period, setPeriod] = useState(toPeriod(new Date()));
   const [year, setYear] = useState(moment().year());
-  const [open, setOpen] = useState<{ payroll: { period: string; pay_date: string | null }; line: PayrollLine; estimate?: boolean } | null>(null);
+  const [open, setOpen] = useState<{ payroll: { period: string; pay_date: string | null; currency?: PayCurrency }; line: PayrollLine; estimate?: boolean } | null>(null);
   const { data: preview, loading: previewLoading } = useGetData<MyPayPreview>('/payroll/me/preview', { month: period });
   const { data: slips, loading } = useGetData<MyPayslipData>('/payroll/me', { year });
   const company = useCompany();
+  const fx = usePayMoney(preview?.currency);
   const slipCompany = slips?.company ?? company;
 
   const status = preview ? PREVIEW_STATUS[preview.status] : null;
@@ -50,21 +51,21 @@ const MyPay = () => {
             <div className="my-pay-net">
               <span className={`att-state ${status.tone}`}><i className={`fa-solid ${status.icon}`} /> {t(status.label)}</span>
               <small>{t('payNet')}</small>
-              <b>₭ {kip(totals.net)}</b>
+              <b>{fx.money(totals.net)}</b>
               <em>{t(status.hint)}{preview.pay_date ? ` · ${t('payPaidOn')} ${moment(preview.pay_date).format('DD/MM/YYYY')}` : ''}</em>
             </div>
             <ul className="my-pay-lines">
-              <li><span>{t('hrBasicSalary')}</span><b>{kip(preview.line.base_pay)}</b></li>
+              <li><span>{t('hrBasicSalary')}</span><b>{fx.amount(preview.line.base_pay)}</b></li>
               {!!(preview.line.absence_deduction + preview.line.late_deduction) && (
-                <li className="is-minus"><span>{t('payAbsenceDeduction')} / {t('payLateDeduction')}</span><b>−{kip(preview.line.absence_deduction + preview.line.late_deduction)}</b></li>
+                <li className="is-minus"><span>{t('payAbsenceDeduction')} / {t('payLateDeduction')}</span><b>−{fx.amount(preview.line.absence_deduction + preview.line.late_deduction)}</b></li>
               )}
               {!!lineAdditions(preview.line) && (
-                <li className="is-plus"><span>{t('payAllowance')} / {t('payOvertime')} / {t('payBonus')}</span><b>+{kip(lineAdditions(preview.line))}</b></li>
+                <li className="is-plus"><span>{t('payAllowance')} / {t('payOvertime')} / {t('payBonus')}</span><b>+{fx.amount(lineAdditions(preview.line))}</b></li>
               )}
-              <li className="is-sub"><span>{t('payGross')}</span><b>{kip(totals.gross)}</b></li>
-              <li className="is-minus"><span>{t('payDeductionTotal')}</span><b>−{kip(totals.deducted)}</b></li>
+              <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>
+              <li className="is-minus"><span>{t('payDeductionTotal')}</span><b>−{fx.amount(totals.deducted)}</b></li>
             </ul>
-            <button type="button" className="acc-rp-btn" onClick={() => setOpen({ payroll: { period: preview.period, pay_date: preview.pay_date }, line: preview.line, estimate: preview.status !== 'paid' })}>
+            <button type="button" className="acc-rp-btn" onClick={() => setOpen({ payroll: { period: preview.period, pay_date: preview.pay_date, currency: fx.cur }, line: preview.line, estimate: preview.status !== 'paid' })}>
               <i className="fa-solid fa-receipt" /> {t('myPaySeeSlip')}
             </button>
           </div>
@@ -86,14 +87,14 @@ const MyPay = () => {
           {slips.data.map((slip: MyPayslip) => {
             const s = totalsOf(slip);
             return (
-              <button key={slip._uuid} type="button" className="my-slip" onClick={() => setOpen({ payroll: slip.payroll, line: slip })}>
+              <button key={slip._uuid} type="button" className="my-slip" onClick={() => setOpen({ payroll: { ...slip.payroll, currency: slip.currency }, line: slip })}>
                 <span className="my-slip-month">
                   <b>{moment(`${slip.payroll.period}-01`).format('MM')}</b>
                   <small>{moment(`${slip.payroll.period}-01`).format('YYYY')}</small>
                 </span>
                 <span className="my-slip-text">
-                  <b>₭ {kip(s.net)}</b>
-                  <small>{t('payGross')} {kip(s.gross)} · {t('payDeductionTotal')} {kip(s.deducted)}</small>
+                  <b>{payMoney(s.net, slip.currency)}</b>
+                  <small>{t('payGross')} {payAmount(s.gross, slip.currency)} · {t('payDeductionTotal')} {payAmount(s.deducted, slip.currency)}</small>
                   {slip.payroll.pay_date && <small>{t('payPaidOn')} {moment(slip.payroll.pay_date).format('DD/MM/YYYY')}</small>}
                 </span>
                 <i className="fa-solid fa-chevron-right" />

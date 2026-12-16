@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { getApi } from '../../utils/configApi';
 import { useIsAccounting } from './accountMenus';
 import { planHas, useCompanyPlan } from './companyPlan';
+import type { PayCurrency } from '../hr/payroll/payrollApi';
 
 /** ວຽກທີ່ HR ສົ່ງມາລໍຖ້າບັນຊີ (GET /accounting/pending) */
 export type PendingPayroll = {
@@ -18,8 +19,13 @@ export type PendingPayroll = {
   total_sso_employer: number;
   total_other_deduction: number;
   total_advance_deduction: number;
+  total_sso_employee_lak?: number;
+  total_sso_employer_lak?: number;
+  total_tax_lak?: number;
   submitted_by: string | null;
   submittedAt: string | null;
+  /** ສະກຸນຂອງໃບ — ຈ່າຍຈາກບັນຊີສະກຸນດຽວກັນ */
+  currency?: PayCurrency;
 };
 export type PendingAdvance = {
   _uuid: number;
@@ -32,6 +38,7 @@ export type PendingAdvance = {
   reason: string | null;
   approved_by: string | null;
   approvedAt: string | null;
+  currency?: PayCurrency;
 };
 export type PendingRepayment = {
   _uuid: number;
@@ -44,6 +51,7 @@ export type PendingRepayment = {
   /** ຍອດຄ້າງຂອງເງິນເບີກ (ຍັງບໍ່ນັບລາຍການນີ້) */
   left: number;
   recorded_by: string | null;
+  currency?: PayCurrency;
 };
 export type AccountingPending = {
   payrolls: PendingPayroll[];

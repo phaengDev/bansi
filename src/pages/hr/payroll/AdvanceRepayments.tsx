@@ -6,7 +6,7 @@ import { HrAvatar } from '../hrKit';
 import { periodLabel, usePostData } from '../attendance/attendanceApi';
 import { ListState, SearchBox } from '../../account/setting/settingKit';
 import { useHrPays } from '../../account/accountMenus';
-import { accountText, kip } from './payrollApi';
+import { accountText, payAmount, totalByCurrency, usePayCurrency } from './payrollApi';
 import { BY_CASH, REPAY_PENDING, type RepaymentRow } from './advanceApi';
 import AdvanceDetail from './AdvanceDetail';
 
@@ -19,7 +19,6 @@ const FILTERS: { key: Filter; label: string; match: (r: RepaymentRow) => boolean
   { key: 'cash', label: 'advByCash', match: (r) => isCash(r) && !isWaiting(r) },
   { key: 'waiting', label: 'advRepayWaiting', match: isWaiting },
 ];
-const total = (rows: RepaymentRow[]) => rows.reduce((n, r) => n + r.amount, 0);
 
 /**
  * ປະຫວັດການສົ່ງຄືນເງິນເບີກຂອງປີ — ຫັກຈາກເງິນເດືອນ ຫຼື ສົ່ງຄືນເອງ (ເງິນສົດ / ໂອນ), ໃຜບັນທຶກ, ບັນຊີຢືນຢັນເມື່ອໃດ ເຂົ້າບັນຊີໃດ.
@@ -27,6 +26,9 @@ const total = (rows: RepaymentRow[]) => rows.reduce((n, r) => n + r.amount, 0);
  */
 const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; handlesMoney: boolean; onChanged: () => void }) => {
   const t = useT();
+  const company = usePayCurrency();
+  /** ລວມຍອດ — ເງິນເບີກຕ່າງສະກຸນ ລວມແຍກຕາມສະກຸນ */
+  const total = (list: RepaymentRow[]) => totalByCurrency(list, (r) => r.amount, company);
   const { data, loading, reload } = usePostData<{ data: RepaymentRow[] }>('/advance/repayment/fetch', { year });
   const [filter, setFilter] = useState<Filter>('all');
   const [keyword, setKeyword] = useState('');
@@ -86,7 +88,7 @@ const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; ha
                       <b><i className={`fa-solid ${isCash(r) ? 'fa-money-bill-wave' : 'fa-money-check-dollar'} adv-way`} /> {isCash(r) ? t('advByCash') : `${t('advByPayroll')} ${r.period ? periodLabel(r.period) : ''}`}</b>
                       <small className="acc-gl-ref d-block">{[accountText(r.account), r.note].filter(Boolean).join(' · ') || '—'}</small>
                     </td>
-                    <td className="is-num"><b>{kip(r.amount)}</b></td>
+                    <td className="is-num"><b>{payAmount(r.amount, r.currency)}</b></td>
                     <td>{isWaiting(r)
                       ? <span className="adv-pending">{waitingText}</span>
                       : <span className="att-state is-present"><i className="fa-solid fa-circle-check" /> {t('advRepayReceived')}</span>}
@@ -101,8 +103,8 @@ const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; ha
               <tfoot>
                 <tr>
                   <td colSpan={3}>{t('advRepaidTotal')} · {received.length} {t('payHistTimes')}</td>
-                  <td className="is-num">₭ {kip(total(received))}</td>
-                  <td colSpan={2}>{shown.length > received.length && `${waitingText} ₭ ${kip(total(shown.filter(isWaiting)))}`}</td>
+                  <td className="is-num">{total(received)}</td>
+                  <td colSpan={2}>{shown.length > received.length && `${waitingText} ${total(shown.filter(isWaiting))}`}</td>
                 </tr>
               </tfoot>
             </table>

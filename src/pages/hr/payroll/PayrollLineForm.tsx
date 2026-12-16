@@ -7,10 +7,7 @@ import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { ATT_MODES, OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
-import {
-  MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, kip, kipFormatter, segmentsText,
-  type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayrollSettings,
-} from './payrollApi';
+import { MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, segmentsText, type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayCurrency, type PayMoney, type PayrollSettings, usePayMoney } from './payrollApi';
 
 type Values = Pick<PayrollLine,
   'allowance' | 'overtime' | 'bonus' | 'other_deduction' | 'advance_deduction' | 'absence_deduction' | 'late_deduction' | 'sso_employee'
@@ -19,7 +16,8 @@ type Amount = keyof LineResult & keyof Values;
 
 const PREVIEW_DELAY = 300;
 
-const MoneyInput = ({ label, value, onChange, disabled, hint }: {
+const MoneyInput = ({ fx, label, value, onChange, disabled, hint }: {
+  fx: PayMoney;
   label: ReactNode;
   value: number;
   onChange: (value: number) => void;
@@ -28,8 +26,8 @@ const MoneyInput = ({ label, value, onChange, disabled, hint }: {
 }) => (
   <div className="rs-form-group">
     <label className="form-label">{label}</label>
-    <NumberInput value={value} onChange={(v) => onChange(Math.max(0, Number(v) || 0))} formatter={kipFormatter}
-      controls={false} prefix="₭" min={0} disabled={disabled}
+    <NumberInput value={value} onChange={(v) => onChange(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
+      controls={false} prefix={fx.symbol} min={0} disabled={disabled}
     />
     {hint && <small className="pay-field-hint" title={typeof hint === 'string' ? hint : undefined}>{hint}</small>}
   </div>
@@ -77,7 +75,8 @@ const AdvanceSwitch = ({ value, onChange }: { value: number; onChange: (mode: nu
  * ຄ່າລ່ວງເວລາ — ແຖວເຕັມ: ສະວິດ (ຕາມບັນທຶກ OT / ປ້ອນເອງ) + ຍອດ, ແລະ ລາຍການ OT ຂອງເດືອນ (ວັນທີ, ເວລາ, ປະເພດ, ວິທີຈ່າຍ, ເງິນ).
  * ຕາມບັນທຶກ OT = ຍອດມາຈາກລາຍການທັນທີ (ບັນທຶກ OT ໃໝ່ກໍ່ຂຶ້ນເອງ); ປ້ອນເອງ = ກຳນົດຍອດເອງ ບໍ່ສົນລາຍການ
  */
-const OtBlock = ({ records, mode, manualValue, computed, onMode, onManual }: {
+const OtBlock = ({ fx, records, mode, manualValue, computed, onMode, onManual }: {
+  fx: PayMoney;
   records: Overtime[] | null;
   mode: number;
   manualValue: number;
@@ -96,13 +95,13 @@ const OtBlock = ({ records, mode, manualValue, computed, onMode, onManual }: {
         <label className="form-label">{t('payOvertime')}</label>
         <div className="pay-ot-control">
           <OtSwitch value={mode} onChange={onMode} />
-          <NumberInput value={manual ? manualValue : computed} onChange={(v) => onManual(Math.max(0, Number(v) || 0))} formatter={kipFormatter}
-            controls={false} prefix="₭" min={0} disabled={!manual}
+          <NumberInput value={manual ? manualValue : computed} onChange={(v) => onManual(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
+            controls={false} prefix={fx.symbol} min={0} disabled={!manual}
           />
         </div>
         <small className="pay-field-hint">
           {manual
-            ? (list.length ? `${t('payOtManualHint')} · ${t('payOtRecordsTotal')} ₭${kip(total)}` : t('payOtManualHint'))
+            ? (list.length ? `${t('payOtManualHint')} · ${t('payOtRecordsTotal')} ${fx.money(total)}` : t('payOtManualHint'))
             : (list.length ? `${list.length} ${t('otRecords')} · ${hoursText(hours, t)}` : t('payOtNone'))}
         </small>
       </div>
@@ -125,15 +124,15 @@ const OtBlock = ({ records, mode, manualValue, computed, onMode, onManual }: {
                 <span className={`ot-pill ${kind.tone}`}><i className={`fa-solid ${kind.icon}`} /> {t(kind.label)}</span>
                 <span className="pay-ot-method">
                   <i className={`fa-solid ${pay.icon}`} /> {t(pay.label)}
-                  {r.pay_type === 2 && <small> · {kip(r.amount)}/{t('attHour')}</small>}
+                  {r.pay_type === 2 && <small> · {fx.amount(r.amount)}/{t('attHour')}</small>}
                 </span>
-                <b className="pay-ot-amount">₭ {kip(r.pay)}</b>
+                <b className="pay-ot-amount">{fx.money(r.pay)}</b>
               </div>
             );
           })}
           <div className="pay-ot-record is-total">
             <span>{t('payOtRecordsTotal')}</span>
-            <b className="pay-ot-amount">₭ {kip(total)}</b>
+            <b className="pay-ot-amount">{fx.money(total)}</b>
           </div>
         </div>
       )}
@@ -172,8 +171,10 @@ const ModeSwitch = ({ value, policy, onChange }: { value: number; policy: 'on' |
  * ແກ້ເງິນເດືອນລາຍຄົນ (ໃບຮ່າງ) — ເງິນເພີ່ມ, ຫັກຕາມການເຂົ້າວຽກ, ປກສ, ອາກອນ, ຫັກອື່ນ. ແຕ່ລະກຸ່ມການຫັກມີນະໂຍບາຍ
  * ສະເພາະຄົນ (ຕາມບໍລິສັດ / ຫັກ / ບໍ່ຫັກ / ກຳນົດເອງ); ຜົນລວມດ້ານຂວາມາຈາກ backend (preview) ທຸກຄັ້ງທີ່ປ່ຽນ
  */
-const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
+const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }: {
   line: PayrollLine;
+  /** ສະກຸນຂອງໃບເງິນເດືອນ */
+  currency?: PayCurrency;
   /** ເດືອນຂອງໃບເງິນເດືອນ "YYYY-MM" — ດຶງບັນທຶກ OT ຂອງຄົນນີ້ */
   period: string;
   /** ຕັ້ງຄ່າເງິນເດືອນປັດຈຸບັນ — ສະແດງວ່ານະໂຍບາຍໃດປິດໄວ້ */
@@ -182,6 +183,7 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
   onSaved: (payroll: Payroll) => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney(currency);
   const [saving, setSaving] = useState(false);
   const [values, setValues] = useState<Values>({
     allowance: line.allowance,
@@ -253,7 +255,7 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
   const row = (label: ReactNode, amount: number, tone: '' | 'plus' | 'minus' | 'total' = '') => (
     <div className={`pay-preview-row${tone ? ` is-${tone}` : ''}`}>
       <span>{label}</span>
-      <b>{tone === 'minus' && amount ? '−' : tone === 'plus' && amount ? '+' : ''}{kip(amount)}</b>
+      <b>{tone === 'minus' && amount ? '−' : tone === 'plus' && amount ? '+' : ''}{fx.amount(amount)}</b>
     </div>
   );
   const prorated = line.employed_days < line.workdays;
@@ -281,9 +283,9 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
           </div>
 
           <FormSection title={t('payAdditions')}>
-            <MoneyInput label={t('payAllowance')} value={values.allowance} onChange={(v) => set('allowance', v)} />
-            <MoneyInput label={t('payBonus')} value={values.bonus} onChange={(v) => set('bonus', v)} />
-            <OtBlock records={otRecords} mode={values.overtime_mode} manualValue={values.overtime} computed={result.overtime}
+            <MoneyInput fx={fx} label={t('payAllowance')} value={values.allowance} onChange={(v) => set('allowance', v)} />
+            <MoneyInput fx={fx} label={t('payBonus')} value={values.bonus} onChange={(v) => set('bonus', v)} />
+            <OtBlock fx={fx} records={otRecords} mode={values.overtime_mode} manualValue={values.overtime} computed={result.overtime}
               onMode={(mode) => setValues((v) => ({ ...v, overtime_mode: mode, ...(mode === MODE_MANUAL ? { overtime: result.overtime } : {}) }))}
               onManual={(v) => set('overtime', v)}
             />
@@ -294,11 +296,11 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
               onChange={(mode) => setMode('deduction_mode', ['absence_deduction', 'late_deduction'], mode)}
             />
           }>
-            <MoneyInput label={t('payAbsenceDeduction')} value={shown('deduction_mode', 'absence_deduction')} disabled={!manual('deduction_mode')}
+            <MoneyInput fx={fx} label={t('payAbsenceDeduction')} value={shown('deduction_mode', 'absence_deduction')} disabled={!manual('deduction_mode')}
               onChange={(v) => set('absence_deduction', v)}
               hint={hintOf('deduction_mode', settings?.deduct_absent, `${line.absent_days + line.unpaid_days} ${t('payDays')}`)}
             />
-            <MoneyInput label={t('payLateDeduction')} value={shown('deduction_mode', 'late_deduction')} disabled={!manual('deduction_mode')}
+            <MoneyInput fx={fx} label={t('payLateDeduction')} value={shown('deduction_mode', 'late_deduction')} disabled={!manual('deduction_mode')}
               onChange={(v) => set('late_deduction', v)} hint={hintOf('deduction_mode', settings?.deduct_late, minutesText(line.late_minutes, t))}
             />
             {/* ຄົນທີ່ HR ຍົກເວັ້ນ (ຍົກເວັ້ນລາຍຄົນ) — ສູດບໍ່ຫັກຂາດ ແລະ ຊ້າ */}
@@ -314,10 +316,10 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
               onChange={(mode) => setMode('sso_mode', ['sso_employee', 'sso_employer'], mode)}
             />
           }>
-            <MoneyInput label={t('paySsoEmployee')} value={shown('sso_mode', 'sso_employee')} disabled={!manual('sso_mode')} onChange={(v) => set('sso_employee', v)}
-              hint={hintOf('sso_mode', settings?.sso_enabled, `${t('paySsoBase')} ${kip(result.sso_base)}`)}
+            <MoneyInput fx={fx} label={t('paySsoEmployee')} value={shown('sso_mode', 'sso_employee')} disabled={!manual('sso_mode')} onChange={(v) => set('sso_employee', v)}
+              hint={hintOf('sso_mode', settings?.sso_enabled, `${t('paySsoBase')} ${fx.amount(result.sso_base)}`)}
             />
-            <MoneyInput label={t('paySsoEmployer')} value={shown('sso_mode', 'sso_employer')} disabled={!manual('sso_mode')} onChange={(v) => set('sso_employer', v)}
+            <MoneyInput fx={fx} label={t('paySsoEmployer')} value={shown('sso_mode', 'sso_employer')} disabled={!manual('sso_mode')} onChange={(v) => set('sso_employer', v)}
               hint={hintOf('sso_mode', settings?.sso_enabled, t('paySsoEmployerHint'))}
             />
           </FormSection>
@@ -325,10 +327,10 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
           <FormSection title={t('payTax')} note={
             <ModeSwitch value={values.tax_mode} policy={policyOf(!!settings?.tax_enabled)} onChange={(mode) => setMode('tax_mode', ['tax'], mode)} />
           }>
-            <MoneyInput label={t('payTax')} value={shown('tax_mode', 'tax')} disabled={!manual('tax_mode')} onChange={(v) => set('tax', v)}
-              hint={hintOf('tax_mode', settings?.tax_enabled, `${t('payTaxable')} ${kip(result.taxable)}`)}
+            <MoneyInput fx={fx} label={t('payTax')} value={shown('tax_mode', 'tax')} disabled={!manual('tax_mode')} onChange={(v) => set('tax', v)}
+              hint={hintOf('tax_mode', settings?.tax_enabled, `${t('payTaxable')} ${fx.amount(result.taxable)}`)}
             />
-            <MoneyInput label={t('payOtherDeduction')} value={values.other_deduction} onChange={(v) => set('other_deduction', v)} hint={t('payOtherDeductionHint')} />
+            <MoneyInput fx={fx} label={t('payOtherDeduction')} value={values.other_deduction} onChange={(v) => set('other_deduction', v)} hint={t('payOtherDeductionHint')} />
             <div className="is-wide rs-form-group">
               <label className="form-label">{t('attNote')}</label>
               <Input value={values.note} onChange={(v) => set('note', v)} maxLength={255} placeholder={t('payNotePlaceholder')} />
@@ -342,9 +344,9 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
                 onChange={(mode) => setValues((v) => ({ ...v, advance_mode: mode, ...(mode === MODE_MANUAL ? { advance_deduction: result.advance_deduction } : {}) }))}
               />
             }>
-              <MoneyInput label={t('payAdvanceDeduction')} value={values.advance_mode === MODE_MANUAL ? values.advance_deduction : result.advance_deduction}
+              <MoneyInput fx={fx} label={t('payAdvanceDeduction')} value={values.advance_mode === MODE_MANUAL ? values.advance_deduction : result.advance_deduction}
                 disabled={values.advance_mode !== MODE_MANUAL} onChange={(v) => set('advance_deduction', v)}
-                hint={`${t('payAdvanceDue')} ${kip(result.advance_due)} · ${t('advBalance')} ${kip(result.advance_balance)}`}
+                hint={`${t('payAdvanceDue')} ${fx.amount(result.advance_due)} · ${t('advBalance')} ${fx.amount(result.advance_balance)}`}
               />
             </FormSection>
           )}
@@ -353,7 +355,7 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
         <aside className={`pay-preview${previewing ? ' is-busy' : ''}`}>
           <header><i className="fa-solid fa-calculator" /> {t('payBreakdown')}</header>
           {row(<>{t('hrBasicSalary')}{line.salary_segments?.length
-            ? <small> · {segmentsText(line.salary_segments)}</small>
+            ? <small> · {segmentsText(line.salary_segments, fx.cur)}</small>
             : prorated && <small> · {line.employed_days}/{line.workdays} {t('payDays')}</small>}</>, prorated || line.salary_segments?.length ? result.base_pay : result.basic_salary)}
           {row(t('payAbsenceDeduction'), result.absence_deduction, 'minus')}
           {row(t('payLateDeduction'), result.late_deduction, 'minus')}
@@ -374,9 +376,9 @@ const PayrollLineForm = ({ line, period, settings, onClose, onSaved }: {
           {row(t('payAdvanceDeduction'), result.advance_deduction, 'minus')}
           <div className={`pay-preview-net${result.net < 0 ? ' is-bad' : ''}`}>
             <span>{t('payNet')}</span>
-            <b>₭ {kip(result.net)}</b>
+            <b>{fx.money(result.net)}</b>
           </div>
-          <p className="pay-preview-note"><i className="fa-solid fa-building" /> {t('paySsoEmployer')} {kip(result.sso_employer)}</p>
+          <p className="pay-preview-note"><i className="fa-solid fa-building" /> {t('paySsoEmployer')} {fx.amount(result.sso_employer)}</p>
           {warning && <p className="pay-preview-warn"><i className="fa-solid fa-triangle-exclamation" /> {warning}</p>}
         </aside>
       </div>

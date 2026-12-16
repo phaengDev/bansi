@@ -1319,6 +1319,7 @@
 
     &.is-absent { color: #c4343a; background: #ffeceb; }
     &.is-late { color: #a8620a; background: #fff1d6; }
+    &.is-leave { color: #1d5f99; background: #e8f2fb; }
   }
 }
 
@@ -2630,6 +2631,35 @@
   .acc-desk-actions { width: 100%; justify-content: flex-end; }
 }
 
+
+// ໃບເງິນເດືອນສະກຸນຕ່າງປະເທດ: ສະກຸນ + ອັດຕາແລກປ່ຽນ (ປຸ່ມແກ້ອັດຕາ ໃນໃບຮ່າງ)
+.acc-bg-note.pay-fx-note {
+  margin: 0;
+  padding: 9px 12px;
+  color: #4b3a8f;
+  background: #f1eeff;
+  border: 1px solid #ddd5ff;
+  border-radius: 10px;
+  font-size: 12.5px;
+
+  &.is-warn { color: #8a4b04; background: #fff4dc; border-color: #f5d79b; }
+
+  .pay-fx-edit {
+    margin-left: auto;
+    padding: 3px 10px;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    background: #fff;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.acc-book-modal .pay-fx-auto { justify-content: center; }
 
 // ໃບເງິນເດືອນທີ່ສົ່ງໃຫ້ບັນຊີແລ້ວ
 .acc-bg-note.pay-submitted-note {

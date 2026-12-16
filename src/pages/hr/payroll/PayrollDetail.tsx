@@ -10,16 +10,14 @@ import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
 import { minutesText, periodLabel } from '../attendance/attendanceApi';
 import { AttModeTag } from '../attendance/attendanceKit';
-import {
-  lineAdditions,
-  DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, kip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine,
-} from './payrollApi';
+import { lineAdditions, DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isKip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
 import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
 import PayrollLineForm from './PayrollLineForm';
 import PayrollPayModal from './PayrollPayModal';
 import PayrollHrPayModal from './PayrollHrPayModal';
+import PayrollRateModal, { rateText } from './PayrollRateModal';
 import { ReasonModal, SettingModal } from '../../account/setting/settingKit';
 
 /** ແບບຟອມນຳເຂົ້າ BCEL i-Bank (ໂອນເງິນເດືອນເປັນຊຸດ) ແລະ ທະນາຄານທີ່ຮັບໄດ້ໃນໄຟລ໌ (ຕົວຫຍໍ້ຂອງທະນາຄານໃນຂໍ້ມູນພະນັກງານ) */
@@ -48,12 +46,13 @@ const IBankChoice = ({ payroll, busy, onClose, onPick }: {
   onPick: (recalcFirst: boolean) => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney(payroll.currency);
   const [choice, setChoice] = useState<'recalc' | 'current'>(canEdit ? 'recalc' : 'current');
   const options: { value: 'recalc' | 'current'; label: string; hint: string; icon: string; disabled?: boolean }[] = [
     { value: 'recalc', label: t('payIBankRecalc'), hint: canEdit ? t('payIBankRecalcHint') : t('payIBankNoEdit'), icon: 'fa-rotate', disabled: !canEdit },
     {
       value: 'current', label: t('payIBankCurrent'), icon: 'fa-calculator',
-      hint: `${t('payIBankCurrentHint')} ${moment(payroll.updatedAt).format('DD/MM/YYYY HH:mm')} · ${t('payNet')} ₭ ${kip(payroll.total_net)}`,
+      hint: `${t('payIBankCurrentHint')} ${moment(payroll.updatedAt).format('DD/MM/YYYY HH:mm')} · ${t('payNet')} ${fx.money(payroll.total_net)}`,
     },
   ];
   return (
@@ -100,6 +99,8 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   const [busy, setBusy] = useState(false);
   /** ໃບຮ່າງ: ເລືອກວິທີສ້າງໄຟລ໌ i-Bank */
   const [iBankOpen, setIBankOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
+  const fx = usePayMoney(data?.currency);
 
   if (!data) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 
@@ -110,6 +111,9 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   /** ປຸ່ມຂອງ HR (ຄິດໄລ່ໃໝ່, ລຶບ, ສົ່ງ / ດຶງຄືນ) — ບໍ່ສະແດງເມື່ອບັນຊີເປີດຈາກໜ້າຂອງບັນຊີ */
   const hrView = !isAccountingView;
   const lines = data.lines ?? [];
+  // ໃບສະກຸນຕ່າງປະເທດ: ອາກອນ / ປກສ ຄິດເປັນກີບດ້ວຍອັດຕາຂອງໃບ — ບໍ່ມີອັດຕາ = ສົ່ງ / ຈ່າຍບໍ່ໄດ້ (backend ປະຕິເສດ)
+  const foreign = !isKip(data.currency);
+  const noRate = foreign && !(Number(data.fx_rate) > 0);
   const title = `${t('accountAppPayroll')} ${periodLabel(data.period)}`;
 
   const updated = (next: Payroll) => {
@@ -132,7 +136,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   };
 
   const recalc = () => run(async () => (await putApi(`/payroll/recalc/${btoa(String(id))}`)).data.data, 'payRecalculated');
-  const submit = () => Notific.confirm(`${t('paySubmitConfirm')} ${periodLabel(data.period)} · ₭ ${kip(data.total_net)}`, () =>
+  const submit = () => Notific.confirm(`${t('paySubmitConfirm')} ${periodLabel(data.period)} · ${fx.money(data.total_net)}`, () =>
     run(async () => (await putApi(`/payroll/submit/${btoa(String(id))}`)).data.data, 'paySubmitted'));
   const recall = () => Notific.confirm(`${t('payRecallConfirm')} ${periodLabel(data.period)}`, () =>
     run(async () => (await putApi(`/payroll/recall/${btoa(String(id))}`)).data.data, 'payRecalled'));
@@ -228,7 +232,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
     try {
       await exportFromTemplate(IBANK_TEMPLATE, rows, `BCEL-iBank_payroll_${data.period}`, { textCols: [0] });
       // ສະຫຼຸບໃຫ້ທຽບກັບຍອດທີ່ i-Bank ສະແດງຫຼັງອັບໂຫຼດ
-      Notific.success(`${t('payIBankDone')} ${rows.length} ${t('hrPeople')} · ₭ ${kip(total)} (${basis})`);
+      Notific.success(`${t('payIBankDone')} ${rows.length} ${t('hrPeople')} · ${fx.money(total)} (${basis})`);
       if (noName) Notific.warning(`${noName} ${t('payIBankNoName')}`);
       if (skipped) Notific.warning(`${skipped} ${t('payIBankSkipped')}`);
     } catch (error) {
@@ -304,12 +308,12 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
           <button type="button" className="acc-rp-btn" onClick={printAll} disabled={!lines.length}><i className="fa-solid fa-print" /> {t('paySlips')}</button>
           {/* HR: ສົ່ງໃຫ້ບັນຊີ / ດຶງຄືນ — ບໍ່ແຕະເງິນ */}
           {hrView && draft && hrPays && (
-            <button type="button" className="acc-rp-btn is-primary" disabled={!canPay || busy || data.total_net <= 0} onClick={() => setPaying(true)}>
+            <button type="button" className="acc-rp-btn is-primary" disabled={!canPay || busy || data.total_net <= 0 || noRate} onClick={() => setPaying(true)}>
               <i className="fa-solid fa-money-bill-transfer" /> {t('payPaySalary')}
             </button>
           )}
           {hrView && draft && !hrPays && (
-            <button type="button" className="acc-rp-btn is-primary" disabled={!canEdit || busy || data.total_net <= 0} onClick={submit}>
+            <button type="button" className="acc-rp-btn is-primary" disabled={!canEdit || busy || data.total_net <= 0 || noRate} onClick={submit}>
               <i className="fa-solid fa-paper-plane" /> {t('paySubmit')}
             </button>
           )}
@@ -362,35 +366,48 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
           )}
         </p>
       )}
+      {foreign && (
+        <p className={`acc-bg-note pay-fx-note${noRate ? ' is-warn' : ''}`}>
+          <i className="fa-solid fa-coins" /> <b>{fx.cur.code}</b>
+          {noRate ? <> · {t('payFxMissing')}</> : (
+            <> · {t('payFxRate')} 1 {fx.cur.code} = <b>{rateText(data.fx_rate)}</b> {t('payFxPer')} ({t(Number(data.fx_rate_manual) === 1 ? 'payFxManual' : 'payFxAuto')}) · {t('payFxNote')}</>
+          )}
+          {hrView && draft && canEdit && (
+            <button type="button" className="pay-fx-edit" disabled={busy} onClick={() => setRateOpen(true)}>
+              <i className="fa-solid fa-pen" /> {t('payFxEdit')}
+            </button>
+          )}
+        </p>
+      )}
       {!!noBank && <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {noBank} {t('payNoBankAccount')}</p>}
 
       <div className={`acc-rp-body${loading || busy ? ' is-refreshing' : ''}`}>
         <div className="acc-rp-kpis">
           <div className="acc-rp-kpi is-main">
             <small>{t('payNetTotal')}</small>
-            <b>₭ {kip(data.total_net)}</b>
+            <b>{fx.money(data.total_net)}</b>
             <em>{data.employees} {t('hrPeople')}</em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payGross')}</small>
-            <b>{kip(data.total_gross)}</b>
+            <b>{fx.amount(data.total_gross)}</b>
             <em className="is-flat">
-              {data.total_attendance_deduction ? `−${kip(data.total_attendance_deduction)} ${t('payAttendanceShort')}` : ''}
-              {data.total_additions ? ` +${kip(data.total_additions)} ${t('payAdditionsShort')}` : ''}
+              {data.total_attendance_deduction ? `−${fx.amount(data.total_attendance_deduction)} ${t('payAttendanceShort')}` : ''}
+              {data.total_additions ? ` +${fx.amount(data.total_additions)} ${t('payAdditionsShort')}` : ''}
             </em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payDeductionTotal')}</small>
-            <b>{kip(employeeDeductions(data))}</b>
+            <b>{fx.amount(employeeDeductions(data))}</b>
             <em className="is-flat">
-              {t('paySso')} {kip(data.total_sso_employee)} · {t('payTax')} {kip(data.total_tax)}
-              {!!data.total_advance_deduction && <> · {t('payAdvanceShort')} {kip(data.total_advance_deduction)}</>}
+              {t('paySso')} {fx.amount(data.total_sso_employee)} · {t('payTax')} {fx.amount(data.total_tax)}
+              {!!data.total_advance_deduction && <> · {t('payAdvanceShort')} {fx.amount(data.total_advance_deduction)}</>}
             </em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payCompanyCost')}</small>
-            <b>{kip(data.total_gross + data.total_sso_employer)}</b>
-            <em className="is-flat">{t('paySsoEmployer')} {kip(data.total_sso_employer)}</em>
+            <b>{fx.amount(data.total_gross + data.total_sso_employer)}</b>
+            <em className="is-flat">{t('paySsoEmployer')} {fx.amount(data.total_sso_employer)}</em>
           </div>
         </div>
 
@@ -434,20 +451,21 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                             <b>{l.present_days}/{l.employed_days}</b>
                             {!!(l.absent_days + l.unpaid_days) && <em className="is-absent">{t('attShortAbsent')} {l.absent_days + l.unpaid_days}</em>}
                             {!!l.late_minutes && <em className="is-late" title={minutesText(l.late_minutes, t)}>{t('attShortLate')} {l.late_days}</em>}
+                            {Number(l.late_leave_days) > 0 && <em className="is-leave" title={t('payLateLeaveHint')}>{t('payLateLeaveDays')} {l.late_leave_days}</em>}
                           </span>
                         </td>
                         <td className="is-num">
-                          {kip(l.base_pay)}
-                          {l.base_pay !== l.basic_salary && <small className="acc-gl-ref">/ {kip(l.basic_salary)}</small>}
+                          {fx.amount(l.base_pay)}
+                          {l.base_pay !== l.basic_salary && <small className="acc-gl-ref">/ {fx.amount(l.basic_salary)}</small>}
                         </td>
-                        <td className="is-num pay-minus">{l.absence_deduction + l.late_deduction ? `−${kip(l.absence_deduction + l.late_deduction)}` : '—'}</td>
-                        <td className="is-num pay-plus">{lineAdditions(l) ? `+${kip(lineAdditions(l))}` : '—'}</td>
-                        <td className="is-num"><b>{kip(l.gross)}</b></td>
-                        <td className="is-num">{kip(l.sso_employee)}</td>
-                        <td className="is-num">{kip(l.tax)}</td>
-                        <td className="is-num">{l.other_deduction ? kip(l.other_deduction) : '—'}</td>
-                        <td className="is-num">{l.advance_deduction ? kip(l.advance_deduction) : '—'}</td>
-                        <td className={`is-num pay-net${l.net < 0 ? ' is-bad' : ''}`}><b>{kip(l.net)}</b></td>
+                        <td className="is-num pay-minus">{l.absence_deduction + l.late_deduction ? `−${fx.amount(l.absence_deduction + l.late_deduction)}` : '—'}</td>
+                        <td className="is-num pay-plus">{lineAdditions(l) ? `+${fx.amount(lineAdditions(l))}` : '—'}</td>
+                        <td className="is-num"><b>{fx.amount(l.gross)}</b></td>
+                        <td className="is-num">{fx.amount(l.sso_employee)}</td>
+                        <td className="is-num">{fx.amount(l.tax)}</td>
+                        <td className="is-num">{l.other_deduction ? fx.amount(l.other_deduction) : '—'}</td>
+                        <td className="is-num">{l.advance_deduction ? fx.amount(l.advance_deduction) : '—'}</td>
+                        <td className={`is-num pay-net${l.net < 0 ? ' is-bad' : ''}`}><b>{fx.amount(l.net)}</b></td>
                         <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>
                           <button type="button" className="acc-gl-act" title={t('paySlip')} onClick={() => setSlip(l)}><i className="fa-solid fa-receipt" /></button>
                           {draft && (
@@ -463,15 +481,15 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                 <tfoot>
                   <tr>
                     <td colSpan={2}><b>{t('total')}</b></td>
-                    <td className="is-num">{kip(data.total_base)}</td>
-                    <td className="is-num pay-minus">{data.total_attendance_deduction ? `−${kip(data.total_attendance_deduction)}` : '—'}</td>
-                    <td className="is-num pay-plus">{data.total_additions ? `+${kip(data.total_additions)}` : '—'}</td>
-                    <td className="is-num"><b>{kip(data.total_gross)}</b></td>
-                    <td className="is-num">{kip(data.total_sso_employee)}</td>
-                    <td className="is-num">{kip(data.total_tax)}</td>
-                    <td className="is-num">{kip(sumOf((l) => l.other_deduction))}</td>
-                    <td className="is-num">{kip(data.total_advance_deduction)}</td>
-                    <td className="is-num pay-net"><b>{kip(data.total_net)}</b></td>
+                    <td className="is-num">{fx.amount(data.total_base)}</td>
+                    <td className="is-num pay-minus">{data.total_attendance_deduction ? `−${fx.amount(data.total_attendance_deduction)}` : '—'}</td>
+                    <td className="is-num pay-plus">{data.total_additions ? `+${fx.amount(data.total_additions)}` : '—'}</td>
+                    <td className="is-num"><b>{fx.amount(data.total_gross)}</b></td>
+                    <td className="is-num">{fx.amount(data.total_sso_employee)}</td>
+                    <td className="is-num">{fx.amount(data.total_tax)}</td>
+                    <td className="is-num">{fx.amount(sumOf((l) => l.other_deduction))}</td>
+                    <td className="is-num">{fx.amount(data.total_advance_deduction)}</td>
+                    <td className="is-num pay-net"><b>{fx.amount(data.total_net)}</b></td>
                     <td />
                   </tr>
                 </tfoot>
@@ -486,14 +504,15 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
         {lines.map((l) => <Payslip key={l._uuid} payroll={data} line={l} company={company} />)}
       </div>
 
-      {editing && <PayrollLineForm line={editing} period={data.period} settings={settings} onClose={() => setEditing(null)} onSaved={updated} />}
+      {rateOpen && <PayrollRateModal payroll={data} onClose={() => setRateOpen(false)} onSaved={updated} />}
+      {editing && <PayrollLineForm line={editing} period={data.period} currency={data.currency} settings={settings} onClose={() => setEditing(null)} onSaved={updated} />}
       {paying && (hrPays
         ? <PayrollHrPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />
         : <PayrollPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />)}
       {returning && (
         <ReasonModal title={`${t('payReturnToHr')} · ${periodLabel(data.period)}`} hint={t('payReturnHint')} icon="fa-reply"
           label={t('payReturnReason')} submitLabel={t('payReturnToHr')} onClose={() => setReturning(false)} onSubmit={returnToHr}
-          summary={<div className="pay-pay-total"><span><small>{t('payNetTotal')}</small><b>₭ {kip(data.total_net)}</b></span><em><i className="fa-solid fa-users" /> {data.employees} {t('hrPeople')}</em></div>}
+          summary={<div className="pay-pay-total"><span><small>{t('payNetTotal')}</small><b>{fx.money(data.total_net)}</b></span><em><i className="fa-solid fa-users" /> {data.employees} {t('hrPeople')}</em></div>}
         />
       )}
       {iBankOpen && <IBankChoice payroll={data} busy={busy} onClose={() => setIBankOpen(false)} onPick={draftIBank} />}

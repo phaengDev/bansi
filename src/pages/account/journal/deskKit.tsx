@@ -48,7 +48,7 @@ export const DeskItem = ({ tone, icon, title, detail, by, label, amount, childre
       <small>{detail}</small>
       <small className="acc-desk-by">{by}</small>
     </span>
-    <span className="acc-desk-amount"><small>{label}</small><b>₭ {amount}</b></span>
+    <span className="acc-desk-amount"><small>{label}</small><b>{amount}</b></span>
     <span className="acc-desk-actions">{children}</span>
   </li>
 );

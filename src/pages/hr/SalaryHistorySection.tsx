@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import moment from 'moment';
-import { formatNumber, getApi } from '../../utils/configApi';
+import { getApi } from '../../utils/configApi';
 import { useT } from '../../context/LanguageContext';
 import type { Employee } from './hrApi';
+import { usePayMoney } from './payroll/payrollApi';
 
 type SalaryHistory = {
   current: number;
@@ -20,6 +21,7 @@ const monthText = (period: string) => moment(period, 'YYYY-MM').format('MM/YYYY'
  */
 const SalaryHistorySection = ({ employee }: { employee: Employee }) => {
   const t = useT();
+  const fx = usePayMoney();
   const [data, setData] = useState<SalaryHistory | null>(null);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ const SalaryHistorySection = ({ employee }: { employee: Employee }) => {
       <header>
         <h6><i className="fa-solid fa-chart-line" /> {t('shTitle')}</h6>
         {latestPaid !== undefined && latestPaid !== data.current && (
-          <small className="hr-salary-next"><i className="fa-solid fa-circle-info" /> {t('shNextPay')} ₭ {formatNumber(data.current)}</small>
+          <small className="hr-salary-next"><i className="fa-solid fa-circle-info" /> {t('shNextPay')} {fx.money(data.current)}</small>
         )}
       </header>
       {!!data.periods.length && (
@@ -53,10 +55,10 @@ const SalaryHistorySection = ({ employee }: { employee: Employee }) => {
                   {monthText(p.from)}{p.to !== p.from ? ` – ${monthText(p.to)}` : ''}
                   <small>{p.months} {t('shMonths')}</small>
                 </span>
-                <b>₭ {formatNumber(p.basic_salary)}</b>
+                <b>{fx.money(p.basic_salary)}</b>
                 {diff !== 0 && (
                   <em className={diff > 0 ? 'is-up' : 'is-down'}>
-                    <i className={`fa-solid fa-arrow-${diff > 0 ? 'up' : 'down'}`} /> {formatNumber(Math.abs(diff))}
+                    <i className={`fa-solid fa-arrow-${diff > 0 ? 'up' : 'down'}`} /> {fx.amount(Math.abs(diff))}
                   </em>
                 )}
               </li>
@@ -70,7 +72,7 @@ const SalaryHistorySection = ({ employee }: { employee: Employee }) => {
             <li key={c.at}>
               <i className="fa-solid fa-pen" />
               <span>{moment(c.at).format('DD/MM/YYYY HH:mm')} · {c.user_name ?? '—'}</span>
-              <span className="hr-salary-change">₭ {formatNumber(c.from)} <i className="fa-solid fa-arrow-right" /> <b>₭ {formatNumber(c.to)}</b></span>
+              <span className="hr-salary-change">{fx.money(c.from)} <i className="fa-solid fa-arrow-right" /> <b>{fx.money(c.to)}</b></span>
             </li>
           ))}
         </ul>

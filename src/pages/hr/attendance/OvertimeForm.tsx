@@ -9,7 +9,7 @@ import { SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { fullName } from '../hrApi';
 import { HrAvatar, employeeLabel } from '../hrKit';
-import { kip, kipFormatter } from '../payroll/payrollApi';
+import { usePayMoney } from '../payroll/payrollApi';
 import {
   OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_RATE, OT_PAY_TYPES, hoursText, suggestOtKind, toApiDay, weekdayKey,
   type Overtime, type OvertimeData,
@@ -41,6 +41,7 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   const employees = useEmployees();
   const today = toApiDay(new Date());
   const monthEnd = data.days[data.days.length - 1]?.date ?? today;
@@ -175,14 +176,14 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
             <div className="ot-amount">
               <div className="ot-field">
                 <label>{t(payType === OT_PAY_HOURLY ? 'otAmountPerHour' : 'otAmountLump')}<em>*</em></label>
-                <NumberInput value={amount} onChange={(v) => setAmount(Math.max(0, Number(v) || 0))} formatter={kipFormatter}
-                  controls={false} prefix="₭" min={0} postfix={payType === OT_PAY_HOURLY ? `/ ${t('attHour')}` : undefined}
+                <NumberInput value={amount} onChange={(v) => setAmount(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
+                  controls={false} prefix={fx.symbol} min={0} postfix={payType === OT_PAY_HOURLY ? `/ ${t('attHour')}` : undefined}
                 />
               </div>
               <div className="ot-hours is-money">
                 <small>{t('otPayPerPerson')}</small>
-                <b>₭ {kip(payType === OT_PAY_HOURLY ? amount * hours : amount)}</b>
-                {payType === OT_PAY_HOURLY && <em>{kip(amount)} × {hours} {t('attHour')}</em>}
+                <b>{fx.money(payType === OT_PAY_HOURLY ? amount * hours : amount)}</b>
+                {payType === OT_PAY_HOURLY && <em>{fx.amount(amount)} × {hours} {t('attHour')}</em>}
                 {payType === OT_PAY_LUMP && <em>{t('otLumpNote')}</em>}
               </div>
             </div>

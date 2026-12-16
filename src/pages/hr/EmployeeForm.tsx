@@ -22,6 +22,7 @@ import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useP
 import { useHrFeatures } from '../account/accountSettings';
 import { shiftTimeText } from './attendance/shiftKit';
 import { ATT_MODES, ATT_NORMAL } from './attendance/attendanceApi';
+import { usePayMoney } from './payroll/payrollApi';
 import { useCanApproveMovement } from './movement/movementApi';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
@@ -100,6 +101,7 @@ const PhotoPicker = ({ url, onPick, onClear }: {
  */
 const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const t = useT();
+  const fx = usePayMoney();
   /** ບໍ່ມີສິດເມນູເງິນເດືອນ = ບໍ່ເຫັນ/ບໍ່ສົ່ງເງິນເດືອນພື້ນຖານ (backend ຄົງຄ່າເດີມໄວ້) */
   const canSeeSalary = useCanSeeSalary();
   // ພະແນກ / ຕຳແໜ່ງ / ສາຂາ / ເງິນເດືອນ ຂອງພະນັກງານທີ່ມີຢູ່ແລ້ວ ປ່ຽນຜ່ານ ການເຄື່ອນໄຫວ — ຜູ້ມີສິດອະນຸມັດແກ້ໂດຍກົງໄດ້
@@ -426,7 +428,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
             />
             {canSeeSalary && (
               <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={amountFormatter}
-                controls={false} prefix="₭" disabled={locked}
+                controls={false} prefix={fx.symbol} disabled={locked}
               />
             )}
             {features.branches && (

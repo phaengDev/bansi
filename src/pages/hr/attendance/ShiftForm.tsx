@@ -7,7 +7,7 @@ import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
 import { ChoiceTiles, FormStep, PickerField, SettingModal } from '../../account/setting/settingKit';
 import { runSave, saveSetting } from '../../account/setting/settingApi';
-import { kipFormatter } from '../payroll/payrollApi';
+import { usePayMoney } from '../payroll/payrollApi';
 import { workHours } from '../hrApi';
 import { WeekDays, WorkTimeFields, toHHmm, toTime, toggleDayOff } from '../workTimeKit';
 import { DEFAULT_SHIFT_COLOR, SHIFT_COLORS, ShiftChip, type Shift } from './shiftKit';
@@ -28,6 +28,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const [color, setColor] = useState(data?.color || SHIFT_COLORS[count % SHIFT_COLORS.length] || DEFAULT_SHIFT_COLOR);
@@ -150,8 +151,8 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
 
         <FormStep no={3} done={Number(inputs.allowance) > 0} title={t('shAllowance')} hint={t('shAllowanceHint')}>
           <div className="is-wide">
-            <InputField name="allowance" label={t('shAllowancePerDay')} accepter={NumberInput} formatter={kipFormatter}
-              controls={false} required={false} prefix="₭"
+            <InputField name="allowance" label={t('shAllowancePerDay')} accepter={NumberInput} formatter={fx.formatter}
+              controls={false} required={false} prefix={fx.symbol}
             />
           </div>
         </FormStep>

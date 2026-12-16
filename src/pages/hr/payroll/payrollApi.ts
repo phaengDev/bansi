@@ -1,9 +1,11 @@
 import moment from 'moment';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { formatNumber, getApi, postApi } from '../../../utils/configApi';
+import { toThousands } from '../../../utils/formater';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import type { SubRef } from '../../account/journal/journalKit';
+import { useCurrency } from '../../../utils/selectOption';
 
 /**
  * ເງິນເດືອນ — api-bansi: /payroll/*. ໃບເງິນເດືອນ 1 ໃບ ຕໍ່ ເດືອນ: ຮ່າງ (HR ແກ້ / ຄິດໄລ່ໃໝ່ໄດ້) → ສົ່ງໃຫ້ບັນຊີ (ລັອກ, ລໍຖ້າຈ່າຍ)
@@ -100,6 +102,15 @@ export type PayrollLine = {
   sso_mode: number;
   tax_mode: number;
   note: string | null;
+  /** ໃບສະກຸນຕ່າງປະເທດ: ຍອດກີບທີ່ໃຊ້ຄິດ ປກສ / ອາກອນ (ໃບກີບ = ເທົ່າກັບຖັນຫຼັກ) */
+  gross_lak?: number;
+  sso_employee_lak?: number;
+  sso_employer_lak?: number;
+  taxable_lak?: number;
+  tax_lak?: number;
+  /** ມື້ລາພັກທີ່ຕັດແທນມາຊ້າ (ຕັ້ງຄ່າ "ມາຊ້າ → ຕັດມື້ລາ") ແລະ ປະເພດລາ */
+  late_leave_days?: number;
+  late_leave_type_id?: number | null;
 };
 
 export type PayrollAccount = {
@@ -147,6 +158,14 @@ export type Payroll = {
   complete: boolean;
   lines?: PayrollLine[];
   updatedAt: string;
+  /** ສະກຸນຂອງໃບ + ອັດຕາ (1 ໜ່ວຍ = ? ກີບ); fx_rate_manual = HR ໃສ່ອັດຕາເອງ */
+  currency?: PayCurrency;
+  currency_id?: number | null;
+  fx_rate?: number | null;
+  fx_rate_manual?: number;
+  total_tax_lak?: number;
+  total_sso_employee_lak?: number;
+  total_sso_employer_lak?: number;
 };
 
 export type TaxBracket = { upto: number | null; rate: number };
@@ -177,21 +196,47 @@ export type PayrollSettings = {
   budget_category_id: number | null;
   /** ວັນຕັດຮອບເງິນເດືອນ 1–30, 0 = ທ້າຍເດືອນ */
   cutoff_day: number;
+  /** ສະກຸນເງິນເດືອນ (null = ກີບ) — ຈ່າຍຈາກບັນຊີສະກຸນດຽວກັນ */
+  currency_id: number | null;
+  /** ມາຊ້າ: LATE_MONEY ຕັດເງິນ / LATE_LEAVE ຕັດມື້ລາ (late_leave_type_id) — ລາບໍ່ພໍ ສ່ວນທີ່ເຫຼືອຕັດເງິນ */
+  late_method: number;
+  late_leave_type_id: number | null;
   updatedAt: string | null;
 };
+
+export const LATE_MONEY = 1;
+export const LATE_LEAVE = 2;
 
 /** ຜົນຈາກ POST /payroll/line/preview/:id */
 export type LineResult = Pick<PayrollLine,
   'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'allowance_auto' | 'overtime' | 'shift_allowance' | 'bonus' | 'gross'
   | 'sso_base' | 'sso_employee' | 'sso_employer' | 'taxable' | 'tax' | 'other_deduction' | 'advance_due' | 'advance_balance' | 'advance_deduction' | 'net'>;
 
-export const kip = (value: number) => formatNumber(Math.round(Number(value) || 0));
-/** formatter ຂອງ NumberInput ເງິນກີບ — ບໍ່ມີທົດສະນິຍົມ (backend ປັດເປັນກີບເຕັມ); ຊ່ອງຫວ່າງຍັງຫວ່າງ */
-// ຂັ້ນດ້ວຍຈຸດ (,) ສະເໝີ ບໍ່ຂຶ້ນກັບຮູບແບບຕົວເລກຂອງບໍລິສັດ — InputNumber ອ່ານຄ່າທີ່ພິມກັບຄືນດ້ວຍການຕັດ "," ອອກ
-export const kipFormatter = (value: unknown) =>
-  value === '' || value === null || value === undefined
-    ? ''
-    : Math.round(Number(String(value).replace(/,/g, '')) || 0).toLocaleString('en-US');
+/**
+ * ສະກຸນເງິນເດືອນ — API ສົ່ງ `currency` ມາກັບໃບເງິນເດືອນ, ສະລິບ, ເງິນເບີກ ແລະ GET /payroll/cycle (ສະກຸນໃນຕັ້ງຄ່າ).
+ * ເງິນເດືອນ, ເງິນອຸດໜູນ, OT, ເງິນເບີກ ເປັນສະກຸນນີ້; ອາກອນ / ປກສ ທີ່ແຈ້ງລັດ ເປັນກີບສະເໝີ (KIP)
+ */
+export type PayCurrency = { currency_id: number | null; code: string; symbol: string; name_la: string; decimals: number; rate: number | null };
+export const KIP: PayCurrency = { currency_id: null, code: 'LAK', symbol: '₭', name_la: 'ກີບ', decimals: 0, rate: 1 };
+export const isKip = (cur?: Pick<PayCurrency, 'currency_id'> | null) => !cur?.currency_id;
+
+const decimalsOf = (cur?: Pick<PayCurrency, 'decimals'> | null) => (Number(cur?.decimals) > 0 ? Number(cur!.decimals) : 0);
+/** ຈຳນວນເງິນບໍ່ມີສັນຍາລັກ ຕາມທົດສະນິຍົມຂອງສະກຸນ: 1,250,000 (ກີບ) / 1,250.50 */
+export const payAmount = (value: unknown, cur?: Pick<PayCurrency, 'decimals'> | null) => {
+  const n = Number(value) || 0;
+  const d = decimalsOf(cur);
+  return d ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : formatNumber(Math.round(n));
+};
+/** "₭ 1,250,000" / "$ 1,250.50" */
+export const payMoney = (value: unknown, cur?: Pick<PayCurrency, 'decimals' | 'symbol'> | null) => `${cur?.symbol || KIP.symbol} ${payAmount(value, cur)}`;
+/**
+ * formatter ຂອງ NumberInput ເງິນ — ກີບບໍ່ມີທົດສະນິຍົມ (backend ປັດເປັນກີບເຕັມ), ສະກຸນອື່ນ 2 ຕຳແໜ່ງ; ຊ່ອງຫວ່າງຍັງຫວ່າງ.
+ * ຂັ້ນດ້ວຍຈຸດ (,) ສະເໝີ ບໍ່ຂຶ້ນກັບຮູບແບບຕົວເລກຂອງບໍລິສັດ — InputNumber ອ່ານຄ່າທີ່ພິມກັບຄືນດ້ວຍການຕັດ "," ອອກ
+ */
+export const payFormatter = (cur?: Pick<PayCurrency, 'decimals'> | null) => (value: unknown) => {
+  if (value === '' || value === null || value === undefined) return '';
+  return decimalsOf(cur) ? toThousands(value) : Math.round(Number(String(value).replace(/,/g, '')) || 0).toLocaleString('en-US');
+};
 export const accountText = (a?: PayrollAccount | null) =>
   a ? [a.banks?.abbr, a.acountName, a.acount_number].filter(Boolean).join(' · ') : '';
 
@@ -200,8 +245,8 @@ export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'b
   (Number(l.allowance) || 0) + (Number(l.allowance_auto) || 0) + (Number(l.overtime) || 0) + (Number(l.shift_allowance) || 0) + (Number(l.bonus) || 0);
 
 /** "01–15/11 ₭ 3,000,000 · 16–30/11 ₭ 3,600,000" — ເງິນເດືອນປ່ຽນກາງເດືອນ */
-export const segmentsText = (segments: { from: string; to: string; salary: number }[] | null | undefined) =>
-  (segments ?? []).map((s) => `${s.from.slice(8)}–${s.to.slice(8)}/${s.to.slice(5, 7)} ₭ ${kip(s.salary)}`).join(' · ');
+export const segmentsText = (segments: { from: string; to: string; salary: number }[] | null | undefined, cur?: PayCurrency | null) =>
+  (segments ?? []).map((s) => `${s.from.slice(8)}–${s.to.slice(8)}/${s.to.slice(5, 7)} ${payMoney(s.salary, cur)}`).join(' · ');
 
 /** ຫັກຈາກພະນັກງານທັງໝົດ (ປກສ + ອາກອນ + ຫັກອື່ນ + ເງິນເບີກ) */
 export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction'>) =>
@@ -269,7 +314,7 @@ export const isCalendarCycle = ({ start, end }: { start: string; end: string }) 
   start.endsWith('-01') && end === moment(start, DAY).endOf('month').format(DAY);
 
 /** ເດືອນເງິນເດືອນປັດຈຸບັນ + ຮອບ (GET /payroll/cycle) — store ກາງ ໂຫຼດເທື່ອດຽວ; ປ່ຽນວັນຕັດຮອບ = refreshPayrollCycle() */
-type CycleInfo = { current_period: string; cutoff_day: number; start: string; end: string };
+type CycleInfo = { current_period: string; cutoff_day: number; start: string; end: string; currency?: PayCurrency; late_method?: number };
 let cycleInfo: CycleInfo | null = null;
 let cycleRequest: Promise<void> | null = null;
 const cycleListeners = new Set<() => void>();
@@ -301,6 +346,67 @@ export const refreshPayrollCycle = () => {
  * ກ່ອນໂຫຼດ = ເດືອນປະຕິທິນ
  */
 export const usePayrollCurrentPeriod = () => usePayrollCycleInfo()?.current_period ?? moment().format('YYYY-MM');
+
+/** ມູນຄ່າກີບຂອງຈຳນວນໃນໃບ (ໃບສະກຸນອື່ນ × ອັດຕາຂອງໃບ) — ກຣາບ / ປຽບທຽບຂ້າມສະກຸນ */
+export const kipValueOf = (value: unknown, run: { currency?: PayCurrency | null; fx_rate?: number | null }) =>
+  (Number(value) || 0) * (isKip(run.currency) ? 1 : Number(run.fx_rate) || 0);
+
+/**
+ * ລວມເງິນຂອງຫຼາຍໃບ ທີ່ອາດຕ່າງສະກຸນ (ບໍລິສັດປ່ຽນສະກຸນເງິນເດືອນກາງປີ) — ແຍກຕາມສະກຸນ: "$ 3,500.50 + ₭ 11,000,000".
+ * symbol = false ແລະ ມີສະກຸນດຽວ = ຕົວເລກຢ່າງດຽວ (ຖັນຕາຕະລາງ); ບໍ່ມີແຖວ = 0 ຂອງ fallback
+ */
+export const totalByCurrency = <T extends { currency?: PayCurrency | null }>(
+  rows: T[], pick: (row: T) => number, fallback: PayCurrency, symbol = true,
+) => {
+  const groups = new Map<string, { cur: PayCurrency; total: number }>();
+  for (const row of rows) {
+    const cur = row.currency ?? KIP;
+    const group = groups.get(cur.code) ?? { cur, total: 0 };
+    group.total += Number(pick(row)) || 0;
+    groups.set(cur.code, group);
+  }
+  const list = groups.size ? [...groups.values()] : [{ cur: fallback, total: 0 }];
+  if (list.length === 1 && !symbol) return payAmount(list[0].total, list[0].cur);
+  return list.map((g) => payMoney(g.total, g.cur)).join(' + ');
+};
+
+/** ອາກອນ / ປກສ ເປັນກີບຂອງໃບ (ນຳສົ່ງລັດ): ໃບສະກຸນອື່ນ = *_lak, ໃບກີບ = ຍອດຂອງໃບ (ໃບເກົ່າບໍ່ມີ *_lak) */
+export const kipTotalOf = (
+  p: { currency?: PayCurrency | null; total_tax: number; total_sso_employee: number; total_sso_employer: number; total_tax_lak?: number; total_sso_employee_lak?: number; total_sso_employer_lak?: number },
+  field: 'total_tax' | 'total_sso_employee' | 'total_sso_employer',
+) => (isKip(p.currency) ? Number(p[field]) || 0 : Number(p[`${field}_lak`]) || 0);
+
+/**
+ * ສະກຸນຈາກ currency_id (ເງິນເບີກ ແລະ ແຖວທີ່ response ບໍ່ມີ `currency`) — ຈາກ useCurrency (ໂຫຼດເທື່ອດຽວ ໃຊ້ຮ່ວມກັນ); null / LAK = ກີບ
+ */
+export const useCurrencyOf = () => {
+  const currencies = useCurrency();
+  return useCallback((id?: number | null): PayCurrency => {
+    const c = id ? currencies.find((x) => x.value === Number(id)) : null;
+    if (!c || String(c.label).toUpperCase() === KIP.code) return KIP;
+    return { currency_id: c.value, code: c.label, symbol: c.genus || c.label, name_la: c.laos || c.label, decimals: 2, rate: null };
+  }, [currencies]);
+};
+
+/** ສະກຸນເງິນເດືອນຂອງບໍລິສັດ (ຕັ້ງຄ່າເງິນເດືອນ) — ກ່ອນໂຫຼດ / api ລຸ້ນເກົ່າ = ກີບ */
+export const usePayCurrency = () => usePayrollCycleInfo()?.currency ?? KIP;
+/**
+ * ເງິນຂອງໜ້າ: ສະກຸນຂອງເອກະສານ (ໃບເງິນເດືອນ / ສະລິບ / ເງິນເບີກ) ຖ້າມີ, ບໍ່ມີ = ສະກຸນເງິນເດືອນຂອງບໍລິສັດ.
+ * money(v) "$ 1,250.50", amount(v) "1,250.50", formatter ຂອງ NumberInput, symbol ສຳລັບ prefix
+ */
+export const usePayMoney = (currency?: PayCurrency | null) => {
+  const company = usePayCurrency();
+  const cur = currency ?? company;
+  return useMemo(() => ({
+    cur,
+    symbol: cur.symbol,
+    money: (value: unknown) => payMoney(value, cur),
+    amount: (value: unknown) => payAmount(value, cur),
+    formatter: payFormatter(cur),
+  }), [cur]);
+};
+
+export type PayMoney = ReturnType<typeof usePayMoney>;
 
 /** "26/11 – 25/12/2026" (ຂ້າມປີ = ໃສ່ປີທັງສອງ) */
 export const cycleText = ({ start, end }: { start: string; end: string }) =>

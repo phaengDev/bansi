@@ -11,7 +11,7 @@ import { createModel, requiredField } from '../../../utils/validate';
 import { useT } from '../../../context/LanguageContext';
 import { PickerField, SettingModal } from '../../account/setting/settingKit';
 import { runSave, toApiDate } from '../../account/setting/settingApi';
-import { kip, kipFormatter } from './payrollApi';
+import { usePayMoney } from './payrollApi';
 
 /**
  * ເງິນອຸດໜູນ — api-bansi /allowance/* (ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ). ປະເພດ: ລາຍເດືອນ / ຕໍ່ມື້ທີ່ມາວຽກ, ຄິດອາກອນ, ນັບ ປກສ;
@@ -44,9 +44,9 @@ export const BasisChip = ({ basis }: { basis: number }) => {
   return <span className={`al-basis${basis === ALLOWANCE_PER_DAY ? ' is-day' : ''}`}>{t(basis === ALLOWANCE_PER_DAY ? 'alPerDay' : 'alMonthly')}</span>;
 };
 
-/** ຈຳນວນ + ຫົວໜ່ວຍ (₭ / ເດືອນ ຫຼື ₭ / ມື້) */
-export const amountText = (amount: number, basis: number, t: (k: string) => string) =>
-  `₭ ${kip(amount)} / ${t(basis === ALLOWANCE_PER_DAY ? 'shDay' : 'alMonth')}`;
+/** ຈຳນວນ + ຫົວໜ່ວຍ (₭ / ເດືອນ ຫຼື ₭ / ມື້) — money ຈາກ usePayMoney (ສະກຸນເງິນເດືອນ) */
+export const amountText = (amount: number, basis: number, t: (k: string) => string, money: (value: number) => string) =>
+  `${money(amount)} / ${t(basis === ALLOWANCE_PER_DAY ? 'shDay' : 'alMonth')}`;
 
 /** ປະເພດທີ່ເປີດໃຊ້ (ໂຫຼດຄັ້ງດຽວຕໍ່ການເປີດ) */
 export const useAllowanceTypes = () => {
@@ -75,6 +75,7 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
   onSaved: () => void;
 }) => {
   const t = useT();
+  const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const [inputs, setInputs] = useState<any>({
@@ -105,7 +106,7 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
             />
           </div>
           <InputField name="amount" label={type?.basis === ALLOWANCE_PER_DAY ? t('alAmountPerDay') : t('alAmountPerMonth')} accepter={NumberInput}
-            formatter={kipFormatter} controls={false} prefix="₭" required={false}
+            formatter={fx.formatter} controls={false} prefix={fx.symbol} required={false}
           />
           <InputField name="start_date" label={t('alStartDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} />
           <div className="is-wide">
@@ -124,6 +125,7 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
  */
 export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: number; employeeName: string }) => {
   const t = useT();
+  const fx = usePayMoney();
   const types = useAllowanceTypes();
   const [data, setData] = useState<{ current: CurrentAllowance[]; history: AllowanceRow[] } | null>(null);
   const [editing, setEditing] = useState<{ typeId: number | null; amount: number | null } | null>(null);
@@ -175,7 +177,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
                   <BasisChip basis={c.basis} /> {t(c.source === 'personal' ? 'alFromPersonal' : 'alFromPosition')}
                 </small>
               </span>
-              <em>{amountText(c.amount, c.basis, t)}</em>
+              <em>{amountText(c.amount, c.basis, t, fx.money)}</em>
               {canEdit && (
                 <button type="button" className="acc-gl-act" title={t('edit')} onClick={() => setEditing({ typeId: c.type_id, amount: c.amount })}>
                   <i className="fa-solid fa-pen" />
@@ -183,7 +185,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
               )}
             </li>
           ))}
-          {total > 0 && <li className="al-total"><span>{t('alMonthlyTotal')}</span><em>₭ {kip(total)}</em></li>}
+          {total > 0 && <li className="al-total"><span>{t('alMonthlyTotal')}</span><em>{fx.money(total)}</em></li>}
         </ul>
       )}
       {!!data.history.length && (
@@ -192,7 +194,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
           <ul>
             {data.history.map((row) => (
               <li key={row._uuid} className={row.end_date && row.end_date < moment().format('YYYY-MM-DD') ? 'is-ended' : ''}>
-                <span>{row.name} · {amountText(row.amount, row.basis, t)}</span>
+                <span>{row.name} · {amountText(row.amount, row.basis, t, fx.money)}</span>
                 <small>{day(row.start_date)} – {row.end_date ? day(row.end_date) : t('alOngoing')}{row.note ? ` · ${row.note}` : ''}</small>
                 {canEdit && !row.end_date && (
                   <button type="button" className="acc-gl-act" title={t('alEnd')} onClick={() => end(row)}><i className="fa-solid fa-stop" /></button>

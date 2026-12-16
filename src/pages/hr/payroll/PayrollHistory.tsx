@@ -1,7 +1,7 @@
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { useDateNames } from '../../../utils/dateNames';
-import { PAID, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, kip, type Payroll } from './payrollApi';
+import { PAID, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, type Payroll, payAmount, payMoney, totalByCurrency, usePayCurrency } from './payrollApi';
 
 /**
  * ປະຫວັດການຈ່າຍເງິນເດືອນຂອງປີ (ຈ່າຍແລ້ວເທົ່ານັ້ນ, ໃໝ່ສຸດກ່ອນ) — ໃຊ້ຮ່ວມ: ໜ້າຈ່າຍເງິນເດືອນຂອງບັນຊີ ແລະ ໜ້າເງິນເດືອນຂອງ HR
@@ -12,7 +12,9 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
   const { monthName } = useDateNames();
   const paid = rows.filter((r) => Number(r.status) === PAID)
     .sort((a, b) => String(b.pay_date).localeCompare(String(a.pay_date)) || b.period.localeCompare(a.period));
-  const sum = (pick: (r: Payroll) => number) => paid.reduce((n, r) => n + (Number(pick(r)) || 0), 0);
+  const company = usePayCurrency();
+  /** ລວມທ້າຍຕາຕະລາງ — ໃບຕ່າງສະກຸນ (ປ່ຽນສະກຸນກາງປີ) ລວມແຍກຕາມສະກຸນ */
+  const sum = (pick: (r: Payroll) => number, symbol = false) => totalByCurrency(paid, pick, company, symbol);
 
   const hasAccount = paid.some((r) => r.account);
 
@@ -43,9 +45,9 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
                     <td><b>{moment(r.pay_date).format('DD/MM/YYYY')}</b><small>{r.number}</small></td>
                     <td><b>{monthName(r.period)}</b>{!isCalendarCycle(cycle) && <small>{cycleText(cycle)}</small>}</td>
                     <td>{r.employees}</td>
-                    <td>{kip(r.total_gross)}</td>
-                    <td className="is-minus">{deductions ? `−${kip(deductions)}` : '0'}</td>
-                    <td className="is-net">₭ {kip(r.total_net)}</td>
+                    <td>{payAmount(r.total_gross, r.currency)}</td>
+                    <td className="is-minus">{deductions ? `−${payAmount(deductions, r.currency)}` : '0'}</td>
+                    <td className="is-net">{payMoney(r.total_net, r.currency)}</td>
                     {hasAccount && <td className="is-text">{accountText(r.account) || '—'}</td>}
                     <td className="is-text">{r.paid_by ?? '—'}{r.paidAt && <small>{moment(r.paidAt).format('DD/MM/YYYY HH:mm')}</small>}</td>
                   </tr>
@@ -55,9 +57,9 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
             <tfoot>
               <tr>
                 <td colSpan={3}>{t('total')} · {paid.length} {t('payHistTimes')}</td>
-                <td>{kip(sum((r) => r.total_gross))}</td>
-                <td className="is-minus">−{kip(sum(employeeDeductions))}</td>
-                <td className="is-net">₭ {kip(sum((r) => r.total_net))}</td>
+                <td>{sum((r) => r.total_gross)}</td>
+                <td className="is-minus">−{sum(employeeDeductions)}</td>
+                <td className="is-net">{sum((r) => r.total_net, true)}</td>
                 <td colSpan={hasAccount ? 2 : 1} />
               </tr>
             </tfoot>

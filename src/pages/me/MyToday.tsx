@@ -6,7 +6,7 @@ import { HrAvatar } from '../hr/hrKit';
 import { dayLabel, toPeriod, useGetData, weekdayKey } from '../hr/attendance/attendanceApi';
 import { AttendanceSummary, HalfTag, LateCell, StatePill } from '../hr/attendance/attendanceKit';
 import { useMyEmployee } from '../account/accountMenus';
-import { kip } from '../hr/payroll/payrollApi';
+import { usePayMoney } from '../hr/payroll/payrollApi';
 import { ADV_PENDING } from '../hr/payroll/advanceApi';
 import { pendingApprovals, unreadNotifications, useMyInbox } from './meInbox';
 import type { MyAdvanceData, MyAttendanceData, MyCorrectionData, MyHolidays, MyLeaveData, MyOpen, MyPayPreview } from './meApi';
@@ -42,6 +42,7 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
   const { data: corrections } = useGetData<MyCorrectionData>('/correction/me', { year: moment().year() });
   const { data: advances } = useGetData<MyAdvanceData>('/advance/me');
   const { data: pay } = useGetData<MyPayPreview>('/payroll/me/preview', { month: toPeriod(new Date()) });
+  const fx = usePayMoney(pay?.currency ?? advances?.currency);
   const inbox = useMyInbox();
   const waiting = pendingApprovals(inbox);
   const unread = unreadNotifications(inbox);
@@ -140,7 +141,7 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
               {
                 key: 'advances', icon: 'fa-hand-holding-dollar', label: 'myAdvances', action: 'myAdvNew',
                 pending: advances?.data?.filter((a) => a.status === ADV_PENDING).length,
-                extra: advances && Number(advances.balance) > 0 ? `${t('advBalance')} ₭ ${kip(advances.balance)}` : undefined,
+                extra: advances && Number(advances.balance) > 0 ? `${t('advBalance')} ${fx.money(advances.balance)}` : undefined,
               },
             ].map((item) => (
               <li key={item.key}>
@@ -167,8 +168,8 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
               <button type="button" className="my-link" onClick={() => onOpen('pay')}>{t('myPaySeeSlip')} <i className="fa-solid fa-arrow-right" /></button>
             </header>
             <div className="my-pay-mini">
-              <b>₭ {kip(pay.line.net)}</b>
-              <small>{t(pay.status === 'paid' ? 'myPayPaid' : pay.status === 'draft' ? 'myPayDraft' : 'myPayEstimate')} · {t('payGross')} {kip(pay.line.gross)}</small>
+              <b>{fx.money(pay.line.net)}</b>
+              <small>{t(pay.status === 'paid' ? 'myPayPaid' : pay.status === 'draft' ? 'myPayDraft' : 'myPayEstimate')} · {t('payGross')} {fx.amount(pay.line.gross)}</small>
             </div>
           </section>
         )}

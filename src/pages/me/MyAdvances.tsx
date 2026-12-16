@@ -6,9 +6,9 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { periodLabel, useGetData } from '../hr/attendance/attendanceApi';
-import { kip } from '../hr/payroll/payrollApi';
+import { payMoney, type PayCurrency, useCurrencyOf, usePayMoney } from '../hr/payroll/payrollApi';
 import { ADV_ACTIVE, ADV_PENDING, ADV_SETTLED } from '../hr/payroll/advanceApi';
-import { AdvanceField, AdvanceProgress, AdvanceStatusPill, MoneyField } from '../hr/payroll/advanceKit';
+import { AdvanceField, AdvanceProgress, AdvanceStatusPill, MoneyField, monthlyOf } from '../hr/payroll/advanceKit';
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { idOf, type MyAdvanceData, type MyIntent } from './meApi';
 
@@ -16,14 +16,15 @@ import { idOf, type MyAdvanceData, type MyIntent } from './meApi';
  * ຂໍເບີກເງິນລ່ວງໜ້າ — ຍອດ (ບໍ່ເກີນທີ່ຍັງເບີກໄດ້), ຈຳນວນງວດຫັກຄືນ (ບໍ່ເກີນທີ່ບໍລິສັດກຳນົດ) + ຫັກຕໍ່ເດືອນ, ເຫດຜົນ
  * → POST /advance/me (HR ອະນຸມັດ ແລະ ຈ່າຍ; ເລີ່ມຫັກຈາກເງິນເດືອນຕາມເດືອນທີ່ບໍລິສັດກຳນົດ)
  */
-const AdvanceForm = ({ rules, onClose, onSaved }: { rules: MyAdvanceData['rules']; onClose: () => void; onSaved: () => void }) => {
+const AdvanceForm = ({ rules, currency, onClose, onSaved }: { rules: MyAdvanceData['rules']; currency?: PayCurrency; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
+  const fx = usePayMoney(currency);
   const [amount, setAmount] = useState(0);
   const [installments, setInstallments] = useState(1);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const maxInstallments = Math.max(1, rules.max_installments || 1);
-  const monthly = Math.ceil(amount / Math.max(1, installments));
+  const monthly = monthlyOf(amount, installments, fx.cur);
 
   const submit = async () => {
     if (amount <= 0) return Notific.warning('advAmountRequired');
@@ -48,15 +49,15 @@ const AdvanceForm = ({ rules, onClose, onSaved }: { rules: MyAdvanceData['rules'
     >
       <Form fluid>
         <FormStep no={1} done={amount > 0} title={t('advAmount')}
-          hint={rules.max_amount === null ? t('lvTypeUnlimited') : `${t('myAdvLimit')} ₭ ${kip(rules.max_amount)}${rules.max_percent ? ` (${rules.max_percent}% ${t('advOfSalary')})` : ''}`}
+          hint={rules.max_amount === null ? t('lvTypeUnlimited') : `${t('myAdvLimit')} ${fx.money(rules.max_amount)}${rules.max_percent ? ` (${rules.max_percent}% ${t('advOfSalary')})` : ''}`}
         >
           <AdvanceField label={t('advAmount')} required wide>
-            <MoneyField value={amount} onChange={setAmount} max={rules.max_amount} />
+            <MoneyField value={amount} onChange={setAmount} max={rules.max_amount} currency={{ currency: fx.cur }} />
           </AdvanceField>
         </FormStep>
 
         <FormStep no={2} done={amount > 0} title={t('advSchedule')} hint={`${t('advStartPeriod')} ${periodLabel(rules.start_period)}`}
-          note={amount > 0 ? <><i className="fa-solid fa-money-check-dollar" /> {t('advMonthly')} ₭ {kip(monthly)}</> : undefined}
+          note={amount > 0 ? <><i className="fa-solid fa-money-check-dollar" /> {t('advMonthly')} {fx.money(monthly)}</> : undefined}
         >
           <AdvanceField label={t('advInstallments')} required hint={`1–${maxInstallments} ${t('advMonths')}`}>
             <NumberInput value={installments} min={1} max={maxInstallments} postfix={t('advMonths')}
@@ -64,7 +65,7 @@ const AdvanceForm = ({ rules, onClose, onSaved }: { rules: MyAdvanceData['rules'
             />
           </AdvanceField>
           <AdvanceField label={t('advMonthly')}>
-            <div className="my-readonly">₭ {kip(monthly)}</div>
+            <div className="my-readonly">{fx.money(monthly)}</div>
           </AdvanceField>
         </FormStep>
 
@@ -86,6 +87,9 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
   const t = useT();
   const [creating, setCreating] = useState(false);
   const { data, loading, reload } = useGetData<MyAdvanceData>('/advance/me');
+  // ຍອດຄ້າງ / ວົງເງິນ = ສະກຸນເງິນເດືອນຂອງບໍລິສັດ; ແຕ່ລະໃບ = ສະກຸນຂອງໃບ (ໃບເກົ່າອາດຕ່າງສະກຸນ)
+  const fx = usePayMoney(data?.currency);
+  const currencyOf = useCurrencyOf();
   const rules = data?.rules;
   const blocked = !rules ? null : !rules.enabled ? 'myAdvOff' : rules.pending ? 'myAdvPendingExists' : rules.max_amount !== null && rules.max_amount <= 0 ? 'myAdvNoLimitLeft' : null;
 
@@ -126,7 +130,7 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
           <div className="my-grid">
             <section className="my-card">
               <header><h3><i className="fa-solid fa-scale-unbalanced" /> {t('advBalance')}</h3></header>
-              <b className={`my-big-amount${data.balance > 0 ? ' is-due' : ''}`}>₭ {kip(data.balance)}</b>
+              <b className={`my-big-amount${data.balance > 0 ? ' is-due' : ''}`}>{fx.money(data.balance)}</b>
             </section>
             <section className="my-card">
               <header><h3><i className="fa-solid fa-list-check" /> {t('myAdvRules')}</h3></header>
@@ -134,7 +138,7 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
                 <p className="my-form-warn"><i className="fa-solid fa-circle-info" /> {t(blocked)}</p>
               ) : (
                 <ul className="my-facts">
-                  <li><span>{t('myAdvLimit')}</span><b>{rules.max_amount === null ? t('lvTypeUnlimited') : `₭ ${kip(rules.max_amount)}`}</b></li>
+                  <li><span>{t('myAdvLimit')}</span><b>{rules.max_amount === null ? t('lvTypeUnlimited') : `${fx.money(rules.max_amount)}`}</b></li>
                   <li><span>{t('advMaxInstallments')}</span><b>{rules.max_installments} {t('advMonths')}</b></li>
                   <li><span>{t('advStartPeriod')}</span><b>{periodLabel(rules.start_period)}</b></li>
                 </ul>
@@ -148,18 +152,19 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
             <div className="my-advances">
               {data.data.map((row) => {
                 const repaying = row.status === ADV_ACTIVE || row.status === ADV_SETTLED;
+                const cur = currencyOf(row.currency_id);
                 return (
                   <article key={row._uuid} className="my-card my-advance">
                     <header>
                       <h3>
-                        <i className="fa-solid fa-hand-holding-dollar" /> ₭ {kip(row.amount || row.requested_amount)}
+                        <i className="fa-solid fa-hand-holding-dollar" /> {payMoney(row.amount || row.requested_amount, cur)}
                         {row.number && <small>{row.number}</small>}
                       </h3>
                       <AdvanceStatusPill status={row.status} />
                     </header>
                     {repaying && <AdvanceProgress row={row} />}
                     <ul className="my-facts">
-                      <li><span>{t('advMonthly')}</span><b>₭ {kip(row.monthly_deduction)} · {row.installments} {t('advMonths')}</b></li>
+                      <li><span>{t('advMonthly')}</span><b>{payMoney(row.monthly_deduction, cur)} · {row.installments} {t('advMonths')}</b></li>
                       <li><span>{t('advStartPeriod')}</span><b>{periodLabel(row.start_period)}</b></li>
                       <li className="is-wide"><span>{t('advReason')}</span><b>{row.reason}</b></li>
                       {row.review_note && <li className="is-wide"><span>{t('leaveReviewNote')}</span><b>{row.review_note}</b></li>}
@@ -170,7 +175,7 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
                           <li key={r._uuid ?? i}>
                             <i className="fa-solid fa-money-check-dollar" />
                             <span>{r.period ? periodLabel(r.period) : moment(r.repay_date).format('DD/MM/YYYY')}</span>
-                            <b>₭ {kip(r.amount)}</b>
+                            <b>{payMoney(r.amount, cur)}</b>
                           </li>
                         ))}
                       </ul>
@@ -190,7 +195,7 @@ const MyAdvances = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInte
         </div>
       )}
 
-      {creating && rules && <AdvanceForm rules={rules} onClose={() => setCreating(false)} onSaved={reload} />}
+      {creating && rules && <AdvanceForm rules={rules} currency={data?.currency} onClose={() => setCreating(false)} onSaved={reload} />}
     </div>
   );
 };

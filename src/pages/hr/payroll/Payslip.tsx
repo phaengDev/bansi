@@ -5,10 +5,10 @@ import { useT } from '../../../context/LanguageContext';
 import { hoursText, minutesText, periodLabel } from '../attendance/attendanceApi';
 import type { Company } from '../hrApi';
 import { printElementByFrame } from '../../../utils/Print';
-import { cycleOfPeriod, cycleText, isCalendarCycle, kip, lineDeductions, segmentsText, type Payroll, type PayrollLine } from './payrollApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, lineDeductions, segmentsText, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
 
 /** ສິ່ງທີ່ສະລິບໃຊ້ຈາກໃບເງິນເດືອນ — ເດືອນ ແລະ ວັນຈ່າຍ (ສະລິບຂອງຕົນເອງ / ຄາດຄະເນ ບໍ່ມີໃບເຕັມ) */
-type SlipPayroll = Pick<Payroll, 'period' | 'pay_date' | 'start_date' | 'end_date'>;
+type SlipPayroll = Pick<Payroll, 'period' | 'pay_date' | 'start_date' | 'end_date' | 'currency'>;
 /** ບໍລິສັດຫົວສະລິບ — ຊື່ + ໂລໂກ້ */
 type SlipCompany = Pick<Company, 'name_la' | 'name_en' | 'logo_url'>;
 
@@ -26,10 +26,11 @@ export const PAYSLIP_PRINT_CSS = `
 export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: PayrollLine; company: SlipCompany | null }>(
   ({ payroll, line, company }, ref) => {
     const t = useT();
+    const fx = usePayMoney(payroll.currency);
     const item = (label: string, amount: number, sub?: string) => (amount ? (
       <div className="pay-slip-row">
         <span>{label}{sub && <small> · {sub}</small>}</span>
-        <b>{kip(amount)}</b>
+        <b>{fx.amount(amount)}</b>
       </div>
     ) : null);
     const deductions = lineDeductions(line);
@@ -61,11 +62,12 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
           <span><b>{line.absent_days + line.unpaid_days}</b> {t('attStateAbsent')}</span>
           <span><b>{line.leave_days}</b> {t('attStateLeave')}</span>
           <span><b>{minutesText(line.late_minutes, t)}</b> {t('attLateEarly')}</span>
+          {Number(line.late_leave_days) > 0 && <span><b>{line.late_leave_days}</b> {t('payLateLeaveDays')}</span>}
         </section>
         <section className="pay-slip-cols">
           <div>
             <h5>{t('payEarnings')}</h5>
-            {item(t('hrBasicSalary'), line.base_pay, line.salary_segments?.length ? segmentsText(line.salary_segments) : line.employed_days < line.workdays ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined)}
+            {item(t('hrBasicSalary'), line.base_pay, line.salary_segments?.length ? segmentsText(line.salary_segments, fx.cur) : line.employed_days < line.workdays ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined)}
             {item(t('payAbsenceDeduction'), -line.absence_deduction)}
             {item(t('payLateDeduction'), -line.late_deduction)}
             {(line.allowance_items ?? []).map((a) => item(a.name, a.amount, a.basis === 2 ? `${a.days} ${t('payDays')}` : undefined))}
@@ -73,21 +75,21 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
             {item(t('payOvertime'), line.overtime, line.ot_hours > 0 ? hoursText(line.ot_hours, t) : undefined)}
             {item(t('payShiftAllowance'), line.shift_allowance ?? 0, line.shift_days ? `${line.shift_days} ${t('payDays')}` : undefined)}
             {item(t('payBonus'), line.bonus)}
-            <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{kip(line.gross)}</b></div>
+            <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{fx.amount(line.gross)}</b></div>
           </div>
           <div>
             <h5>{t('payDeductions')}</h5>
             {item(t('paySsoEmployee'), line.sso_employee)}
             {item(t('payTax'), line.tax)}
             {item(t('payOtherDeduction'), line.other_deduction)}
-            {item(t('payAdvanceDeduction'), line.advance_deduction, line.advance_balance > line.advance_deduction ? `${t('advBalance')} ${kip(line.advance_balance - line.advance_deduction)}` : undefined)}
+            {item(t('payAdvanceDeduction'), line.advance_deduction, line.advance_balance > line.advance_deduction ? `${t('advBalance')} ${fx.amount(line.advance_balance - line.advance_deduction)}` : undefined)}
             {!deductions && <div className="pay-slip-row"><span>—</span><b>0</b></div>}
-            <div className="pay-slip-row is-total"><span>{t('payDeductionTotal')}</span><b>{kip(deductions)}</b></div>
+            <div className="pay-slip-row is-total"><span>{t('payDeductionTotal')}</span><b>{fx.amount(deductions)}</b></div>
           </div>
         </section>
         <footer className="pay-slip-net">
           <span>{t('payNet')}</span>
-          <b>₭ {kip(line.net)}</b>
+          <b>{fx.money(line.net)}</b>
         </footer>
         {line.note && <p className="pay-slip-note"><i className="fa-regular fa-note-sticky" /> {line.note}</p>}
       </div>
