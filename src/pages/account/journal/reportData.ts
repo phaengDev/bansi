@@ -127,6 +127,12 @@ export const previousRange = (period: Period, range: Range): Range => {
     const prev = range.start.clone().subtract(1, unit);
     return { start: prev.clone().startOf(unit), end: prev.clone().endOf(unit) };
   }
+  // ກຳນົດເອງ ແຕ່ເປັນໝົດປີພໍດີ (ເຊັ່ນ ຊຸດງົບສົ່ງລັດ) = ທຽບປີກ່ອນທັງປີ (ບໍ່ນັບມື້ — ປີອະທິກະສຸລະທິນມີ 366 ມື້)
+  const yearStart = range.start.clone().startOf('year');
+  if (range.start.isSame(yearStart, 'day') && range.end.isSame(yearStart.clone().endOf('year'), 'day')) {
+    const prev = yearStart.clone().subtract(1, 'year');
+    return { start: prev, end: prev.clone().endOf('year') };
+  }
   const days = range.end.clone().startOf('day').diff(range.start.clone().startOf('day'), 'days') + 1;
   const end = range.start.clone().subtract(1, 'day').endOf('day');
   return { start: end.clone().subtract(days - 1, 'days').startOf('day'), end };

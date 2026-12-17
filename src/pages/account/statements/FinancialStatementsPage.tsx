@@ -18,6 +18,7 @@ import BalanceSheet from './BalanceSheet';
 import EquityChanges from './EquityChanges';
 import Notes from './Notes';
 import VatReport from './VatReport';
+import SubmissionPack from './SubmissionPack';
 import { featureOn, useAccountSetting } from '../accountSettings';
 import { useGlPnl } from '../gl/useGlPnl';
 import { isKip } from '../ledger/currency';
@@ -110,7 +111,7 @@ const FinancialStatementsPage = () => {
 
   const gl = useGlPnl(range, prev);
   // ໃບທີ່ມາຈາກສະໝຸດບັນຊີ (ຊັບສົມບັດ, ຜົນດຳເນີນງານເມື່ອມີລາຍການບັນຊີຄູ່) ເປັນ LAK ສະເໝີ — ບໍ່ມີປຸ່ມເລືອກສະກຸນ
-  const ledgerOnly = ['balanceSheet', 'equity', 'notes', 'vat'].includes(activeKey) || (activeKey === 'profitLoss' && !!gl);
+  const ledgerOnly = ['balanceSheet', 'equity', 'notes', 'vat', 'submission'].includes(activeKey) || (activeKey === 'profitLoss' && !!gl);
   const currencies = currenciesOf([...incomes, ...expenses], accounts);
   const kip = currencies.find((c) => isKip({ name: c.key, genus: c.symbol }))?.key ?? 'LAK';
   const curKey = ledgerOnly ? kip : currency && currencies.some((c) => c.key === currency) ? currency : currencies[0]?.key ?? null;
@@ -126,6 +127,7 @@ const FinancialStatementsPage = () => {
     equity: <EquityChanges data={data} />,
     notes: <Notes data={data} />,
     vat: <VatReport data={data} />,
+    submission: <SubmissionPack data={data} onRange={(next) => { setPeriod('custom'); setRange(next); }} />,
   };
   const periods: { key: Exclude<Period, 'custom'>; label: string }[] = [
     { key: 'month', label: t('mvThisMonth') },

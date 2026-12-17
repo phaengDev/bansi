@@ -10,6 +10,7 @@ import { useAccountSetting } from '../accountSettings';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
 import type { PartnerDoc } from './arapApi';
 import InvoiceBackground from './InvoiceBackground';
+import { NationalHeader, companyAddressOf } from '../../../components/Elements/OfficialDoc';
 
 /** ພິມສະເພາະໃບ — A4 ຕັ້ງ ບໍ່ມີຂອບເຈ້ຍ (ພື້ນຫຼັງເຕັມໜ້າ), 1 ສະບັບ = 1 ໜ້າ */
 const PRINT_CSS = `
@@ -85,8 +86,7 @@ export const useInvoicePrint = (doc: PartnerDoc) => {
   const foreign = code !== 'LAK';
   const rate = Number(doc.exchange_rate) || 1;
   const money = (v: unknown) => formatNumber(Number(v) || 0);
-  const address = [company?.village && `${t('ivpVillage')} ${company.village}`, company?.district?.district_name && `${t('ivpDistrict')} ${company.district.district_name}`,
-    company?.district?.province?.province_name && `${t('ivpProvince')} ${company.district.province.province_name}`].filter(Boolean).join(', ');
+  const address = companyAddressOf(company, t);
   const phones = [company?.phone1, company?.phone2].filter(Boolean).join(', ');
   const bankName = bankAccount?.banks
     ? `${bankAccount.banks.name_la ?? ''}${bankAccount.banks.abbr ? ` (${bankAccount.banks.abbr})` : ''}`.trim()
@@ -103,10 +103,7 @@ export const useInvoicePrint = (doc: PartnerDoc) => {
     <section key={copy.no} className="acc-ivp-page">
       <InvoiceBackground color={copy.art} />
       <div className="acc-ivp-body">
-        <p className="acc-ivp-nation">
-          <span>ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ</span>
-          <span>ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນະຖາວອນ</span>
-        </p>
+        <NationalHeader ornament={false} />
         {/* ---- ຊື່ໃບ ຢູ່ເຄິ່ງກາງໜ້າ (ຄືແບບຟອມທາງການ) ---- */}
         <div className="acc-ivp-masthead">
           <h1>{t('ivpTitle')}</h1>

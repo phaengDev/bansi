@@ -155,7 +155,7 @@ const AgingPage = ({ kind, onStatement }: { kind: Kind; onStatement: (partner: A
   return (
     <div className="acc-rp acc-fs acc-gl">
       <StatementDoc title={`${t('arapAging')} — ${t(kind === AR ? 'accountAppReceivables' : 'accountAppPayables')}`}
-        period={`${t('glBsAsOf')} ${moment().format('DD/MM/YYYY')}`} unit="LAK" onExcel={exportRows}
+        period={`${t('glBsAsOf')} ${moment().format('DD/MM/YYYY')}`} unit="LAK" onExcel={exportRows} official={false}
         note={<p>{t('arapAgingNote')}</p>}
       >
         <div className="acc-rp-scroll">

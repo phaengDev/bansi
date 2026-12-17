@@ -10,6 +10,7 @@ import { useAccountSetting } from '../account/accountSettings';
 import { LOAN_METHODS, money, showDate } from '../account/loans/loanApi';
 import { ID_TYPES, REPAY_AUTO_DEBIT, collateralTypeOf, customerAddress, frequencyOf, type ContractDetail } from './creditApi';
 import { creditTermText, monthlyRate } from './creditKit';
+import { NationalHeader, fillText } from '../../components/Elements/OfficialDoc';
 
 const PRINT_CSS = `
   @page { size: A4 portrait; margin: 14mm 16mm; }
@@ -66,7 +67,7 @@ const ContractPrint = ({ contract, onClose }: { contract: ContractDetail; onClos
   const remember = (patch: Partial<{ format: Format; place: string; days: number }>) => saveOptions({ format, place, days, ...patch });
   let no = 0;
   // ແທນ {key} ໃນຂໍ້ຄວາມ (ທຸກບ່ອນ)
-  const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((out, [k, v]) => out.split(`{${k}}`).join(v), text);
+  const fill = fillText;
   const person = Number(c?.customer_type) !== 2;
   const age = c?.birth_date ? String(moment(contract.start_date).diff(moment(c.birth_date), 'years')) : null;
   // ໄລຍະຊຳລະ: "ທຸກມື້ / ທຸກອາທິດ" ໃຊ້ຕາມນັ້ນ, "1 ເດືອນ / 3 ເດືອນ" → "ທຸກໆ 1 ເດືອນ"
@@ -111,11 +112,7 @@ const ContractPrint = ({ contract, onClose }: { contract: ContractDetail; onClos
           )}
         </div>
         <div ref={ref} className="cr-agreement">
-          <p className="acc-ivp-nation">
-            <span>ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ</span>
-            <span>ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນະຖາວອນ</span>
-            <span className="cr-std-ornament">⚬⚬⚬⚬⚬⚬⚬⚬⚬⚬</span>
-          </p>
+          <NationalHeader />
           <header className="cr-agreement-head">
             <div className="cr-receipt-head">
               {company?.logo_url && <img src={company.logo_url} alt="" />}

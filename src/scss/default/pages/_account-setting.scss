@@ -7674,7 +7674,206 @@ td > .acc-code-tag + .acc-ov-name { margin-left: 6px; }
 
   span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   b { font-weight: 800; }
+  small { color: var(--rp-muted); font-size: 10.5px; }
   i { display: block; width: 80%; height: 52px; border-bottom: 1px dotted #9aa9b6; }
+  em { color: #3b5166; font-style: normal; font-weight: 600; }
+}
+
+// ================= ເອກະສານທາງການ (ສົ່ງອອກນອກ / ສົ່ງລັດ) =================
+// ຫົວປະເທດ → ບໍລິສັດ (ຊ້າຍ) + ເລກທີ/ປຸ່ມ (ຂວາ) → ຊື່ໃບເຄິ່ງກາງ → ຫົວໜ່ວຍເງິນ (ຂວາ, ເສັ້ນເຂັ້ມກ້ອງ)
+.acc-fs-doc.is-official {
+  color: var(--rp-text);
+
+  > .acc-ivp-nation {
+    margin: 0 0 12px;
+    color: var(--rp-text);
+    font-family: var(--rp-font);
+    font-size: 13.5px;
+
+    span:nth-child(2) { font-size: 12.5px; font-weight: 700; }
+  }
+
+  .acc-fs-signs > p { color: var(--rp-text); font-weight: 600; }
+}
+
+// ເສັ້ນປະດັບໃຕ້ຫົວປະເທດ (ໃບສັນຍາ, ງົບການເງິນ, ໜັງສືນຳສົ່ງ)
+.acc-ivp-nation .acc-nation-ornament {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 2px;
+}
+
+.acc-fs-doc-org {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.acc-fs-doc-org-id {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+
+  > span { display: flex; min-width: 0; flex-direction: column; gap: 1px; font-family: var(--rp-font); }
+  b { color: var(--rp-text); font-size: 14.5px; font-weight: 800; }
+  em { color: #3d5266; font-size: 12px; font-style: normal; font-weight: 600; }
+  small { color: #5b6f80; font-size: 11.5px; }
+}
+
+.acc-fs-doc-heading {
+  margin: 16px 0 2px;
+  text-align: center;
+
+  h3 { margin: 0; color: var(--rp-text); font-size: 19px; font-weight: 800; letter-spacing: 0.01em; }
+  em { display: block; margin-top: 3px; color: #3d5266; font-family: var(--rp-font); font-size: 12.5px; font-style: normal; font-weight: 600; }
+}
+
+.acc-fs-doc-unit {
+  min-height: 1px;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  color: #3d5266;
+  font-family: var(--rp-font);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 600;
+  text-align: right;
+  border-bottom: 2px solid #14314d;
+}
+
+// ---- ຊຸດງົບສົ່ງລັດ: ຟອມ (ບໍ່ພິມ) + ໜັງສືນຳສົ່ງ + ງົບທີ່ເລືອກ ----
+// ຟອມຊ້າຍ (ຕິດຢູ່ເທິງເວລາເລື່ອນ) + ຊຸດທີ່ພິມຂວາ; ໜ້າຕ່າງແຄບ = ລຽງລົງ
+.acc-fs-pack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.acc-fs-pack-form {
+  position: sticky;
+  top: 0;
+  flex: 0 1 380px;
+  min-width: 300px;
+
+  .acc-book-grid { grid-template-columns: 1fr; }
+}
+
+.acc-fs-pack-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  &.is-years { margin-top: 0; }
+
+  button {
+    padding: 4px 10px;
+    text-align: left;
+    color: #3d5266;
+    background: #f4f7f9;
+    border: 1px solid #dde5ec;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+
+    &:hover { color: var(--rp-ink, #08735f); border-color: var(--rp-accent, #0e9f86); }
+    &.is-active { color: #fff; background: var(--rp-ink, #08735f); border-color: var(--rp-ink, #08735f); }
+  }
+}
+
+.acc-fs-pack-docs { display: flex; flex-direction: column; }
+
+.acc-fs-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--book-line, #e6ecf1);
+
+  .acc-rp-btn.is-primary {
+    color: #fff;
+    background: var(--rp-ink, #08735f);
+    border-color: var(--rp-ink, #08735f);
+
+    &:hover:not(:disabled) { color: #fff; background: var(--rp-deep, #064e3b); }
+  }
+}
+
+.acc-fs-pack-set { display: flex; min-width: 0; flex: 1 1 640px; flex-direction: column; gap: 14px; }
+
+// ໃນຊຸດ: ສະແດງສະເພາະໃບ (ບໍ່ມີຕົວເລກສະຫຼຸບ/ກຣາຟ) ແລະ ບໍ່ມີປຸ່ມພິມແຍກແຕ່ລະໃບ
+.acc-fs-pack-item > :not(.acc-fs-doc) { display: none !important; }
+.acc-fs-pack-item .acc-rp-actions { display: none !important; }
+
+// ໜັງສືນຳສົ່ງ
+.acc-fs-letter {
+  font-family: var(--rp-font);
+  font-size: 13.5px;
+  line-height: 1.75;
+
+  .acc-fs-doc-heading { margin-bottom: 14px; }
+}
+
+.acc-fs-letter-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--rp-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.acc-fs-letter-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 6px;
+
+  dt { font-weight: 800; }
+  dd { margin: 0; font-weight: 600; }
+}
+
+.acc-fs-letter-refs {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  list-style: '- ';
+
+  li { padding-left: 2px; }
+}
+
+.acc-fs-letter-body { margin: 0 0 8px; text-indent: 2.5em; text-align: justify; }
+
+.acc-fs-letter-list {
+  margin: 0 0 10px;
+  padding-left: 4.2em;
+
+  li > span { display: inline-block; min-width: 60%; }
+  li > em { color: #3d5266; font-style: normal; }
+}
+
+.acc-fs-letter-sign {
+  display: flex;
+  width: 46%;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 18px 0 0 auto;
+  text-align: center;
+  break-inside: avoid;
+
+  p { margin: 0 0 4px; font-weight: 600; }
+  b { font-weight: 800; }
+  small { color: var(--rp-muted); font-size: 10.5px; }
+  i { display: block; width: 80%; height: 64px; border-bottom: 1px dotted #9aa9b6; }
   em { color: #3b5166; font-style: normal; font-weight: 600; }
 }
 

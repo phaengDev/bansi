@@ -125,6 +125,12 @@ export const STATEMENTS_MENU: SidebarPopupGroup[] = [
       { key: 'vat', icon: 'fa-solid fa-receipt', label: 'fsVatReport', feature: 'use_vat' },
     ],
   },
+  {
+    group: 'fsGroupSubmit',
+    items: [
+      { key: 'submission', icon: 'fa-solid fa-envelope-open-text', label: 'fsSubmission', feature: 'full_mode' },
+    ],
+  },
 ];
 
 /** ເມນູຂອງໜ້າຕ່າງ ລູກໜີ້ */

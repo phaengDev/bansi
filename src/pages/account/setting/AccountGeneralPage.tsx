@@ -139,8 +139,8 @@ const AccountGeneralPage = () => {
                 disabled={!canEdit}
                 onChange={(v) => set('number_format', v)}
                 options={[
-                  { value: 1, label: '1,250,000.50', hint: t('acgNumberComma'), icon: 'fa-globe' },
-                  { value: 2, label: '1.250.000,50', hint: t('acgNumberDot'), icon: 'fa-scale-balanced' },
+                  { value: 1, label: '1,250,000.50', hint: t('acgNumberComma'), icon: 'fa-scale-balanced' },
+                  { value: 2, label: '1.250.000,50', hint: t('acgNumberDot'), icon: 'fa-clock-rotate-left' },
                 ]}
               />
             </FormStep>
