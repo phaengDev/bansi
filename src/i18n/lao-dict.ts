@@ -2282,6 +2282,7 @@ export const laoDict = {
   hrStartDate: { la: 'ວັນເຂົ້າວຽກ', en: 'Start date', cn: '入职日期' },
   hrEndDate: { la: 'ວັນລາອອກ', en: 'Leaving date', cn: '离职日期' },
   hrBasicSalary: { la: 'ເງິນເດືອນພື້ນຖານ', en: 'Basic salary', cn: '基本工资' },
+  hrSalaryCurrencyNote: { la: 'ສະກຸນເງິນເດືອນຂອງບໍລິສັດ: {cur} — ປ່ຽນໄດ້ທີ່ ເງິນເດືອນ → ຕັ້ງຄ່າເງິນເດືອນ', en: 'Company payroll currency: {cur} — change it in Payroll → Payroll settings', cn: '公司工资币种：{cur} — 可在 工资 → 工资设置 中更改' },
   hrWorkStatus: { la: 'ສະຖານະ', en: 'Employment status', cn: '在职状态' },
   hrWorking: { la: 'ເຮັດວຽກຢູ່', en: 'Working', cn: '在职' },
   hrResigned: { la: 'ລາອອກແລ້ວ', en: 'Resigned', cn: '已离职' },

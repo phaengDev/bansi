@@ -9,7 +9,6 @@ import { InputField } from '../../utils/inputFields';
 import NameWithGenderField from '../../components/Elements/NameWithGenderField';
 import { useT } from '../../context/LanguageContext';
 import { useCanSeeSalary } from '../account/accountMenus';
-import { amountFormatter } from '../account/gl/glKit';
 import { ChoiceTiles, FormStep, PickerField, SwitchRow } from '../account/setting/settingKit';
 import { ReportLineBox, bossOption, bossValue, useBossOptions } from './org/OrgBits';
 import { buildOrgTree, suggestBoss, useOrgData } from './org/orgModel';
@@ -427,9 +426,15 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
               placeholder="dd/mm/yyyy"
             />
             {canSeeSalary && (
-              <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={amountFormatter}
-                controls={false} prefix={fx.symbol} disabled={locked}
-              />
+              <div className="hr-boss-field">
+                <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={fx.formatter}
+                  controls={false} prefix={fx.symbol} suffix={fx.cur.code} disabled={locked}
+                />
+                {/* ສະກຸນຕັ້ງຕໍ່ບໍລິສັດ (ຕັ້ງຄ່າເງິນເດືອນ) — ບອກໃຫ້ຮູ້ວ່າປ່ຽນຢູ່ໃສ */}
+                <small className="hr-boss-hint">
+                  <i className="fa-solid fa-coins" /> {t('hrSalaryCurrencyNote').replace('{cur}', `${fx.cur.name_la} (${fx.cur.code})`)}
+                </small>
+              </div>
             )}
             {features.branches && (
               <PickerField name="branch_id" label={t('hrBranch')} data={branchOptions} required={false} cleanable={false} placeholder={t('brHeadOffice')} disabled={locked} />

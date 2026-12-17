@@ -43,6 +43,8 @@ export interface TextFieldProps extends Omit<FormControlProps, "name"> {
   parser?: (value: string) => any;
   /** ເຊື່ອງ/ສະແດງປຸ່ມເພີ່ມ-ຫຼຸດຂອງ NumberInput */
   controls?: boolean | ((trigger: "up" | "down") => ReactNode);
+  /** ຂໍ້ຄວາມທ້າຍຊ່ອງຂອງ NumberInput (ເຊັ່ນ ລະຫັດສະກຸນເງິນ LAK / USD) */
+  suffix?: ReactNode;
 }
 
 /** prop ຊ່ອງລະຫັດຜ່ານຂອງ InputField (type ບໍ່ຢູ່ໃນ TextFieldProps) — ລະຫັດໃໝ່ / ລະຫັດປັດຈຸບັນ (ໃຫ້ browser ຕື່ມຖືກ) */
