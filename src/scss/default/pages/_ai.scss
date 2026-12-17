@@ -164,11 +164,12 @@
     0 8px 24px rgba(0, 27, 76, 0.24);
   animation: ai-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
-  // ຂະຫຍາຍ — ຂໍ້ຄວາມ (ທັງ AI ແລະ ຜູ້ໃຊ້) ແລະ ກ່ອງພິມເຕັມຄວາມກວ້າງຂອງກ່ອງ
+  // ຂະຫຍາຍ — ຂໍ້ຄວາມ AI ແລະ ກ່ອງພິມເຕັມຄວາມກວ້າງຂອງກ່ອງ; ຂໍ້ຄວາມຜູ້ໃຊ້ສັ້ນຢູ່ຂວາຄືເກົ່າ, ຍາວຈັ່ງກວ້າງເຕັມ
   &.is-large {
     .ai-panel-body { padding: 18px 18px 12px; }
     .ai-panel-foot { padding-inline: 18px; }
-    .ai-msg.is-ai, .ai-msg.is-user { width: 100%; max-width: 100%; }
+    .ai-msg.is-ai { width: 100%; max-width: 100%; }
+    .ai-msg.is-user { max-width: 100%; }
   }
 }
 
