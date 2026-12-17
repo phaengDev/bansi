@@ -25,6 +25,7 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
   credit: { icon: 'fa-file-pen', tone: 'is-violet' },
   accounting: { icon: 'fa-building-columns', tone: 'is-emerald' },
   crm: { icon: 'fa-file-signature', tone: 'is-sky' },
+  arap: { icon: 'fa-file-invoice-dollar', tone: 'is-gold' },
 };
 const metaOf = (type: string) => TYPE_META[type] ?? { icon: 'fa-bell', tone: 'is-slate' };
 
@@ -34,6 +35,8 @@ const ACCOUNTING = 'accounting-window';
 const HR_PAYROLL = 'hr-payroll-window';
 /** ໃບສະເໜີລາຄາ (CRM) — ເປີດໜ້າຕ່າງໃບສະເໜີລາຄາ ແລະ ລາຍລະອຽດຂອງໃບນັ້ນ */
 const CRM_QUOTE = 'crm-quote';
+/** ລູກໜີ້ / ເຈົ້າໜີ້ຄົບກຳນົດ — ເປີດໜ້າຕ່າງ ລູກໜີ້ (1) / ເຈົ້າໜີ້ (2) ທີ່ໜ້າພາບລວມ (ໃບທີ່ຕ້ອງຕິດຕາມ, ເກີນກຳນົດກ່ອນ) */
+const ARAP = 'arap-window';
 
 /** ແຈ້ງເຕືອນ → ໜ້າຂອງພື້ນທີ່ຂອງຂ້ອຍທີ່ກ່ຽວຂ້ອງ (ref = "<ປະເພດ>:<id>…"); null = ອ່ານຢ່າງດຽວ (ເຊັ່ນ ແຈ້ງການ) */
 export const notificationTarget = (n: MyNotification): { key: string; intent?: MyIntent } | null => {
@@ -59,6 +62,8 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'hr-advance': return { key: HR_PAYROLL, intent: { action: 'tab', tab: 'advances' } };
     // ນັດຕິດຕາມ / ຖືກເພີ່ມເປັນຜູ້ຕິດຕາມ (crm:<id>[:<ມື້ນັດ>])
     case 'crm': return Number(a) > 0 ? { key: CRM_QUOTE, intent: { action: 'open', id: Number(a) } } : null;
+    // ລູກໜີ້ / ເຈົ້າໜີ້ຄົບກຳນົດ (arap:<1|2>:<ມື້>) — ແຈ້ງສະເພາະເວັບ
+    case 'arap': return { key: ARAP, intent: { action: 'tab', tab: a === '2' ? '2' : '1' } };
     default: break;
   }
   return n.type === 'attendance' ? { key: 'attendance' } : null;
@@ -78,6 +83,10 @@ export const openNotification = (n: MyNotification, onOpen: MyOpen) => {
     openWindowPage('journal', tab);
   }
   else if (target?.key === HR_PAYROLL) openWindowPage('payroll', tab || 'runs');
+  else if (target?.key === ARAP) {
+    const payables = tab === '2';
+    openWindowPage(payables ? 'payables' : 'receivables', 'overview', payables ? 'arap-2' : 'arap-1');
+  }
   else if (target?.key === CRM_QUOTE) {
     requestQuote(target.intent?.action === 'open' ? Number(target.intent.id) : 0);
     openWindowPage('crmQuotes', '');
