@@ -11,7 +11,8 @@ import { createModel, requiredField } from '../../../utils/validate';
 import { useT } from '../../../context/LanguageContext';
 import { PickerField, SettingModal } from '../../account/setting/settingKit';
 import { runSave, toApiDate } from '../../account/setting/settingApi';
-import { usePayMoney } from './payrollApi';
+import { payCurrencyAt, payMoney, usePayMoney, type PayCurrency, type PayCurrencyInfo } from './payrollApi';
+import { PayCurrencyNote } from './payCurrencyKit';
 
 /**
  * ເງິນອຸດໜູນ — api-bansi /allowance/* (ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ). ປະເພດ: ລາຍເດືອນ / ຕໍ່ມື້ທີ່ມາວຽກ, ຄິດອາກອນ, ນັບ ປກສ;
@@ -34,7 +35,11 @@ export type AllowanceType = {
 
 /** ເງິນອຸດໜູນທີ່ໃຊ້ຢູ່ມື້ນີ້ — source: position ຕາມຕຳແໜ່ງ, personal ລາຍຄົນ */
 export type CurrentAllowance = { type_id: number; name: string; basis: number; amount: number; source: 'position' | 'personal' };
-export type AllowanceRow = { _uuid: number; type_id: number; name: string; basis: number; amount: number; start_date: string; end_date: string | null; note: string | null };
+/** currency = ສະກຸນຂອງແຖວ (ສະກຸນເງິນເດືອນຂອງຄົນໃນວັນເລີ່ມ) */
+export type AllowanceRow = {
+  _uuid: number; type_id: number; name: string; basis: number; amount: number; start_date: string; end_date: string | null; note: string | null;
+  currency?: PayCurrency;
+};
 
 const day = (value: string | null) => (value ? moment(value).format('DD/MM/YYYY') : '');
 
@@ -63,19 +68,19 @@ export const useAllowanceTypes = () => {
 
 /**
  * ຕັ້ງ / ປ່ຽນ ເງິນອຸດໜູນລາຍຄົນ (POST /allowance/employee/:id) — ປະເພດ, ຈຳນວນ (0 = ບໍ່ໄດ້ຮັບ ເຖິງຕຳແໜ່ງມີ), ວັນເລີ່ມມີຜົນ.
- * ແຖວເກົ່າຂອງປະເພດນັ້ນຖືກປິດໃນມື້ກ່ອນວັນເລີ່ມ (ເດືອນທີ່ປ່ຽນແບ່ງຕາມມື້)
+ * ແຖວເກົ່າຂອງປະເພດນັ້ນຖືກປິດໃນມື້ກ່ອນວັນເລີ່ມ (ເດືອນທີ່ປ່ຽນແບ່ງຕາມມື້). pay = ສະກຸນເງິນເດືອນຂອງຄົນ (ຈຳນວນເປັນສະກຸນຂອງວັນເລີ່ມ)
  */
-export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount, onClose, onSaved }: {
+export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount, pay, onClose, onSaved }: {
   employeeId: number;
   employeeName: string;
   types: AllowanceType[];
   typeId?: number | null;
   amount?: number | null;
+  pay?: PayCurrencyInfo | null;
   onClose: () => void;
   onSaved: () => void;
 }) => {
   const t = useT();
-  const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const [inputs, setInputs] = useState<any>({
@@ -86,10 +91,14 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
   });
   const model = createModel<any>({ type_id: requiredField(t('selectRequired'), 'number') });
   const type = types.find((x) => x._uuid === inputs.type_id);
+  const fx = usePayMoney(payCurrencyAt(pay, toApiDate(inputs.start_date)));
   const submit = async () => {
     if (!formRef.current?.check()) return;
+    // ສະກຸນອື່ນເກັບເຊັນ (2 ຕຳແໜ່ງ), ກີບເຕັມ
+    const value = Math.max(0, Number(inputs.amount) || 0);
+    const rounded = fx.cur.decimals ? Math.round(value * 100) / 100 : Math.round(value);
     const ok = await runSave(() => postApi(`/allowance/employee/${btoa(String(employeeId))}`, {
-      type_id: inputs.type_id, amount: Math.max(0, Math.round(Number(inputs.amount) || 0)), start_date: toApiDate(inputs.start_date), note: inputs.note,
+      type_id: inputs.type_id, amount: rounded, start_date: toApiDate(inputs.start_date), note: inputs.note,
     }), setSaving);
     if (ok) {
       onSaved();
@@ -106,13 +115,14 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
             />
           </div>
           <InputField name="amount" label={type?.basis === ALLOWANCE_PER_DAY ? t('alAmountPerDay') : t('alAmountPerMonth')} accepter={NumberInput}
-            formatter={fx.formatter} controls={false} prefix={fx.symbol} required={false}
+            formatter={fx.formatter} controls={false} prefix={fx.symbol} suffix={fx.cur.code} required={false}
           />
           <InputField name="start_date" label={t('alStartDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} />
           <div className="is-wide">
             <InputField name="note" label={t('attNote')} required={false} />
           </div>
           <p className="is-wide hr-note"><i className="fa-solid fa-circle-info" /> {t('alPersonalHint')}</p>
+          <PayCurrencyNote info={pay} className="is-wide hr-note is-warn" />
         </div>
       </Form>
     </SettingModal>
@@ -125,9 +135,10 @@ export const AllowanceModal = ({ employeeId, employeeName, types, typeId, amount
  */
 export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: number; employeeName: string }) => {
   const t = useT();
-  const fx = usePayMoney();
   const types = useAllowanceTypes();
-  const [data, setData] = useState<{ current: CurrentAllowance[]; history: AllowanceRow[] } | null>(null);
+  // current = ສະກຸນປັດຈຸບັນ (api ກັ່ນແລ້ວ); history ມີສະກຸນຂອງແຕ່ລະແຖວ
+  const [data, setData] = useState<{ current: CurrentAllowance[]; history: AllowanceRow[] } & PayCurrencyInfo | null>(null);
+  const fx = usePayMoney(data?.currency);
   const [editing, setEditing] = useState<{ typeId: number | null; amount: number | null } | null>(null);
   const load = () => getApi(`/allowance/employee/${btoa(String(employeeId))}`).then((res) => setData(res.data)).catch(() => setData(null));
   useEffect(() => {
@@ -165,6 +176,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
           </button>
         )}
       </header>
+      <PayCurrencyNote info={data} className="hr-note" />
       {!data.current.length ? (
         <p className="al-empty">{t('alNone')}</p>
       ) : (
@@ -194,7 +206,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
           <ul>
             {data.history.map((row) => (
               <li key={row._uuid} className={row.end_date && row.end_date < moment().format('YYYY-MM-DD') ? 'is-ended' : ''}>
-                <span>{row.name} · {amountText(row.amount, row.basis, t, fx.money)}</span>
+                <span>{row.name} · {amountText(row.amount, row.basis, t, (v) => payMoney(v, row.currency ?? fx.cur))}</span>
                 <small>{day(row.start_date)} – {row.end_date ? day(row.end_date) : t('alOngoing')}{row.note ? ` · ${row.note}` : ''}</small>
                 {canEdit && !row.end_date && (
                   <button type="button" className="acc-gl-act" title={t('alEnd')} onClick={() => end(row)}><i className="fa-solid fa-stop" /></button>
@@ -208,7 +220,7 @@ export const AllowanceSection = ({ employeeId, employeeName }: { employeeId: num
         </details>
       )}
       {editing && (
-        <AllowanceModal employeeId={employeeId} employeeName={employeeName} types={types} typeId={editing.typeId} amount={editing.amount}
+        <AllowanceModal employeeId={employeeId} employeeName={employeeName} types={types} typeId={editing.typeId} amount={editing.amount} pay={data}
           onClose={() => setEditing(null)} onSaved={load}
         />
       )}

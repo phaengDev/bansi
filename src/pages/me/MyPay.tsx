@@ -3,8 +3,9 @@ import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { periodLabel, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
-import { lineAdditions, lineDeductions, payAmount, payMoney, useCompany, type PayCurrency, type PayrollLine, usePayMoney } from '../hr/payroll/payrollApi';
+import { lineDeductions, payAmount, payMoney, useCompany, type PayCurrency, type PayrollLine, usePayMoney } from '../hr/payroll/payrollApi';
 import { PayslipModal } from '../hr/payroll/Payslip';
+import { usePayBreakdown, type PayRow } from '../hr/payroll/payBreakdown';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
 import type { MyPayPreview, MyPayslip, MyPayslipData } from './meApi';
@@ -32,10 +33,28 @@ const MyPay = () => {
   const { data: slips, loading } = useGetData<MyPayslipData>('/payroll/me', { year });
   const company = useCompany();
   const fx = usePayMoney(preview?.currency);
+  const breakdown = usePayBreakdown(fx.cur);
   const slipCompany = slips?.company ?? company;
 
   const status = preview ? PREVIEW_STATUS[preview.status] : null;
   const totals = preview ? totalsOf(preview.line) : null;
+  // ທຸກລາຍການທີ່ໄດ້ຮັບ ແລະ ຖືກຫັກ (ແບບດຽວກັບສະລິບ) — ເງິນອຸດໜູນ ແລະ ສະຫວັດດີການແຍກເປັນກຸ່ມ
+  const b = preview ? breakdown(preview.line) : null;
+  const lineOf = (r: PayRow, tone: 'plus' | 'minus' | '' = '') => {
+    const minus = tone === 'minus' || r.amount < 0;
+    return (
+      <li key={r.key} className={minus ? 'is-minus' : tone === 'plus' ? 'is-plus' : ''}>
+        <span>{r.label}{r.sub && <small> · {r.sub}</small>}</span>
+        <b>{minus ? '−' : tone === 'plus' ? '+' : ''}{fx.amount(Math.abs(r.amount))}</b>
+      </li>
+    );
+  };
+  const groupOf = (title: string, rows: PayRow[]) => rows.length > 0 && (
+    <>
+      <li className="is-group">{title}</li>
+      {rows.map((r) => lineOf(r, 'plus'))}
+    </>
+  );
 
   return (
     <div className="acc-rp att-page my-page">
@@ -55,15 +74,21 @@ const MyPay = () => {
               <em>{t(status.hint)}{preview.pay_date ? ` · ${t('payPaidOn')} ${moment(preview.pay_date).format('DD/MM/YYYY')}` : ''}</em>
             </div>
             <ul className="my-pay-lines">
-              <li><span>{t('hrBasicSalary')}</span><b>{fx.amount(preview.line.base_pay)}</b></li>
-              {!!(preview.line.absence_deduction + preview.line.late_deduction) && (
-                <li className="is-minus"><span>{t('payAbsenceDeduction')} / {t('payLateDeduction')}</span><b>−{fx.amount(preview.line.absence_deduction + preview.line.late_deduction)}</b></li>
+              {b && (
+                <>
+                  {b.base.map((r) => lineOf(r))}
+                  {groupOf(t('alTitle'), b.allowances)}
+                  {groupOf(t('wfTitle'), b.welfare)}
+                  {groupOf(t('payOtBonus'), b.extras)}
+                  <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>
+                  {b.deductions.length > 0 && <li className="is-group">{t('payDeductions')}</li>}
+                  {b.deductions.map((r) => lineOf(r, 'minus'))}
+                  <li className="is-sub is-minus"><span>{t('payDeductionTotal')}</span><b>−{fx.amount(totals.deducted)}</b></li>
+                  {b.employer.map((r) => (
+                    <li key={r.key} className="is-note"><span><i className="fa-solid fa-building" /> {r.label} — {t('paySsoEmployerHint')}</span><b>{fx.amount(r.amount)}</b></li>
+                  ))}
+                </>
               )}
-              {!!lineAdditions(preview.line) && (
-                <li className="is-plus"><span>{t('payAllowance')} / {t('payOvertime')} / {t('payBonus')}</span><b>+{fx.amount(lineAdditions(preview.line))}</b></li>
-              )}
-              <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>
-              <li className="is-minus"><span>{t('payDeductionTotal')}</span><b>−{fx.amount(totals.deducted)}</b></li>
             </ul>
             <button type="button" className="acc-rp-btn" onClick={() => setOpen({ payroll: { period: preview.period, pay_date: preview.pay_date, currency: fx.cur }, line: preview.line, estimate: preview.status !== 'paid' })}>
               <i className="fa-solid fa-receipt" /> {t('myPaySeeSlip')}

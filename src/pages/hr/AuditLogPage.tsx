@@ -94,7 +94,7 @@ const FIELDS: Record<string, string> = {
   acount_id_fk: 'auditFAccount', receive_type: 'auditFPayType', pay_type: 'auditFPayType', partner_id: 'auditFPartner', payee_name: 'auditFPayee', bill_no: 'auditFBillNo',
   balances: 'auditFSubtotal', subtotal: 'auditFSubtotal', tax: 'tax', balance_income: 'total', balance_expense: 'total', total: 'total', amount: 'amount',
   exchange_rate: 'exchangeRate', description: 'description', note: 'note', status: 'status', work_status: 'hrWorkStatus',
-  basic_salary: 'hrBasicSalary', bank_id: 'hrBank', bank_account_no: 'hrBankAccountNo', department_id: 'hrDepartment', position_id: 'hrPosition',
+  basic_salary: 'hrBasicSalary', currency_id: 'hrPayCurrency', bank_id: 'hrBank', bank_account_no: 'hrBankAccountNo', department_id: 'hrDepartment', position_id: 'hrPosition',
   allowance: 'payAllowance', bonus: 'payBonus', overtime: 'payOvertime', other_deduction: 'payOtherDeduction', advance_deduction: 'payAdvanceDeduction',
   sso_employee: 'paySso', net: 'payNet', employees: 'auditFEmployees',
   type_user: 'auditFTypeUser', employee_id: 'auditFEmployeeLink', creates: 'auditFCreates', updates: 'auditFUpdates', deletes: 'auditFDeletes',

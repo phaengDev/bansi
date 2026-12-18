@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import moment from 'moment';
-import { deleteApi, formatNumber, getApi } from '../../utils/configApi';
+import { deleteApi, getApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
@@ -10,6 +10,8 @@ import { useCanSeeSalary } from '../account/accountMenus';
 import { DepartmentFilter, ListState, SettingToolbar } from '../account/setting/settingKit';
 import { GENDERS, RESIGNED, WORKING, fullName, useHrList, type Employee } from './hrApi';
 import { HrAvatar, WorkStatusPill } from './hrKit';
+import { payAmount, usePayCurrency } from './payroll/payrollApi';
+import { CurrencyChip, sameCurrency } from './payroll/payCurrencyKit';
 import EmployeeForm from './EmployeeForm';
 import EmployeeDetail from './EmployeeDetail';
 import { useRequestedEmployeesTab, type ExpiringItem } from './hrPending';
@@ -30,6 +32,8 @@ const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').
 const EmployeePage = () => {
   const t = useT();
   const canSeeSalary = useCanSeeSalary();
+  // ເງິນເດືອນເປັນສະກຸນຂອງແຕ່ລະຄົນ — ຄົນທີ່ບໍ່ແມ່ນສະກຸນຫຼັກ ມີປ້າຍສະກຸນ
+  const company = usePayCurrency();
   const { rows, extra, loading, reload } = useHrList<Employee>('/employee/fetch');
   /** ເອກະສານ / ສັນຍາ ໃກ້ໝົດອາຍຸ (ຄົນທີ່ເຮັດວຽກຢູ່) — ກົດຈາກ "ຕ້ອງຕິດຕາມ" ໃນ desktop = ເປີດແຖບນີ້ */
   const [expiring, setExpiring] = useState<ExpiringItem[]>([]);
@@ -88,7 +92,7 @@ const EmployeePage = () => {
       [t('hrPosition')]: r.position?.position_name ?? '',
       [t('hrStartDate')]: showDate(r.start_date),
       [t('hrEndDate')]: showDate(r.end_date),
-      ...(canSeeSalary ? { [t('hrBasicSalary')]: r.basic_salary } : {}),
+      ...(canSeeSalary ? { [t('hrBasicSalary')]: r.basic_salary, [t('hrPayCurrency')]: r.pay_currency?.code ?? '' } : {}),
       [t('hrBank')]: r.bank ? `${r.bank.abbr} ${r.bank.name_la}` : '',
       [t('hrBankAccountNo')]: r.bank_account_no ?? '',
       [t('hrBankAccountName')]: r.bank_account_name ?? '',
@@ -173,7 +177,8 @@ const EmployeePage = () => {
                     <td>{showDate(r.start_date)}</td>
                     {canSeeSalary && (
                       <td className="is-num">
-                        {r.basic_salary ? formatNumber(r.basic_salary) : '—'}
+                        {r.basic_salary ? payAmount(r.basic_salary, r.pay_currency ?? company) : '—'}
+                        {r.pay_currency && !sameCurrency(r.pay_currency, company) && <> <CurrencyChip currency={r.pay_currency} /></>}
                         {r.bank && r.bank_account_no
                           ? <small className="acc-gl-ref"><i className="fa-solid fa-building-columns" /> {r.bank.abbr} · {r.bank_account_no}</small>
                           : <small className="acc-gl-ref is-bad">{t('hrNoSalaryAccount')}</small>}

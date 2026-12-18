@@ -4,6 +4,7 @@ import { getApi, postApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import type { EmployeeRef } from '../hrApi';
+import type { PayCurrency } from '../payroll/payrollApi';
 
 /**
  * ການເຂົ້າ-ອອກວຽກ — api-bansi: /attendance/*, /holiday/*. ພະນັກງານສະແກນຜ່ານ app ມືຖື (POST /attendance/scan);
@@ -276,6 +277,8 @@ export type Overtime = {
   fixed_amount: number;
   /** ເງິນຂອງລາຍການ (ຕາມອັດຕາ = ໂດຍປະມານຈາກເງິນເດືອນພື້ນຖານ) */
   pay: number;
+  /** ສະກຸນເງິນເດືອນຂອງຄົນໃນຮອບນີ້ — ເງິນທັງໝົດຂອງແຖວເປັນສະກຸນນີ້ (api ລຸ້ນເກົ່າບໍ່ສົ່ງ) */
+  currency?: PayCurrency;
   note: string | null;
   employee: EmployeeRef | null;
 };
@@ -290,8 +293,9 @@ export type OvertimeSummary = {
   by_kind: Record<number, number>;
   /** ເງິນທີ່ກຳນົດເອງ (ຕໍ່ຊົ່ວໂມງ + ເໝົາຈ່າຍ) */
   fixed_amount: number;
-  /** ຄ່າ OT ໂດຍປະມານ (ກີບ) ຕາມເງິນເດືອນພື້ນຖານ ແລະ ຕັ້ງຄ່າປັດຈຸບັນ */
+  /** ຄ່າ OT ໂດຍປະມານ ຕາມເງິນເດືອນພື້ນຖານ ແລະ ຕັ້ງຄ່າປັດຈຸບັນ — ເປັນສະກຸນເງິນເດືອນຂອງຄົນ (currency) */
   estimate: number;
+  currency?: PayCurrency;
 };
 
 export type OvertimeData = {

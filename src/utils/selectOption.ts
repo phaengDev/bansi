@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getApi } from "./configApi";
+import type { PayCurrency } from '../pages/hr/payroll/payrollApi';
 import { getErrorMessage } from './useCRUD';
 
 /**
@@ -65,6 +66,8 @@ export type EmployeeOption = {
   profile_url?: string | null;
   department?: { _uuid: number; depart_name: string } | null;
   user_id: number | null;
+  /** ສະກຸນເງິນເດືອນຂອງຄົນ — ບໍ່ມີສິດເງິນເດືອນ = api ບໍ່ສົ່ງ */
+  pay_currency?: PayCurrency;
 };
 export type UserType = { _uuid: number; names: string };
 

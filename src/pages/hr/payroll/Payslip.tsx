@@ -2,10 +2,11 @@ import { forwardRef, useRef, type ReactNode } from 'react';
 import { Button, Modal } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
-import { hoursText, minutesText, periodLabel } from '../attendance/attendanceApi';
+import { minutesText, periodLabel } from '../attendance/attendanceApi';
 import type { Company } from '../hrApi';
 import { printElementByFrame } from '../../../utils/Print';
-import { cycleOfPeriod, cycleText, isCalendarCycle, lineDeductions, segmentsText, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, lineDeductions, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
+import { usePayBreakdown, type PayRow } from './payBreakdown';
 
 /** ສິ່ງທີ່ສະລິບໃຊ້ຈາກໃບເງິນເດືອນ — ເດືອນ ແລະ ວັນຈ່າຍ (ສະລິບຂອງຕົນເອງ / ຄາດຄະເນ ບໍ່ມີໃບເຕັມ) */
 type SlipPayroll = Pick<Payroll, 'period' | 'pay_date' | 'start_date' | 'end_date' | 'currency'>;
@@ -27,11 +28,19 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
   ({ payroll, line, company }, ref) => {
     const t = useT();
     const fx = usePayMoney(payroll.currency);
-    const item = (label: string, amount: number, sub?: string) => (amount ? (
-      <div className="pay-slip-row">
-        <span>{label}{sub && <small> · {sub}</small>}</span>
-        <b>{fx.amount(amount)}</b>
+    // ທຸກລາຍການທີ່ໄດ້ຮັບ / ຖືກຫັກ ແບ່ງກຸ່ມ (ເງິນອຸດໜູນ, ສະຫວັດດີການ …) — ແບບດຽວກັບຟອມແກ້ ແລະ ເງິນເດືອນຂອງຂ້ອຍ
+    const b = usePayBreakdown(fx.cur)(line);
+    const rowOf = (r: PayRow) => (
+      <div key={r.key} className="pay-slip-row">
+        <span>{r.label}{r.sub && <small> · {r.sub}</small>}</span>
+        <b>{fx.amount(r.amount)}</b>
       </div>
+    );
+    const group = (title: string, rows: PayRow[]) => (rows.length ? (
+      <>
+        <div className="pay-slip-group">{title}</div>
+        {rows.map(rowOf)}
+      </>
     ) : null);
     const deductions = lineDeductions(line);
     return (
@@ -67,24 +76,20 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
         <section className="pay-slip-cols">
           <div>
             <h5>{t('payEarnings')}</h5>
-            {item(t('hrBasicSalary'), line.base_pay, line.salary_segments?.length ? segmentsText(line.salary_segments, fx.cur) : line.employed_days < line.workdays ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined)}
-            {item(t('payAbsenceDeduction'), -line.absence_deduction)}
-            {item(t('payLateDeduction'), -line.late_deduction)}
-            {(line.allowance_items ?? []).map((a) => item(a.name, a.amount, a.basis === 2 ? `${a.days} ${t('payDays')}` : undefined))}
-            {item(line.allowance_items?.length ? t('payAllowanceOther') : t('payAllowance'), line.allowance)}
-            {item(t('payOvertime'), line.overtime, line.ot_hours > 0 ? hoursText(line.ot_hours, t) : undefined)}
-            {item(t('payShiftAllowance'), line.shift_allowance ?? 0, line.shift_days ? `${line.shift_days} ${t('payDays')}` : undefined)}
-            {item(t('payBonus'), line.bonus)}
+            {b.base.map(rowOf)}
+            {group(t('alTitle'), b.allowances)}
+            {group(t('wfTitle'), b.welfare)}
+            {b.extras.length > 0 && group(t('payOtBonus'), b.extras)}
             <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{fx.amount(line.gross)}</b></div>
           </div>
           <div>
             <h5>{t('payDeductions')}</h5>
-            {item(t('paySsoEmployee'), line.sso_employee)}
-            {item(t('payTax'), line.tax)}
-            {item(t('payOtherDeduction'), line.other_deduction)}
-            {item(t('payAdvanceDeduction'), line.advance_deduction, line.advance_balance > line.advance_deduction ? `${t('advBalance')} ${fx.amount(line.advance_balance - line.advance_deduction)}` : undefined)}
+            {b.deductions.map(rowOf)}
             {!deductions && <div className="pay-slip-row"><span>—</span><b>0</b></div>}
             <div className="pay-slip-row is-total"><span>{t('payDeductionTotal')}</span><b>{fx.amount(deductions)}</b></div>
+            {b.employer.map((r) => (
+              <p key={r.key} className="pay-slip-employer"><i className="fa-solid fa-building" /> {r.label} {fx.amount(r.amount)} — {t('paySsoEmployerHint')}</p>
+            ))}
           </div>
         </section>
         <footer className="pay-slip-net">

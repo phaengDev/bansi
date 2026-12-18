@@ -7,8 +7,8 @@ import { canEdit } from '../../../utils/localStorage';
 import { putApi } from '../../../utils/configApi';
 import { ReasonModal, YearStepper } from '../setting/settingKit';
 import { refreshAccountingPending, useAccountingPending, type PendingPayroll } from '../accountingPending';
-import { periodLabel, usePostData } from '../../hr/attendance/attendanceApi';
-import { cycleOfPeriod, cycleText, isCalendarCycle, type Payroll, KIP, kipTotalOf, payMoney, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
+import { usePostData } from '../../hr/attendance/attendanceApi';
+import { cycleOfPeriod, cycleText, isCalendarCycle, type Payroll, KIP, kipTotalOf, payMoney, payrollLabel, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
 import PayrollPayModal from '../../hr/payroll/PayrollPayModal';
 import PayrollDetail from '../../hr/payroll/PayrollDetail';
 import PayrollHistory from '../../hr/payroll/PayrollHistory';
@@ -79,7 +79,7 @@ const SalaryPayPage = () => {
               const cycle = cycleOfPeriod(p.period, 0, p);
               return (
                 <DeskItem key={p._uuid} tone="violet" icon="fa-money-check-dollar" label={t('payNetTotal')} amount={payMoney(p.total_net, p.currency)}
-                  title={<>{t('accountAppPayroll')} {periodLabel(p.period)}{!isCalendarCycle(cycle) && <small className="acc-desk-cycle"> · {cycleText(cycle)}</small>}</>}
+                  title={<>{t('accountAppPayroll')} {payrollLabel(p)}{!isCalendarCycle(cycle) && <small className="acc-desk-cycle"> · {cycleText(cycle)}</small>}</>}
                   detail={[
                     // ອາກອນ / ປກສ ເປັນກີບ (ນຳສົ່ງລັດ) — ໃບສະກຸນອື່ນຈຶ່ງມີສັນຍາລັກທັງສອງ
                     `${p.employees} ${t('hrPeople')}`, `${t('payGross')} ${payMoney(p.total_gross, p.currency)}`, `${t('payTax')} ${payMoney(kipTotalOf(p, 'total_tax'), KIP)}`,
@@ -104,7 +104,7 @@ const SalaryPayPage = () => {
 
       {action?.kind === 'pay' && <PayrollPayModal payroll={action.row} onClose={() => setAction(null)} onPaid={changed} />}
       {action?.kind === 'return' && (
-        <ReasonModal title={`${t('payReturnToHr')} · ${periodLabel(action.row.period)}`} hint={t('payReturnHint')} icon="fa-reply"
+        <ReasonModal title={`${t('payReturnToHr')} · ${payrollLabel(action.row)}`} hint={t('payReturnHint')} icon="fa-reply"
           label={t('payReturnReason')} submitLabel={t('payReturnToHr')} onClose={() => setAction(null)} onSubmit={(note) => returnToHr(action.row, note)}
         />
       )}

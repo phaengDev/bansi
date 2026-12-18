@@ -1,0 +1,125 @@
+import { useCallback } from 'react';
+import { useLangField, useT } from '../../../context/LanguageContext';
+import { hoursText, minutesText } from '../attendance/attendanceApi';
+import { payAmount, segmentsText, type PayCurrency, type PayrollLine } from './payrollApi';
+
+/** 1 ແຖວຂອງລາຍລະອຽດເງິນເດືອນ — amount ຕິດລົບ = ຫັກ */
+export type PayRow = {
+  key: string;
+  label: string;
+  /** ລາຍລະອຽດນ້ອຍ (ມື້, ຊົ່ວໂມງ, ຊ່ວງເງິນເດືອນ …) */
+  sub?: string;
+  amount: number;
+  /** ບໍ່ຄິດອາກອນ / ບໍ່ນັບ ປກສ (ເງິນອຸດໜູນ ແລະ ສະຫວັດດີການ) */
+  flags?: string[];
+};
+
+/**
+ * ລາຍລະອຽດເງິນເດືອນຂອງ 1 ຄົນ ແບ່ງເປັນກຸ່ມ — ທຸກໜ້າທີ່ສະແດງເງິນເດືອນໃຊ້ອັນນີ້ (ຟອມແກ້ລາຍຄົນ, ສະລິບ, ເງິນເດືອນຂອງຂ້ອຍ, Excel)
+ * ເພື່ອໃຫ້ເຫັນທຸກລາຍການທີ່ໄດ້ຮັບ ແລະ ຖືກຫັກ ແບບດຽວກັນ:
+ * - base: ເງິນເດືອນພື້ນຖານ, ຫັກຂາດວຽກ, ຫັກມາຊ້າ
+ * - allowances: ເງິນອຸດໜູນແຕ່ລະປະເພດ, ເງິນອຸດໜູນອື່ນ (HR ປ້ອນ), ເງິນອຸດໜູນກະ
+ * - welfare: ສະຫວັດດີການແຕ່ລະລາຍການ
+ * - extras: ຄ່າລ່ວງເວລາ, ໂບນັດ
+ * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກເງິນເບີກ
+ * - employer: ປກສ ທີ່ບໍລິສັດຈ່າຍໃຫ້ (ບໍ່ຫັກຈາກພະນັກງານ)
+ */
+export type PayBreakdown = {
+  base: PayRow[];
+  allowances: PayRow[];
+  welfare: PayRow[];
+  extras: PayRow[];
+  deductions: PayRow[];
+  employer: PayRow[];
+};
+
+/** ຂໍ້ມູນທີ່ຕ້ອງໃຊ້ — ແຖວຂອງໃບເງິນເດືອນ ຫຼື ຜົນຄິດໄລ່ຂອງຟອມ (ລວມກັບແຖວເດີມ) */
+export type BreakdownLine = Pick<PayrollLine,
+  'base_pay' | 'basic_salary' | 'employed_days' | 'workdays' | 'absent_days' | 'unpaid_days' | 'late_minutes' | 'absence_deduction'
+  | 'late_deduction' | 'allowance' | 'overtime' | 'ot_hours' | 'bonus' | 'sso_employee' | 'sso_employer' | 'tax' | 'other_deduction'
+  | 'advance_deduction' | 'advance_balance'
+> & Partial<Pick<PayrollLine, 'allowance_items' | 'shift_allowance' | 'shift_days' | 'salary_segments'>>;
+
+export type BreakdownOptions = {
+  /** ສະແດງແຖວຫຼັກເຖິງເປັນ 0 (ຟອມແກ້ລາຍຄົນ) — ສະລິບເຊື່ອງແຖວ 0 */
+  keepZero?: boolean;
+  /** ຊົ່ວໂມງ OT ທີ່ສະແດງ (ຟອມ: ຈາກບັນທຶກ OT ປັດຈຸບັນ); ບໍ່ສົ່ງ = ot_hours ຂອງແຖວ */
+  otHours?: number | null;
+};
+
+export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extras];
+
+/** ຍອດລວມຂອງແຖວ */
+export const rowsTotal = (rows: PayRow[]) => rows.reduce((n, r) => n + r.amount, 0);
+
+/**
+ * (line, options) → PayBreakdown. cur = ສະກຸນຂອງໃບ (ຊ່ວງເງິນເດືອນປ່ຽນກາງເດືອນ)
+ */
+export const usePayBreakdown = (cur?: PayCurrency | null) => {
+  const t = useT();
+  const lf = useLangField();
+  return useCallback((line: BreakdownLine, { keepZero = false, otHours }: BreakdownOptions = {}): PayBreakdown => {
+    const keep = (rows: (PayRow | false | null | undefined)[], always = false) =>
+      rows.filter((r): r is PayRow => !!r && (always || r.amount !== 0));
+    const days = (n: number) => `${n} ${t('payDays')}`;
+    const flagsOf = (a: { taxable: number; in_sso: number }) =>
+      [!Number(a.taxable) && t('alUntaxedShort'), !Number(a.in_sso) && t('alNoSsoShort')].filter(Boolean) as string[];
+    const items = line.allowance_items ?? [];
+    const typed = items.filter((a) => !a.welfare_id);
+    const welfare = items.filter((a) => !!a.welfare_id);
+    const prorated = line.employed_days < line.workdays;
+    const hours = otHours ?? line.ot_hours;
+    const absentDays = line.absent_days + line.unpaid_days;
+
+    return {
+      base: [
+        {
+          key: 'base',
+          label: t('hrBasicSalary'),
+          sub: line.salary_segments?.length ? segmentsText(line.salary_segments, cur) : prorated ? `${line.employed_days}/${line.workdays} ${t('payDays')}` : undefined,
+          amount: line.base_pay,
+        },
+        ...keep([
+          { key: 'absence', label: t('payAbsenceDeduction'), sub: absentDays ? days(absentDays) : undefined, amount: -line.absence_deduction },
+          { key: 'late', label: t('payLateDeduction'), sub: line.late_minutes ? minutesText(line.late_minutes, t) : undefined, amount: -line.late_deduction },
+        ], keepZero),
+      ],
+      allowances: [
+        ...keep(typed.map((a) => ({
+          key: `t${a.type_id}`,
+          label: lf(a as Record<string, unknown>, 'name') || a.name,
+          sub: a.basis === 2 ? days(a.days) : undefined,
+          amount: a.amount,
+          flags: flagsOf(a),
+        }))),
+        // ເງິນອຸດໜູນທີ່ HR ປ້ອນເອງໃນໃບ — ຟອມແກ້ສະແດງສະເໝີ (ແກ້ໄດ້)
+        ...keep([{ key: 'allowance', label: typed.length ? t('payAllowanceOther') : t('payAllowance'), amount: line.allowance }], keepZero),
+        ...keep([{ key: 'shift', label: t('payShiftAllowance'), sub: line.shift_days ? days(line.shift_days) : undefined, amount: line.shift_allowance ?? 0 }]),
+      ],
+      welfare: keep(welfare.map((a) => ({
+        key: `w${a.welfare_id}`,
+        label: lf(a as Record<string, unknown>, 'name') || a.name,
+        // ໄດ້ບໍ່ເຕັມເດືອນ (ເລີ່ມ / ຢຸດ / ເຂົ້າວຽກກາງເດືອນ) — ບອກຈຳນວນມື້
+        sub: a.days && a.days < line.workdays ? `${a.days}/${line.workdays} ${t('payDays')}` : undefined,
+        amount: a.amount,
+        flags: flagsOf(a),
+      }))),
+      extras: keep([
+        { key: 'ot', label: t('payOvertime'), sub: hours > 0 ? hoursText(hours, t) : undefined, amount: line.overtime },
+        { key: 'bonus', label: t('payBonus'), amount: line.bonus },
+      ], keepZero),
+      deductions: keep([
+        { key: 'sso', label: t('paySsoEmployee'), amount: line.sso_employee },
+        { key: 'tax', label: t('payTax'), amount: line.tax },
+        { key: 'other', label: t('payOtherDeduction'), amount: line.other_deduction },
+        {
+          key: 'advance',
+          label: t('payAdvanceDeduction'),
+          sub: line.advance_balance > line.advance_deduction ? `${t('advBalance')} ${payAmount(line.advance_balance - line.advance_deduction, cur)}` : undefined,
+          amount: line.advance_deduction,
+        },
+      ], keepZero),
+      employer: keep([{ key: 'sso_employer', label: t('paySsoEmployer'), amount: line.sso_employer }]),
+    };
+  }, [t, lf, cur]);
+};

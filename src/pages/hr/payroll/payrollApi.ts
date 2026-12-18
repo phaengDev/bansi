@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import type { SubRef } from '../../account/journal/journalKit';
 import { useCurrency } from '../../../utils/selectOption';
+import { periodLabel } from '../attendance/attendanceApi';
 
 /**
  * ເງິນເດືອນ — api-bansi: /payroll/*. ໃບເງິນເດືອນ 1 ໃບ ຕໍ່ ເດືອນ: ຮ່າງ (HR ແກ້ / ຄິດໄລ່ໃໝ່ໄດ້) → ສົ່ງໃຫ້ບັນຊີ (ລັອກ, ລໍຖ້າຈ່າຍ)
@@ -80,7 +81,11 @@ export type PayrollLine = {
   shift_allowance?: number;
   /** ເງິນອຸດໜູນຕາມປະເພດ (ຕຳແໜ່ງ / ລາຍຄົນ — ຄິດເອງ) + ລາຍການ; allowance = ເງິນອຸດໜູນອື່ນທີ່ປ້ອນເອງ */
   allowance_auto?: number;
-  allowance_items?: { type_id: number; name: string; basis: number; amount: number; days: number; taxable: number; in_sso: number }[];
+  /** ເງິນອຸດໜູນຕາມປະເພດ (type_id) + ສະຫວັດດີການ (welfare_id, type_id 0 — ມີຊື່ name_la / name_en / name_cn) */
+  allowance_items?: {
+    type_id: number; welfare_id?: number; name: string; name_la?: string; name_en?: string; name_cn?: string;
+    basis: number; amount: number; days: number; taxable: number; in_sso: number;
+  }[];
   /** ເງິນເດືອນປ່ຽນກາງເດືອນ — ເງິນເດືອນຕາມວັນທີ່ແບ່ງຕາມມື້ ແລະ ຊ່ວງ */
   prorated_base?: number | null;
   salary_segments?: { from: string; to: string; salary: number }[] | null;
@@ -219,6 +224,17 @@ export type LineResult = Pick<PayrollLine,
 export type PayCurrency = { currency_id: number | null; code: string; symbol: string; name_la: string; decimals: number; rate: number | null };
 export const KIP: PayCurrency = { currency_id: null, code: 'LAK', symbol: '₭', name_la: 'ກີບ', decimals: 0, rate: 1 };
 export const isKip = (cur?: Pick<PayCurrency, 'currency_id'> | null) => !cur?.currency_id;
+/**
+ * ສະກຸນເງິນເດືອນຂອງຄົນ (api ເງິນອຸດໜູນ / ສະຫວັດດີການ): currency = ປັດຈຸບັນ,
+ * currency_change = ການປ່ຽນສະກຸນທີ່ອະນຸມັດແລ້ວ ລໍວັນມີຜົນ (ມື້ທຳອິດຂອງຮອບ)
+ */
+export type PayCurrencyInfo = { currency?: PayCurrency; currency_change?: { effective_date: string; currency: PayCurrency } | null };
+/** ສະກຸນຂອງຍອດທີ່ເລີ່ມວັນ date (YYYY-MM-DD): ຕັ້ງແຕ່ວັນປ່ຽນສະກຸນ = ສະກຸນໃໝ່; ບໍ່ຮູ້ = undefined (ສະກຸນຂອງບໍລິສັດ) */
+export const payCurrencyAt = (info: PayCurrencyInfo | null | undefined, date: string | null) =>
+  (info?.currency_change && date && date >= info.currency_change.effective_date ? info.currency_change.currency : info?.currency);
+/** ຊື່ໃບເງິນເດືອນ: "12/2026" (ກີບ) / "12/2026 (USD)" — ເດືອນໜຶ່ງມີຫຼາຍໃບ (1 ໃບ ຕໍ່ ສະກຸນ), ກົງກັບຊື່ທີ່ api ໃຊ້ */
+export const payrollLabel = (p: { period: string; currency?: Pick<PayCurrency, 'currency_id' | 'code'> | null }) =>
+  `${periodLabel(p.period)}${isKip(p.currency) ? '' : ` (${p.currency!.code})`}`;
 
 const decimalsOf = (cur?: Pick<PayCurrency, 'decimals'> | null) => (Number(cur?.decimals) > 0 ? Number(cur!.decimals) : 0);
 /** ຈຳນວນເງິນບໍ່ມີສັນຍາລັກ ຕາມທົດສະນິຍົມຂອງສະກຸນ: 1,250,000 (ກີບ) / 1,250.50 */
@@ -256,8 +272,15 @@ export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'tota
 export const lineDeductions = (l: Pick<PayrollLine, 'sso_employee' | 'tax' | 'other_deduction' | 'advance_deduction'>) =>
   l.sso_employee + l.tax + l.other_deduction + l.advance_deduction;
 
+/** ສະກຸນທີ່ຍັງບໍ່ມີໃບຂອງເດືອນ (ມີພະນັກງານຮັບສະກຸນນັ້ນ — ເຊັ່ນ ຄົນຕ່າງປະເທດເຂົ້າວຽກໃໝ່ຫຼັງສ້າງໃບ) */
+export type MissingPayroll = { period: string; currency: PayCurrency };
+
+/**
+ * ໃບເງິນເດືອນຂອງປີ — 1 ເດືອນມີ 1 ໃບ ຕໍ່ ສະກຸນເງິນເດືອນ (ກີບ / ບາດ / ໂດລາ …); missing = ສະກຸນທີ່ຍັງບໍ່ມີໃບ ຂອງເດືອນນີ້ / ເດືອນກ່ອນ
+ */
 export const usePayrolls = (year: number | null) => {
   const [rows, setRows] = useState<Payroll[]>([]);
+  const [missing, setMissing] = useState<MissingPayroll[]>([]);
   const [currentPeriod, setCurrentPeriod] = useState<string | null>(null);
   const [cutoffDay, setCutoffDay] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -267,6 +290,7 @@ export const usePayrolls = (year: number | null) => {
       setLoading(true);
       const res = await postApi('/payroll/fetch', year ? { year } : {});
       setRows(res.data?.data ?? []);
+      setMissing(res.data?.missing ?? []);
       setCurrentPeriod(res.data?.current_period ?? null);
       setCutoffDay(Number(res.data?.cutoff_day) || 0);
     } catch (error) {
@@ -281,7 +305,7 @@ export const usePayrolls = (year: number | null) => {
     reload();
   }, [reload]);
 
-  return { rows, currentPeriod, cutoffDay, loading, reload };
+  return { rows, missing, currentPeriod, cutoffDay, loading, reload };
 };
 
 // ---- ຮອບເງິນເດືອນ (ສູດດຽວກັບ api hr/payCycle): ເງິນເດືອນເດືອນ M = ມື້ຖັດຈາກວັນຕັດຮອບຂອງ M-1 ຫາ ວັນຕັດຮອບຂອງ M ----

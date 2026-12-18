@@ -1,5 +1,6 @@
 import { useMyEmployee } from '../../account/accountMenus';
 import { useMyInbox } from '../../me/meInbox';
+import type { PayCurrency } from '../payroll/payrollApi';
 
 /**
  * ການເຄື່ອນໄຫວພະນັກງານ — api-bansi /movement/*. HR ສະເໜີ → ຜູ້ມີສິດ (ຟອມຜູ້ໃຊ້ → ອະນຸມັດການເຄື່ອນໄຫວ) ອະນຸມັດ →
@@ -23,7 +24,8 @@ export const MOVEMENT_KINDS: { value: number; label: string; icon: string; field
 ];
 export const kindOf = (value: number) => MOVEMENT_KINDS.find((k) => k.value === Number(value)) ?? MOVEMENT_KINDS[6];
 
-export type MovementFieldKey = 'department' | 'position' | 'branch' | 'salary' | 'employee_type' | 'contract_end';
+/** currency = ສະກຸນເງິນເດືອນລາຍຄົນ (ມີຜົນມື້ທຳອິດຂອງຮອບເງິນເດືອນ, ຕ້ອງໃສ່ເງິນເດືອນໃໝ່ເປັນສະກຸນໃໝ່) */
+export type MovementFieldKey = 'department' | 'position' | 'branch' | 'salary' | 'employee_type' | 'contract_end' | 'currency';
 
 /** ສະຖານະ — key ພາສາ, ສີ (.mv-status.is-*), ໄອຄອນ */
 export const MOVEMENT_STATUSES: Record<number, { label: string; tone: string; icon: string }> = {
@@ -53,6 +55,9 @@ export type Movement = {
   /** null = ບໍ່ມີສິດເບິ່ງເງິນເດືອນ ຫຼື ບໍ່ໄດ້ປ່ຽນ */
   from_salary: number | null;
   to_salary: number | null;
+  /** ສະກຸນເງິນເດືອນ (null = ຕາມບໍລິສັດ / ບໍ່ມີສິດເບິ່ງເງິນເດືອນ) */
+  from_currency_id: number | null;
+  to_currency_id: number | null;
   from_employee_type_id: number | null;
   to_employee_type_id: number | null;
   from_contract_end: string | null;
@@ -87,8 +92,12 @@ export type MovementCurrent = {
   data: {
     _uuid: number; emp_code: string; first_name: string; last_name: string | null;
     department_id: number | null; position_id: number | null; branch_id: number | null; basic_salary: number | null;
-    employee_type_id: number | null; contract_end: string | null; contract_fixed_term: number; start_date: string | null;
+    currency_id: number | null; employee_type_id: number | null; contract_end: string | null; contract_fixed_term: number; start_date: string | null;
   };
+  /** ສະກຸນເງິນເດືອນປັດຈຸບັນຂອງຄົນນີ້ (ແກ້ຄ່າວ່າງເປັນຂອງບໍລິສັດແລ້ວ) — api ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+  currency?: PayCurrency;
+  /** ມື້ທຳອິດຂອງຮອບເງິນເດືອນຖັດໄປ — ວັນມີຜົນທີ່ແນະນຳເມື່ອປ່ຽນສະກຸນ */
+  next_cycle_start?: string;
   open: { _uuid: number; kind: number; kind_name: string; effective_date: string; status: number } | null;
   paid_period: string | null;
 };

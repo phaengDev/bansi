@@ -8,12 +8,13 @@ import { Notific } from '../../../utils/Notification';
 import { InputField } from '../../../utils/inputFields';
 import { createModel, requiredField } from '../../../utils/validate';
 import { useT } from '../../../context/LanguageContext';
-import { useBranches, useDepartments, useEmployees, usePositions } from '../../../utils/selectOption';
+import { useBranches, useCurrency, useDepartments, useEmployees, usePositions } from '../../../utils/selectOption';
 import { useHrFeatures } from '../../account/accountSettings';
 import { useCanSeeSalary } from '../../account/accountMenus';
 import { AttachmentPicker, FormStep, PickerField, SettingModal } from '../../account/setting/settingKit';
 import { fromApiDate, toApiDate } from '../../account/setting/settingApi';
-import { usePayMoney } from '../payroll/payrollApi';
+import { KIP, payMoney, useCurrencyOf, usePayMoney } from '../payroll/payrollApi';
+import { CurrencyPicker } from '../../../components/Elements/CurrencyPicker';
 import { DOCUMENT_ACCEPT, MAX_FILE, downloadWithAuth, useHrOptions } from '../hrApi';
 import { MOVEMENT_KINDS, kindOf, type Movement, type MovementCurrent, type MovementFieldKey } from './movementApi';
 
@@ -23,7 +24,8 @@ const kindOption = (label: string, item: any) => item && (
 
 /**
  * ສະເໜີການເຄື່ອນໄຫວ (3 ຂັ້ນ) — 1 ພະນັກງານ + ປະເພດ + ວັນທີມີຜົນ, 2 ສິ່ງທີ່ປ່ຽນ (ຄ່າປັດຈຸບັນ → ຄ່າໃໝ່; ສົ່ງທຸກຊ່ອງ backend ເອົາສະເພາະທີ່ປ່ຽນ),
- * 3 ເອກະສານ (ເລກທີຂໍ້ຕົກລົງ, ເຫດຜົນ, ໄຟລ໌). ບັນທຶກ = ລໍຖ້າຜູ້ມີສິດອະນຸມັດ
+ * 3 ເອກະສານ (ເລກທີຂໍ້ຕົກລົງ, ເຫດຜົນ, ໄຟລ໌). ບັນທຶກ = ລໍຖ້າຜູ້ມີສິດອະນຸມັດ.
+ * ປ່ຽນສະກຸນເງິນເດືອນ: ວັນມີຜົນ = ມື້ທຳອິດຂອງຮອບເງິນເດືອນ (ຕັ້ງໃຫ້ເອງ), ເງິນເດືອນໃໝ່ເປັນສະກຸນໃໝ່ (ບັງຄັບ)
  */
 const MovementForm = ({ data, employeeId, onClose, onSaved }: {
   /** ແກ້ໄຂການສະເໜີທີ່ຍັງລໍຖ້າອະນຸມັດ */
@@ -34,7 +36,8 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
-  const fx = usePayMoney();
+  const currencyOf = useCurrencyOf();
+  const kipId = useCurrency().find((c) => String(c.label).toUpperCase() === KIP.code)?.value ?? null;
   const formRef = useRef<FormInstance>(null);
   const features = useHrFeatures();
   const canSeeSalary = useCanSeeSalary();
@@ -55,6 +58,8 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
     reason: data?.reason ?? '',
     department_id: null, position_id: null, branch_id: 0, basic_salary: null, employee_type_id: null, contract_end: null,
   });
+  /** ສະກຸນທີ່ເລືອກ (_id ຂອງ tbl_currency; ກີບ = _id ຂອງ LAK) — null = ຍັງບໍ່ໂຫຼດ / ເທົ່າປັດຈຸບັນ */
+  const [currencyId, setCurrencyId] = useState<number | null>(null);
 
   // ຄ່າປັດຈຸບັນຂອງພະນັກງານ → ຕັ້ງເປັນຄ່າເລີ່ມຕົ້ນ (ແກ້ໄຂ = ຄ່າໃໝ່ທີ່ສະເໜີໄວ້)
   useEffect(() => {
@@ -67,6 +72,7 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
         const cur: MovementCurrent = res.data;
         setCurrent(cur);
         const changed = (field: MovementFieldKey) => !!data && data.employee_id === id && data.fields.split(',').includes(field);
+        setCurrencyId(changed('currency') ? data!.to_currency_id : cur.currency?.currency_id ?? null);
         setInputs((prev: any) => ({
           ...prev,
           department_id: changed('department') ? data!.to_department_id : cur.data.department_id,
@@ -89,6 +95,12 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
   });
 
   const cur = current?.data;
+  // ສະກຸນ: ປັດຈຸບັນ (api) → ທີ່ເລືອກ; ຄີ 0 = ກີບ
+  const nowCurrency = current?.currency ?? null;
+  const keyOf = (id: number | null) => (!id || id === kipId ? 0 : id);
+  const newCurrency = currencyId && keyOf(currencyId) !== keyOf(nowCurrency?.currency_id ?? null) ? currencyOf(currencyId) : null;
+  const nowFx = usePayMoney(nowCurrency);
+  const fx = usePayMoney(newCurrency ?? nowCurrency);
   const nameOf = (list: { value: any; label: string }[], id: unknown) => list.find((o) => o.value === Number(id))?.label ?? '—';
   const branchOptions = useMemo(() => [{ value: 0, label: t('brHeadOffice') }, ...branches.filter((b) => Number(b.status) === 1).map((b) => ({ value: b._uuid, label: b.name }))], [branches, t]);
   const typeOptions = hrOptions.employee_type.map((o) => ({ value: o._uuid, label: o.name }));
@@ -101,13 +113,22 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
     department: !!cur && Number(inputs.department_id || 0) !== Number(cur.department_id || 0),
     position: !!cur && Number(inputs.position_id || 0) !== Number(cur.position_id || 0),
     branch: !!cur && features.branches && Number(inputs.branch_id || 0) !== Number(cur.branch_id || 0),
-    salary: !!cur && canSeeSalary && inputs.basic_salary !== null && Math.round(Number(inputs.basic_salary) || 0) !== Math.round(Number(cur.basic_salary) || 0),
+    // ປ່ຽນສະກຸນ = ເງິນເດືອນປ່ຽນສະເໝີ (ຕົວເລກເທົ່າເກົ່າກໍ່ເປັນສະກຸນໃໝ່)
+    salary: !!cur && canSeeSalary && inputs.basic_salary !== null
+      && (!!newCurrency || Math.round((Number(inputs.basic_salary) || 0) * 100) !== Math.round((Number(cur.basic_salary) || 0) * 100)),
+    currency: !!cur && canSeeSalary && !!newCurrency,
     employee_type: !!cur && Number(inputs.employee_type_id || 0) !== Number(cur.employee_type_id || 0),
     contract_end: !!cur && fixed(inputs.contract_end) !== (cur.contract_end ?? null),
   };
   const changeCount = Object.values(changed).filter(Boolean).length;
   const effective = fixed(inputs.effective_date);
-  const midMonth = !!effective && effective.slice(8) !== '01' && (changed.salary || changed.position);
+  const midMonth = !!effective && effective.slice(8) !== '01' && (changed.salary || changed.position) && !changed.currency;
+  /** ປ່ຽນສະກຸນ → ວັນມີຜົນ = ມື້ທຳອິດຂອງຮອບຖັດໄປ (backend ຮັບແຕ່ມື້ທຳອິດຂອງຮອບ) */
+  const pickCurrency = (id: number | null) => {
+    setCurrencyId(id);
+    const moving = !!id && keyOf(id) !== keyOf(nowCurrency?.currency_id ?? null);
+    if (moving && current?.next_cycle_start) setInputs((prev: any) => ({ ...prev, effective_date: fromApiDate(current.next_cycle_start) }));
+  };
   const blockedByOpen = !!current?.open && current.open._uuid !== data?._uuid;
   const hint = (field: MovementFieldKey, text: string) => (
     <small className={`mv-current${changed[field] ? ' is-changed' : ''}`}>
@@ -130,6 +151,10 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
     body.append('position_id', inputs.position_id ? String(inputs.position_id) : '');
     if (features.branches) body.append('branch_id', inputs.branch_id ? String(inputs.branch_id) : '');
     if (canSeeSalary && inputs.basic_salary !== null) body.append('basic_salary', String(Number(inputs.basic_salary) || 0));
+    if (changed.currency && currencyId) {
+      if (!(Number(inputs.basic_salary) > 0)) return Notific.warning(t('mvCurrencyNeedsSalary'));
+      body.append('currency_id', String(currencyId));
+    }
     body.append('employee_type_id', inputs.employee_type_id ? String(inputs.employee_type_id) : '');
     body.append('contract_end', fixed(inputs.contract_end) ?? '');
     if (file) body.append('files', file);
@@ -197,10 +222,20 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
                 </div>
               )}
               {canSeeSalary && (
-                <div className={`mv-field${changed.salary ? ' is-changed' : ''}`}>
-                  <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} formatter={fx.formatter} controls={false} prefix={fx.symbol} required={false} />
-                  {hint('salary', `${fx.money(Number(cur.basic_salary) || 0)}`)}
-                </div>
+                <>
+                  <div className={`mv-field${changed.currency ? ' is-changed' : ''}`}>
+                    <Form.Group controlId="mv-currency">
+                      <Form.Label className="form-label">{t('hrPayCurrency')}</Form.Label>
+                      <CurrencyPicker value={currencyId ?? kipId} cleanable={false} onChange={pickCurrency} />
+                    </Form.Group>
+                    {hint('currency', nowCurrency ? `${nowCurrency.code} · ${nowCurrency.name_la}` : '—')}
+                  </div>
+                  <div className={`mv-field${changed.salary ? ' is-changed' : ''}`}>
+                    <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} formatter={fx.formatter} controls={false}
+                      prefix={fx.symbol} suffix={fx.cur.code} required={false} />
+                    {hint('salary', nowFx.money(Number(cur.basic_salary) || 0))}
+                  </div>
+                </>
               )}
               <div className={`mv-field${changed.employee_type ? ' is-changed' : ''}`}>
                 <PickerField name="employee_type_id" label={t('hrEmployeeType')} data={typeOptions} required={false} placeholder={t('select')} />
@@ -210,6 +245,16 @@ const MovementForm = ({ data, employeeId, onClose, onSaved }: {
                 <InputField name="contract_end" label={t('hrContractEnd')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false} />
                 {hint('contract_end', cur.contract_end ? moment(cur.contract_end).format('DD/MM/YYYY') : t('mvNoEnd'))}
               </div>
+              {changed.currency && newCurrency && (
+                <p className="is-wide hr-note is-warn">
+                  <i className="fa-solid fa-coins" />{' '}
+                  {t('mvCurrencyNote')
+                    .replace('{from}', nowCurrency?.code ?? KIP.code)
+                    .replaceAll('{to}', newCurrency.code)
+                    .replace('{date}', effective ? moment(effective).format('DD/MM/YYYY') : '—')
+                    .replace('{salary}', Number(inputs.basic_salary) > 0 ? payMoney(inputs.basic_salary, newCurrency) : '—')}
+                </p>
+              )}
               {midMonth && (
                 <p className="is-wide hr-note">
                   <i className="fa-solid fa-scale-balanced" /> {t('mvProrateNote').replace('{month}', moment(effective).format('MM/YYYY')).replace('{date}', moment(effective).format('DD/MM'))}

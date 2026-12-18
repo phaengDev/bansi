@@ -21,7 +21,9 @@ import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useP
 import { useHrFeatures } from '../account/accountSettings';
 import { shiftTimeText } from './attendance/shiftKit';
 import { ATT_MODES, ATT_NORMAL } from './attendance/attendanceApi';
-import { usePayMoney } from './payroll/payrollApi';
+import { KIP, useCurrencyOf, usePayCurrency, usePayMoney } from './payroll/payrollApi';
+import { CurrencyAmountField } from '../../components/Elements/CurrencyPicker';
+import { useCurrency } from '../../utils/selectOption';
 import { useCanApproveMovement } from './movement/movementApi';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
 
@@ -100,7 +102,14 @@ const PhotoPicker = ({ url, onPick, onClear }: {
  */
 const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const t = useT();
-  const fx = usePayMoney();
+  // ສະກຸນເງິນເດືອນລາຍຄົນ: ວ່າງ = ສະກຸນຫຼັກຂອງບໍລິສັດ (ຕັ້ງຄ່າເງິນເດືອນ); ເລືອກສະກຸນດຽວກັບບໍລິສັດ = ເກັບເປັນວ່າງ (ຕາມບໍລິສັດຕໍ່ໄປ)
+  const company = usePayCurrency();
+  const currencyOf = useCurrencyOf();
+  const kipId = useCurrency().find((c) => String(c.label).toUpperCase() === KIP.code)?.value ?? null;
+  const [currencyId, setCurrencyId] = useState<number | null>(data?.currency_id ?? null);
+  const pay = currencyId ? currencyOf(currencyId) : company;
+  const ownCurrency = (pay.currency_id ?? null) !== (company.currency_id ?? null);
+  const fx = usePayMoney(pay);
   /** ບໍ່ມີສິດເມນູເງິນເດືອນ = ບໍ່ເຫັນ/ບໍ່ສົ່ງເງິນເດືອນພື້ນຖານ (backend ຄົງຄ່າເດີມໄວ້) */
   const canSeeSalary = useCanSeeSalary();
   // ພະແນກ / ຕຳແໜ່ງ / ສາຂາ / ເງິນເດືອນ ຂອງພະນັກງານທີ່ມີຢູ່ແລ້ວ ປ່ຽນຜ່ານ ການເຄື່ອນໄຫວ — ຜູ້ມີສິດອະນຸມັດແກ້ໂດຍກົງໄດ້
@@ -307,7 +316,11 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
     if (features.shifts) body.append('shift_id', inputs.shift_id ? String(inputs.shift_id) : '');
     body.append('attendance_mode', String(attMode));
     body.append('start_date', apiDate(inputs.start_date));
-    if (canSeeSalary) body.append('basic_salary', String(Number(inputs.basic_salary) || 0));
+    if (canSeeSalary) {
+      body.append('basic_salary', String(Number(inputs.basic_salary) || 0));
+      // ປ່ຽນໄດ້ຕອນເພີ່ມໃໝ່ ຫຼື ຜູ້ມີສິດອະນຸມັດການເຄື່ອນໄຫວ — ນອກນັ້ນບໍ່ສົ່ງ (backend ຄົງຄ່າເດີມ)
+      if (!locked) body.append('currency_id', ownCurrency && currencyId ? String(currencyId) : '');
+    }
     body.append('bank_id', inputs.bank_id ? String(inputs.bank_id) : '');
     body.append('bank_account_no', inputs.bank_id ? text(inputs.bank_account_no) : '');
     body.append('bank_account_name', inputs.bank_id ? text(inputs.bank_account_name) : '');
@@ -422,19 +435,29 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
               </small>
               {data?._uuid && orgTree.byPerson.has(data._uuid) && <ReportLineBox tree={orgTree} personId={data._uuid} showBoss={false} />}
             </div>
-            <InputField name="start_date" label={t('hrStartDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false}
-              placeholder="dd/mm/yyyy"
-            />
-            {canSeeSalary && (
-              <div className="hr-boss-field">
-                <InputField name="basic_salary" label={t('hrBasicSalary')} accepter={NumberInput} required={false} formatter={fx.formatter}
-                  controls={false} prefix={fx.symbol} suffix={fx.cur.code} disabled={locked}
+            {/* ວັນເຂົ້າວຽກ | ສະກຸນເງິນເດືອນ | ເງິນເດືອນພື້ນຖານ ແຖວດຽວ (ບໍ່ມີສິດເບິ່ງເງິນເດືອນ = ວັນເຂົ້າວຽກຢ່າງດຽວ) */}
+            {canSeeSalary ? (
+              <div className="is-wide hr-pay-row is-with-date">
+                <InputField name="start_date" label={t('hrStartDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false}
+                  placeholder="dd/mm/yyyy"
                 />
-                {/* ສະກຸນຕັ້ງຕໍ່ບໍລິສັດ (ຕັ້ງຄ່າເງິນເດືອນ) — ບອກໃຫ້ຮູ້ວ່າປ່ຽນຢູ່ໃສ */}
-                <small className="hr-boss-hint">
-                  <i className="fa-solid fa-coins" /> {t('hrSalaryCurrencyNote').replace('{cur}', `${fx.cur.name_la} (${fx.cur.code})`)}
+                {/* ເງິນເດືອນພື້ນຖານ ທີ່ມີສະກຸນຢູ່ໃນກ່ອງ — ສະກຸນເງິນເດືອນລາຍຄົນ: ເງິນເດືອນ, ເງິນອຸດໜູນ, ສະຫວັດດີການ, ເງິນເບີກ ຂອງຄົນນີ້ເປັນສະກຸນນີ້ */}
+                <CurrencyAmountField name="basic_salary" label={t('hrBasicSalary')} formatter={fx.formatter} symbol={fx.symbol} disabled={locked}
+                  currency={currencyId ?? company.currency_id ?? kipId}
+                  onCurrency={(id) => {
+                    const own = id && id !== kipId ? id : null;
+                    setCurrencyId(own === (company.currency_id ?? null) ? null : id);
+                  }}
+                />
+                <small className="hr-boss-hint hr-pay-hint">
+                  <i className="fa-solid fa-coins" />{' '}
+                  {ownCurrency ? t('hrPayCurrencyOwnNote') : t('hrSalaryCurrencyNote').replace('{cur}', `${company.name_la} (${company.code})`)}
                 </small>
               </div>
+            ) : (
+              <InputField name="start_date" label={t('hrStartDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false}
+                placeholder="dd/mm/yyyy"
+              />
             )}
             {features.branches && (
               <PickerField name="branch_id" label={t('hrBranch')} data={branchOptions} required={false} cleanable={false} placeholder={t('brHeadOffice')} disabled={locked} />

@@ -11,7 +11,7 @@ import { fullName } from '../../hr/hrApi';
 import { HrAvatar } from '../../hr/hrKit';
 import { periodLabel, usePostData } from '../../hr/attendance/attendanceApi';
 import { accountText, payAmount, payMoney, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
-import { ADV_ACTIVE, advanceApi, type PaidAdvance } from '../../hr/payroll/advanceApi';
+import { ADV_ACTIVE, advanceApi, outstandingText, type OutstandingAdvances, type PaidAdvance } from '../../hr/payroll/advanceApi';
 import { AdvancePayModal, AdvanceStatusPill, ConfirmRepaymentModal } from '../../hr/payroll/advanceKit';
 import AdvanceDetail from '../../hr/payroll/AdvanceDetail';
 import AdvanceRepayments from '../../hr/payroll/AdvanceRepayments';
@@ -39,10 +39,10 @@ const AdvancePayPage = () => {
   const repayments = pending?.repayments ?? [];
   const [view, setView] = useState<View>('waiting');
   const [year, setYear] = useState(moment().year());
-  const { data, loading, reload } = usePostData<{ data: PaidAdvance[]; outstanding: number }>('/accounting/advance/fetch', { year });
+  const { data, loading, reload } = usePostData<{ data: PaidAdvance[]; outstanding: OutstandingAdvances }>('/accounting/advance/fetch', { year });
   const [action, setAction] = useState<Action | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
-  // ເງິນເບີກທີ່ຍັງເປີດຢູ່ເປັນສະກຸນເງິນເດືອນຂອງບໍລິສັດ (ປ່ຽນສະກຸນບໍ່ໄດ້ ຂະນະມີໃບເບີກຄ້າງ); ປະຫວັດອາດຕ່າງສະກຸນ
+  // ເງິນເບີກເປັນສະກຸນເງິນເດືອນຂອງແຕ່ລະຄົນ — ຍອດລວມແຍກຕາມສະກຸນ
   const fx = usePayMoney();
 
   const changed = () => {
@@ -71,23 +71,22 @@ const AdvancePayPage = () => {
   });
 
   const paid = data?.data ?? [];
-  const sum = (rows: { amount: number }[]) => rows.reduce((n, row) => n + row.amount, 0);
   return (
     <div className={`acc-rp${loading ? ' is-refreshing' : ''}`}>
       <div className="acc-rp-kpis">
         <div className="acc-rp-kpi is-main">
           <small>{t('advOutstanding')}</small>
-          <b>{fx.money(data?.outstanding ?? 0)}</b>
+          <b>{outstandingText(data?.outstanding, fx.cur)}</b>
           <em>{t('advPostAccount')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('deskAdvancePay')}</small>
-          <b>{fx.money(sum(advances))}</b>
+          <b>{totalByCurrency(advances, (a) => a.amount, fx.cur)}</b>
           <em className="is-flat">{advances.length} {t('deskDocs')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('deskRepay')}</small>
-          <b>{fx.money(sum(repayments))}</b>
+          <b>{totalByCurrency(repayments, (r) => r.amount, fx.cur)}</b>
           <em className="is-flat">{repayments.length} {t('deskDocs')}</em>
         </div>
         <div className="acc-rp-kpi">

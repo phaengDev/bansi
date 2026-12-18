@@ -8,9 +8,8 @@ import { FormSection, SettingModal, SwitchRow } from '../../account/setting/sett
 import type { SubRef } from '../../account/journal/journalKit';
 import ExpenseSubPicker, { EMPTY_PICK, type SubPick } from '../../account/journal/ExpenseSubPicker';
 import { runSave } from '../../account/setting/settingApi';
-import { periodLabel } from '../attendance/attendanceApi';
 import { PayAccountSelect, usePayAccounts } from './PayAccountSelect';
-import { KIP, cycleOfPeriod, isKip, kipTotalOf, payAmount, payMoney, type Payroll, usePayMoney } from './payrollApi';
+import { KIP, cycleOfPeriod, isKip, kipTotalOf, payAmount, payMoney, payrollLabel, type Payroll, usePayMoney } from './payrollApi';
 
 /**
  * ຈ່າຍເງິນເດືອນ — ເລືອກບັນຊີເງິນຄັງສະກຸນຂອງໃບ (ກີບ / ສະກຸນເງິນເດືອນ; ຍອດໃຊ້ໄດ້ຕ້ອງພໍ) ແລະ ວັນທີຈ່າຍ. ບັນທຶກແລ້ວ: ເງິນອອກຈາກບັນຊີ +
@@ -37,7 +36,7 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
   const periodStart = moment(cycle.start);
   const periodEnd = moment(cycle.end);
   const [date, setDate] = useState<Date>(() => (moment().isBefore(periodStart) ? periodStart.toDate() : new Date()));
-  const [description, setDescription] = useState(`${t('payPaySalary')} ${periodLabel(payroll.period)}`);
+  const [description, setDescription] = useState(`${t('payPaySalary')} ${payrollLabel(payroll)}`);
   const [record, setRecord] = useState(false);
   const [expense, setExpense] = useState<SubPick>(EMPTY_PICK);
 
@@ -85,7 +84,7 @@ const PayrollPayModal = ({ payroll, onClose, onPaid }: { payroll: PayrollTotals;
   };
 
   return (
-    <SettingModal title={`${t('payPaySalary')} ${periodLabel(payroll.period)}`} hint={t('payPayHint')} icon="fa-money-bill-transfer"
+    <SettingModal title={`${t('payPaySalary')} ${payrollLabel(payroll)}`} hint={t('payPayHint')} icon="fa-money-bill-transfer"
       saving={saving} onClose={onClose} onSubmit={submit} keyboard={false}
     >
       <Form fluid>

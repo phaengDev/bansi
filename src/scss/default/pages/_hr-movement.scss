@@ -284,6 +284,184 @@
   &.is-personal { color: #5b3fc4; background: #efeafe; font-weight: 700; }
 }
 
+// ---- ສະຫວັດດີການ (welfareKit / WelfarePage) ----
+.wf-hint { margin: -4px 0 -4px; }
+
+.wf-flags {
+  display: inline-flex;
+  gap: 4px;
+
+  em {
+    padding: 0 6px;
+    color: #1f7a4d;
+    background: #e5f6ec;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-style: normal;
+    font-weight: 700;
+  }
+}
+
+// ລາຍຊື່: 1 ແຖວ = 1 ຄົນ — ຄົນ | ປ້າຍລາຍການ | ລວມ/ເດືອນ | ເພີ່ມ (ແຄບ = ປ້າຍລົງແຖວລຸ່ມ)
+.wf-page { container-type: inline-size; }
+.wf-filter { margin-bottom: 0; }
+
+.wf-list {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  border-radius: 12px;
+}
+
+.wf-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) 150px auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+
+  & + & { border-top: 1px solid #eef2f5; }
+  &:hover { background: #fbfaff; }
+
+  .wf-person {
+    min-width: 0;
+
+    > span { min-width: 0; }
+    b { color: #14314d; font-size: 13.5px; }
+    small { display: block; overflow: hidden; color: #7b8a97; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+  }
+
+  .wf-add { height: 32px; padding: 0 12px; }
+}
+
+.wf-tags { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+.wf-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  color: #4a3a8f;
+  background: #f4f1fe;
+  border: 1px solid #e0d8fb;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  b { color: #5b3fc4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  small { color: #c0392b; font-size: 10.5px; font-weight: 700; white-space: nowrap; i { font-size: 8px; } }
+  &.is-ending { background: #fff6f5; border-color: #f5d0cc; }
+  &:not(:disabled):hover { background: #ebe5fd; border-color: #b9a8f3; }
+  &:disabled { cursor: default; }
+}
+
+.wf-none { color: #a3b0bc; font-size: 12px; }
+
+.wf-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+
+  b { color: #9a5b00; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  small { color: #7b8a97; font-size: 11px; }
+}
+
+.wf-row.is-none .wf-total small { color: #c3ccd5; }
+
+// ເພີ່ມສະຫວັດດີການ (WelfareAddModal): ລາຍການຕິກ — ຕິກ = ເປີດຊ່ອງຍອດເງິນທາງຂວາ (ກຸ່ມ = ປຸ່ມເລືອກຈຳນວນກ່ອນ)
+.wf-picks {
+  overflow: hidden;
+  border: 1px solid #e3eaf0;
+  border-radius: 12px;
+}
+
+.wf-picks-head {
+  margin: 0;
+  padding: 9px 14px;
+  color: #5b6f80;
+  background: #f6f9fb;
+  border-bottom: 1px solid #e3eaf0;
+  font-size: 12px;
+  font-weight: 600;
+
+  i { margin-right: 4px; color: #7c5cf0; }
+}
+
+.wf-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 44px;
+  padding: 4px 14px 4px 8px;
+  transition: background 0.15s ease;
+
+  & + & { border-top: 1px solid #eef2f5; }
+  &.is-on { background: #f7f5ff; }
+  &.is-error { background: #fff6f5; }
+
+  .wf-pick-check {
+    margin: 0;
+
+    .rs-checkbox-checker { min-height: 0; padding: 0; }
+    label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px; cursor: pointer; }
+    .rs-checkbox-control { flex: none; }
+    .rs-checkbox-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0; }
+    b { color: #14314d; font-size: 13px; }
+    small { color: #7b8a97; font-size: 11px; }
+  }
+
+  &.is-on .wf-pick-check b { color: #4a3a8f; }
+}
+
+.wf-pick-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.wf-pick-variants { display: inline-flex; gap: 4px; }
+.wf-pick-variants .acc-type-chip { padding: 4px 10px; --tone-a: #7c5cf0; --tone-b: #5b3fc4; --tone-soft: #efeafe; }
+.wf-pick-amount { width: 210px; }
+
+.wf-pick-error {
+  grid-column: 1 / -1;
+  margin: -2px 0 2px 32px;
+  color: #c4343a;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.wf-picks > .wf-pick-error { display: block; padding: 8px 14px 4px; margin: 0; }
+
+.wf-picks-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 14px;
+  color: #5b6f80;
+  background: #fffaf0;
+  border-top: 1px solid #f1e3c4;
+  font-size: 12.5px;
+  font-weight: 600;
+
+  b { color: #9a5b00; font-size: 14px; font-variant-numeric: tabular-nums; }
+}
+
+@media (max-width: 640px) {
+  .wf-pick { grid-template-columns: minmax(0, 1fr); }
+  .wf-pick-body { justify-content: flex-start; padding-left: 28px; }
+  .wf-pick-amount { width: 100%; }
+}
+
+@container (max-width: 760px) {
+  .wf-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+
+    .wf-tags { grid-column: 1 / -1; grid-row: 2; }
+  }
+}
+
+.wf-section .al-current small .wf-flags { margin-left: 2px; }
+
 @media (max-width: 720px) {
   .mv-list { grid-template-columns: 1fr; }
   .mv-card-body { flex-direction: column; }

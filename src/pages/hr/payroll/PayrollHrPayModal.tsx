@@ -5,8 +5,7 @@ import { putApi } from '../../../utils/configApi';
 import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
-import { periodLabel } from '../attendance/attendanceApi';
-import { cycleOfPeriod, type Payroll, usePayMoney } from './payrollApi';
+import { cycleOfPeriod, payrollLabel, type Payroll, usePayMoney } from './payrollApi';
 
 /**
  * ຈ່າຍເງິນເດືອນ ຂອງບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (useHrPays) — HR ຢືນຢັນຈົບເລີຍ: ບໍ່ເລືອກບັນຊີ, ບໍ່ລົງບັນຊີ, ບໍ່ບັນທຶກລາຍຈ່າຍ;
@@ -18,7 +17,7 @@ const PayrollHrPayModal = ({ payroll, onClose, onPaid }: { payroll: Payroll; onC
   const [saving, setSaving] = useState(false);
   const periodStart = moment(cycleOfPeriod(payroll.period, 0, payroll).start);
   const [date, setDate] = useState(new Date());
-  const [description, setDescription] = useState(`${t('payPaySalary')} ${periodLabel(payroll.period)}`);
+  const [description, setDescription] = useState(`${t('payPaySalary')} ${payrollLabel(payroll)}`);
 
   const submit = () => runSave(async () => {
     const res = await putApi(`/payroll/pay/${btoa(String(payroll._uuid))}`, { pay_date: moment(date).format('YYYY-MM-DD'), description });
@@ -27,7 +26,7 @@ const PayrollHrPayModal = ({ payroll, onClose, onPaid }: { payroll: Payroll; onC
   }, setSaving);
 
   return (
-    <SettingModal title={`${t('payPaySalary')} ${periodLabel(payroll.period)}`} hint={t('payPayHrHint')} icon="fa-money-bill-transfer"
+    <SettingModal title={`${t('payPaySalary')} ${payrollLabel(payroll)}`} hint={t('payPayHrHint')} icon="fa-money-bill-transfer"
       saving={saving} onClose={onClose} onSubmit={submit} submit={{ label: t('payConfirmPay'), icon: 'fa-check' }}
     >
       <Form fluid>

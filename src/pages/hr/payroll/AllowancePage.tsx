@@ -15,7 +15,8 @@ import {
 import { runSave, saveSetting, useStatusToggle } from '../../account/setting/settingApi';
 import { HrAvatar } from '../hrKit';
 import { fullName, useHrList } from '../hrApi';
-import { usePayMoney } from './payrollApi';
+import { payAmount, usePayMoney, type PayCurrencyInfo } from './payrollApi';
+import { CurrencyChip, sameCurrency } from './payCurrencyKit';
 import { ALLOWANCE_MONTHLY, ALLOWANCE_PER_DAY, AllowanceModal, BasisChip, type AllowanceType } from './allowanceKit';
 
 /** ຟອມປະເພດ — ຊື່, ວິທີຄິດ, ອາກອນ / ປກສ, ຈຳນວນຕາມຕຳແໜ່ງ (ຫວ່າງ = ຕຳແໜ່ງນັ້ນບໍ່ໄດ້ຮັບ) */
@@ -157,7 +158,8 @@ const TypesTab = ({ rows, loading, reload }: { rows: AllowanceType[]; loading: b
   );
 };
 
-type OverviewRow = {
+/** currency / currency_change = ສະກຸນເງິນເດືອນຂອງຄົນ (ສະກຸນອື່ນ = ບໍ່ມີຈຳນວນຕາມຕຳແໜ່ງ, ລາຍຄົນເທົ່ານັ້ນ) */
+type OverviewRow = PayCurrencyInfo & {
   _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; department_id: number;
   position: { _uuid: number; position_name: string } | null;
   amounts: Record<string, { amount: number; source: 'position' | 'personal' }>;
@@ -167,6 +169,7 @@ type OverviewRow = {
 const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
   const t = useT();
   const fx = usePayMoney();
+  const company = fx.cur;
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<{ row: OverviewRow; type: AllowanceType } | null>(null);
@@ -205,7 +208,10 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
                     <td>
                       <span className="hr-person">
                         <HrAvatar url={r.profile_url} name={r.first_name} size="sm" />
-                        <span><b>{fullName(r)}</b><small className="acc-gl-ref">{r.emp_code}{r.position ? ` · ${r.position.position_name}` : ''}</small></span>
+                        <span>
+                          <b>{fullName(r)}{r.currency && !sameCurrency(r.currency, company) && <> <CurrencyChip currency={r.currency} /></>}</b>
+                          <small className="acc-gl-ref">{r.emp_code}{r.position ? ` · ${r.position.position_name}` : ''}</small>
+                        </span>
                       </span>
                     </td>
                     {active.map((x) => {
@@ -216,12 +222,12 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
                             title={cell ? t(cell.source === 'personal' ? 'alFromPersonal' : 'alFromPosition') : t('alSetPersonal')}
                             onClick={() => setEditing({ row: r, type: x })}
                           >
-                            {cell ? fx.amount(cell.amount) : <i className="fa-solid fa-plus" />}
+                            {cell ? payAmount(cell.amount, r.currency ?? company) : <i className="fa-solid fa-plus" />}
                           </button>
                         </td>
                       );
                     })}
-                    <td className="is-num al-total-cell">{monthlyTotal(r) ? fx.amount(monthlyTotal(r)) : '—'}</td>
+                    <td className="is-num al-total-cell">{monthlyTotal(r) ? payAmount(monthlyTotal(r), r.currency ?? company) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -235,7 +241,7 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
       </div>
       {editing && (
         <AllowanceModal employeeId={editing.row._uuid} employeeName={`${editing.row.emp_code} ${fullName(editing.row)}`} types={types}
-          typeId={editing.type._uuid} amount={editing.row.amounts[editing.type._uuid]?.amount ?? null}
+          typeId={editing.type._uuid} amount={editing.row.amounts[editing.type._uuid]?.amount ?? null} pay={editing.row}
           onClose={() => setEditing(null)} onSaved={load}
         />
       )}

@@ -1137,6 +1137,23 @@
   em { color: #7b8a97; font-size: 12px; font-style: normal; font-weight: 600; }
 }
 
+// ສະກຸນຂອງໃບເງິນເດືອນ (ເດືອນໜຶ່ງມີຫຼາຍໃບ — 1 ໃບ ຕໍ່ ສະກຸນ)
+.pay-cur-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  color: #5b6b7a;
+  background: #eef1f4;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 17px;
+  vertical-align: 1px;
+
+  &.is-foreign { color: #1d6fb8; background: #e6f0fa; }
+}
+
 // ກາປະທັບສະຖານະ (ໄອຄອນ + ຂໍ້ຄວາມ)
 .pay-book-stamp {
   position: absolute;
@@ -1456,6 +1473,47 @@
 }
 
 .pay-preview-note { margin: 8px 0 0; color: #7b8a97; font-size: 11.5px; }
+// ຫົວກຸ່ມໃນສະຫຼຸບ (ເງິນອຸດໜູນ / ສະຫວັດດີການ / OT ແລະ ໂບນັດ)
+.pay-preview-group { margin-top: 6px; color: #7b6bb8; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+
+// ຟອມແກ້ລາຍຄົນ: ເງິນອຸດໜູນ ແລະ ສະຫວັດດີການທີ່ລະບົບຄິດໃຫ້ (ອ່ານຢ່າງດຽວ)
+.pay-auto {
+  padding: 10px 12px;
+  background: #f7f9fb;
+  border: 1px solid #e3eaf0;
+  border-radius: 12px;
+}
+
+.pay-auto-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 0 0 6px;
+  color: #33485c;
+  font-size: 12.5px;
+
+  i { color: #7c5cf0; }
+  small { color: #7b8a97; font-size: 11.5px; }
+}
+
+.pay-auto-group + .pay-auto-group { margin-top: 8px; }
+.pay-auto-title { display: block; margin-bottom: 2px; color: #7b6bb8; font-size: 11px; font-weight: 800; i { margin-right: 3px; } }
+
+.pay-auto-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  color: #14314d;
+  font-size: 12.5px;
+
+  & + & { border-top: 1px dotted #e0e7ed; }
+  small { color: #7b8a97; }
+  em { margin-left: 6px; padding: 0 6px; color: #1f7a4d; background: #e5f6ec; border-radius: 6px; font-size: 10.5px; font-style: normal; font-weight: 700; }
+  b { color: #0e7a52; font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
 .pay-preview-warn { margin: 8px 0 0; color: #c4343a; font-size: 12px; font-weight: 700; }
 
 // ---- ຈ່າຍເງິນເດືອນ ----
@@ -1851,6 +1909,10 @@
   &.is-total { margin-top: 4px; border-bottom: 0; border-top: 1px solid #d5dee6; font-weight: 800; }
 }
 
+// ຫົວກຸ່ມໃນສະລິບ (ເງິນອຸດໜູນ / ສະຫວັດດີການ / OT ແລະ ໂບນັດ) ແລະ ປກສ ທີ່ບໍລິສັດຈ່າຍ
+.pay-slip-group { margin-top: 6px; padding-top: 2px; color: #4b36c4; font-size: 11px; font-weight: 800; }
+.pay-slip-employer { margin: 6px 0 0; color: #7b8a97; font-size: 11px; i { margin-right: 2px; } }
+
 .pay-slip-net {
   display: flex;
   align-items: baseline;
@@ -2141,6 +2203,9 @@
   gap: 12px;
   margin-top: 4px;
 }
+
+// ຄົນທີ່ເລືອກຮັບເງິນເດືອນຕ່າງສະກຸນ (OT ເປັນຈຳນວນເງິນບັນທຶກບໍ່ໄດ້) — ເຕັມແຖວ
+.ot-amount .ot-mixed { grid-column: 1 / -1; margin: 0; }
 
 .ot-hours.is-money {
   background: #e3f5ee;

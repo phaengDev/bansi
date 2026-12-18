@@ -8558,6 +8558,65 @@ td > .acc-code-tag + .acc-ov-name { margin-left: 6px; }
 }
 
 // ຊ່ອງເລືອກສະກຸນເງິນ (components/Elements/CurrencyPicker) — ທຸງ + ລະຫັດ + ຊື່ລາວ + ສັນຍາລັກ, ໃຊ້ຄືກັນທຸກຟອມ
+// ຈຳນວນເງິນ + ສະກຸນ ໃນກ່ອງດຽວ (CurrencyAmountField): ປ້າຍສະກຸນສີເທົາຢູ່ໃນກ່ອງທາງຊ້າຍ, ຈຳນວນ, ສັນຍາລັກທາງຂວາ.
+// ກອບ ແລະ ວົງ focus ເປັນຂອງກ່ອງນອກອັນດຽວ
+.cur-amount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: calc(var(--book-field-h, 40px) + 2px);
+  padding: 0 4px;
+  background: #fff;
+  border: 1px solid var(--rs-border-primary, #e5e5ea);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover { border-color: var(--rs-input-focus-border, #3498ff); }
+  &:focus-within { border-color: var(--rs-input-focus-border, #3498ff); box-shadow: var(--rs-state-focus-shadow, none); }
+  &.is-disabled { background: #f3f6f8; }
+
+  .cur-amount-pick {
+    flex: none;
+    width: auto !important;
+
+    .rs-picker-toggle {
+      display: flex;
+      height: calc(var(--book-field-h, 40px) - 8px);
+      min-height: 0;
+      align-items: center;
+      padding: 0 8px 0 10px;
+      color: #33485c;
+      background: #eceff3 !important;
+      border: 0 !important;
+      border-radius: 8px !important;
+      box-shadow: none !important;
+      outline: none !important;
+      transition: background 0.15s ease;
+
+      &:hover,
+      &[data-active='true'] { background: #e1e6eb !important; }
+    }
+
+    .rs-picker-toggle-indicator { margin-left: 4px; }
+    .cur-opt { gap: 6px; }
+  }
+
+  > .rs-form-control { flex: 1; min-width: 0; }
+
+  .rs-input-group,
+  .rs-input {
+    height: calc(var(--book-field-h, 40px) - 2px);
+    min-height: 0;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .rs-input-group-addon { padding-right: 8px; color: #5b6f80; font-weight: 600; }
+}
+
 .cur-opt {
   display: flex;
   width: 100%;

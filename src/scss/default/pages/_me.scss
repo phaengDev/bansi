@@ -421,7 +421,8 @@
   .my-pay-body {
     display: grid;
     grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.4fr) auto;
-    align-items: center;
+    // ລາຍການຍາວ (ທຸກເງິນອຸດໜູນ / ສະຫວັດດີການ) — ຍອດສຸດທິ ແລະ ປຸ່ມ ຢູ່ເທິງ, ບໍ່ລອຍກາງ
+    align-items: start;
     gap: 16px;
   }
 
@@ -449,6 +450,11 @@
     li.is-minus b { color: #c4343a; }
     li.is-plus b { color: #0e7a52; }
     li.is-sub { padding-top: 4px; border-top: 1px dashed var(--rp-line); font-weight: 700; }
+    li small { color: var(--rp-muted); }
+    // ຫົວກຸ່ມ (ເງິນອຸດໜູນ / ສະຫວັດດີການ / ລາຍການຫັກ) ແລະ ປກສ ທີ່ບໍລິສັດຈ່າຍ
+    li.is-group { margin-top: 6px; color: var(--rp-muted); font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+    li.is-note { color: var(--rp-muted); font-size: 11.5px; }
+    li.is-note i { margin-right: 2px; }
   }
 
   .my-pay-mini {

@@ -1,7 +1,8 @@
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { useDateNames } from '../../../utils/dateNames';
-import { PAID, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, type Payroll, payAmount, payMoney, totalByCurrency, usePayCurrency } from './payrollApi';
+import { PAID, accountText, cycleOfPeriod, cycleText, employeeDeductions, isCalendarCycle, isKip, type Payroll, payAmount, payMoney, totalByCurrency, usePayCurrency } from './payrollApi';
+import { CurrencyChip } from './payCurrencyKit';
 
 /**
  * ປະຫວັດການຈ່າຍເງິນເດືອນຂອງປີ (ຈ່າຍແລ້ວເທົ່ານັ້ນ, ໃໝ່ສຸດກ່ອນ) — ໃຊ້ຮ່ວມ: ໜ້າຈ່າຍເງິນເດືອນຂອງບັນຊີ ແລະ ໜ້າເງິນເດືອນຂອງ HR
@@ -43,7 +44,7 @@ const PayrollHistory = ({ rows, onOpen }: { rows: Payroll[]; onOpen: (id: number
                 return (
                   <tr key={r._uuid} className="is-click" onClick={() => onOpen(r._uuid)}>
                     <td><b>{moment(r.pay_date).format('DD/MM/YYYY')}</b><small>{r.number}</small></td>
-                    <td><b>{monthName(r.period)}</b>{!isCalendarCycle(cycle) && <small>{cycleText(cycle)}</small>}</td>
+                    <td><b>{monthName(r.period)}</b>{!isKip(r.currency) && <> <CurrencyChip currency={r.currency} /></>}{!isCalendarCycle(cycle) && <small>{cycleText(cycle)}</small>}</td>
                     <td>{r.employees}</td>
                     <td>{payAmount(r.total_gross, r.currency)}</td>
                     <td className="is-minus">{deductions ? `−${payAmount(deductions, r.currency)}` : '0'}</td>

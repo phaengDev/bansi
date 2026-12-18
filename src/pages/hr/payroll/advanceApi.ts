@@ -1,6 +1,6 @@
 import { deleteApi, postApi, putApi } from '../../../utils/configApi';
 import type { EmployeeRef } from '../hrApi';
-import type { PayCurrency, PayrollAccount } from './payrollApi';
+import { payMoney, totalByCurrency, type PayCurrency, type PayrollAccount } from './payrollApi';
 
 /**
  * ເງິນເບີກລ່ວງໜ້າ — api-bansi: /advance/*. ລໍຖ້າອະນຸມັດ → ອະນຸມັດ (ລໍຖ້າຈ່າຍ) → ຈ່າຍແລ້ວ (ເງິນອອກ + ລົງບັນຊີ, ຫັກຄືນຈາກເງິນເດືອນ) → ຄືນຄົບ
@@ -86,9 +86,16 @@ export type PaidAdvance = Pick<SalaryAdvance, '_uuid' | 'number' | 'employee_id'
   currency?: PayCurrency;
 };
 
+/** ຍອດເບີກຄ້າງຄືນ ແຍກຕາມສະກຸນ (ເງິນເບີກເປັນສະກຸນເງິນເດືອນຂອງແຕ່ລະຄົນ); api ລຸ້ນເກົ່າ = ຕົວເລກດຽວ */
+export type OutstandingAdvances = { currency: PayCurrency; amount: number }[] | number;
+
+/** "₭ 3,000,000 + $ 200.00" — ບໍ່ມີ = 0 ຂອງສະກຸນຫຼັກ */
+export const outstandingText = (value: OutstandingAdvances | undefined, company: PayCurrency) =>
+  (Array.isArray(value) ? totalByCurrency(value, (x) => x.amount, company) : payMoney(value ?? 0, company));
+
 export type AdvanceData = {
   data: SalaryAdvance[];
-  summary: { pending: number; approved: number; active: number; settled: number; rejected: number; cancelled: number; outstanding: number };
+  summary: { pending: number; approved: number; active: number; settled: number; rejected: number; cancelled: number; outstanding: OutstandingAdvances };
 };
 
 const idOf = (row: { _uuid: number }) => btoa(String(row._uuid));

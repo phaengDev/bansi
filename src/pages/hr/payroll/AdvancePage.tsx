@@ -15,7 +15,7 @@ import { runSave } from '../../account/setting/settingApi';
 import { payAmount, payMoney, useCurrencyOf, usePayMoney } from './payrollApi';
 import { AdvanceField, AdvancePayModal, AdvanceStatusPill, MoneyField, RepaidBar, monthlyOf, useAdvanceMoney, type AdvanceCurrency } from './advanceKit';
 import {
-  ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi,
+  ADV_ACTIVE, ADV_APPROVED, ADV_PENDING, ADV_REJECTED, ADV_SETTLED, REPAY_PENDING, advanceApi, outstandingText,
   type AdvanceData, type SalaryAdvance,
 } from './advanceApi';
 import ViewSwitch, { type ViewOption } from '../../../components/Elements/ViewSwitch';
@@ -91,6 +91,9 @@ const CreateModal = ({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [period, setPeriod] = useState(moment().format('YYYY-MM'));
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  // ເງິນເບີກເປັນສະກຸນເງິນເດືອນຂອງຄົນທີ່ເລືອກ (backend ກຳນົດເອງ — ບ່ອນນີ້ສະແດງໃຫ້ຖືກ); ຍັງບໍ່ເລືອກ = ຂອງບໍລິສັດ
+  const picked = employees.find((e) => e.value === employeeId)?.pay_currency;
+  const currency = picked ? { currency: picked } : null;
 
   const submit = async () => {
     if (!employeeId) return Notific.warning('advPickEmployee');
@@ -110,8 +113,8 @@ const CreateModal = ({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           <Field label={t('hrEmployee')} required wide>
             <SelectPicker block data={employees} value={employeeId} onChange={setEmployeeId} placeholder={t('select')} popupClassName="acc-book-menu" />
           </Field>
-          <Field label={t('advAmount')} required wide><MoneyField value={amount} onChange={setAmount} /></Field>
-          <ScheduleFields amount={amount} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} />
+          <Field label={t('advAmount')} required wide><MoneyField value={amount} onChange={setAmount} currency={currency} /></Field>
+          <ScheduleFields amount={amount} installments={installments} period={period} onInstallments={setInstallments} onPeriod={setPeriod} currency={currency} />
           <Field label={t('advReason')} required wide><Input as="textarea" rows={2} value={reason} onChange={setReason} maxLength={255} /></Field>
         </FormSection>
       </Form>
@@ -276,7 +279,7 @@ const AdvancePage = () => {
   const [keyword, setKeyword] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const { data, loading, reload: reloadList } = usePostData<AdvanceData>('/advance/fetch', { year, status });
-  // ຍອດຄ້າງລວມ = ສະກຸນເງິນເດືອນ (ປ່ຽນສະກຸນບໍ່ໄດ້ ຂະນະມີໃບເບີກຄ້າງ); ແຕ່ລະແຖວ = ສະກຸນຂອງໃບ
+  // ແຕ່ລະແຖວ = ສະກຸນຂອງໃບ (ສະກຸນເງິນເດືອນຂອງຄົນ); ຍອດຄ້າງລວມແຍກຕາມສະກຸນ; fx = ສະກຸນຫຼັກ (ບໍ່ມີຍອດ)
   const fx = usePayMoney();
   const currencyOf = useCurrencyOf();
   const rowMoney = (row: SalaryAdvance, value: number) => payMoney(value, currencyOf(row.currency_id));
@@ -343,7 +346,7 @@ const AdvancePage = () => {
           <div className="acc-rp-kpis">
             <div className="acc-rp-kpi is-main">
               <small>{t('advOutstanding')}</small>
-              <b>{fx.money(summary?.outstanding ?? 0)}</b>
+              <b>{outstandingText(summary?.outstanding, fx.cur)}</b>
               <em>{summary?.active ?? 0} {t('advStatusActive')}</em>
             </div>
             <div className="acc-rp-kpi">

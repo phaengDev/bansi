@@ -41,7 +41,6 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
-  const fx = usePayMoney();
   const employees = useEmployees();
   const today = toApiDay(new Date());
   const monthEnd = data.days[data.days.length - 1]?.date ?? today;
@@ -64,9 +63,15 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
     if (!kindTouched) setKind(suggestOtKind(dayOf(nextDate)?.workday ?? true, nextStart));
   };
   const options = employees.map((e) => ({ value: e._uuid, label: `${e.emp_code} ${fullName(e)}`, employee: e }));
+  // OT ເປັນຈຳນວນເງິນ = ສະກຸນເງິນເດືອນຂອງຄົນ — ຫຼາຍຄົນຕ້ອງສະກຸນດຽວກັນ (backend ກວດຄືກັນ)
+  const picked = record ? [record.currency] : employees.filter((e) => employeeIds.includes(e._uuid)).map((e) => e.pay_currency);
+  const codes = [...new Set(picked.filter(Boolean).map((c) => c!.code))];
+  const mixed = payType !== OT_PAY_RATE && codes.length > 1;
+  const fx = usePayMoney(picked.find(Boolean) ?? null);
 
   const submit = async () => {
     if (!record && !employeeIds.length) return Notific.warning('otEmployeeRequired');
+    if (mixed) return Notific.warning(t('otMixedCurrency').replace('{n}', codes.join(', ')));
     if (!start || !end) return Notific.warning('otTimeRequired');
     if (!hours) return Notific.warning('otTimeSame');
     if (payType !== OT_PAY_RATE && !(amount > 0)) return Notific.warning('otAmountRequired');
@@ -177,7 +182,7 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
               <div className="ot-field">
                 <label>{t(payType === OT_PAY_HOURLY ? 'otAmountPerHour' : 'otAmountLump')}<em>*</em></label>
                 <NumberInput value={amount} onChange={(v) => setAmount(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
-                  controls={false} prefix={fx.symbol} min={0} postfix={payType === OT_PAY_HOURLY ? `/ ${t('attHour')}` : undefined}
+                  controls={false} prefix={fx.symbol} min={0} postfix={payType === OT_PAY_HOURLY ? `/ ${t('attHour')}` : fx.cur.code}
                 />
               </div>
               <div className="ot-hours is-money">
@@ -186,6 +191,9 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
                 {payType === OT_PAY_HOURLY && <em>{fx.amount(amount)} × {hours} {t('attHour')}</em>}
                 {payType === OT_PAY_LUMP && <em>{t('otLumpNote')}</em>}
               </div>
+              {mixed && (
+                <p className="acc-bg-note is-warn ot-mixed"><i className="fa-solid fa-coins" /> {t('otMixedCurrency').replace('{n}', codes.join(', '))}</p>
+              )}
             </div>
           )}
         </div>

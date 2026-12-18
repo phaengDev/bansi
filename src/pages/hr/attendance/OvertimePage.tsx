@@ -11,7 +11,7 @@ import { useCanSeeSalary } from '../../account/accountMenus';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import { SearchBox } from '../../account/setting/settingKit';
-import { usePayrollCurrentPeriod, usePayMoney } from '../payroll/payrollApi';
+import { payAmount, payMoney, totalByCurrency, usePayrollCurrentPeriod, usePayCurrency } from '../payroll/payrollApi';
 import {
   OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_TYPES, dayLabel, hoursText, periodLabel, toPeriod, usePostData, weekdayKey, type Overtime, type OvertimeData,
 } from './attendanceApi';
@@ -27,15 +27,17 @@ const KindPill = ({ kind }: { kind: number }) => {
 /** ວິທີຈ່າຍ + ເງິນ: ຕາມອັດຕາ "150%" / ຕໍ່ຊົ່ວໂມງ "50,000/ຊມ → 175,000" / ເໝົາ "200,000" */
 const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
   const t = useT();
-  const fx = usePayMoney();
+  // ເງິນ OT ກຳນົດເອງ ເປັນສະກຸນເງິນເດືອນຂອງຄົນ
+  const company = usePayCurrency();
+  const cur = row.currency ?? company;
   const meta = OT_PAY_TYPES[row.pay_type] ?? OT_PAY_TYPES[1];
   return (
     <span className={`ot-pay is-pay-${row.pay_type}`}>
       <small><i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}</small>
       <b>
-        {row.pay_type === OT_PAY_HOURLY ? `${fx.money(row.fixed_amount)}` : row.pay_type === OT_PAY_LUMP ? `${fx.money(row.amount)}` : `${rate}%`}
+        {row.pay_type === OT_PAY_HOURLY ? payMoney(row.fixed_amount, cur) : row.pay_type === OT_PAY_LUMP ? payMoney(row.amount, cur) : `${rate}%`}
       </b>
-      {row.pay_type === OT_PAY_HOURLY && <small>{fx.amount(row.amount)} / {t('attHour')}</small>}
+      {row.pay_type === OT_PAY_HOURLY && <small>{payAmount(row.amount, cur)} / {t('attHour')}</small>}
     </span>
   );
 };
@@ -46,7 +48,7 @@ const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
  */
 const OvertimePage = () => {
   const t = useT();
-  const fx = usePayMoney();
+  const company = usePayCurrency();
   /** ເງິນ OT ໂດຍປະມານ ຄິດຈາກເງິນເດືອນ — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ (backend ສົ່ງ null ໃຫ້ຄົນອື່ນ) */
   const canSeeSalary = useCanSeeSalary();
   // ເດືອນ = ຮອບເງິນເດືອນ (OT ຈ່າຍໃນເງິນເດືອນເດືອນນັ້ນ) — ຍັງບໍ່ເລືອກເອງ = ເດືອນເງິນເດືອນປັດຈຸບັນ
@@ -64,7 +66,8 @@ const OvertimePage = () => {
   const summary = (data?.summary ?? []).filter((s) => match(s.employee));
   const byDate = [...rows.reduce((map, r) => map.set(r.work_date, [...(map.get(r.work_date) ?? []), r]), new Map<string, Overtime[]>())];
   const totalHours = summary.reduce((n, s) => n + s.hours, 0);
-  const totalEstimate = summary.reduce((n, s) => n + (Number(s.estimate) || 0), 0);
+  // ຄົນທີ່ຮັບສະກຸນອື່ນ ລວມແຍກຕາມສະກຸນ: "₭ 1,200,000 + $ 85.50"
+  const totalEstimate = totalByCurrency(summary.map((s) => ({ ...s, currency: s.currency ?? company })), (s) => Number(s.estimate) || 0, company);
   const locked = !!data?.paid;
   const shift = (months: number) => setPeriod(moment(`${period}-01`).add(months, 'month').format('YYYY-MM'));
 
@@ -144,7 +147,7 @@ const OvertimePage = () => {
             {canSeeSalary && (
               <div className="acc-rp-kpi">
                 <small>{t('otEstimate')}</small>
-                <b>{fx.money(totalEstimate)}</b>
+                <b>{totalEstimate}</b>
                 <em>{t('otEstimateHint')}</em>
               </div>
             )}
@@ -261,7 +264,7 @@ const OvertimePage = () => {
                           <td key={k} className={`text-end${s.by_kind[Number(k)] ? '' : ' acc-gl-ref'}`}>{s.by_kind[Number(k)] ? hoursText(s.by_kind[Number(k)], t) : '—'}</td>
                         ))}
                         <td className="text-end"><b>{hoursText(s.hours, t)}</b></td>
-                        {canSeeSalary && <td className="text-end"><b>{fx.money(s.estimate)}</b></td>}
+                        {canSeeSalary && <td className="text-end"><b>{payMoney(s.estimate, s.currency ?? company)}</b></td>}
                       </tr>
                     ))}
                   </tbody>

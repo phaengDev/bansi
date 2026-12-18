@@ -7,7 +7,8 @@ import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { ATT_MODES, OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
-import { MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, segmentsText, type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayCurrency, type PayMoney, type PayrollSettings, usePayMoney } from './payrollApi';
+import { MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayCurrency, type PayMoney, type PayrollSettings, usePayMoney } from './payrollApi';
+import { usePayBreakdown, type PayRow } from './payBreakdown';
 
 type Values = Pick<PayrollLine,
   'allowance' | 'overtime' | 'bonus' | 'other_deduction' | 'advance_deduction' | 'absence_deduction' | 'late_deduction' | 'sso_employee'
@@ -141,6 +142,36 @@ const OtBlock = ({ fx, records, mode, manualValue, computed, onMode, onManual }:
 };
 
 /**
+ * ເງິນອຸດໜູນ ແລະ ສະຫວັດດີການທີ່ລະບົບຄິດໃຫ້ (ອ່ານຢ່າງດຽວ) — ແຕ່ລະລາຍການ + ມື້ + ບໍ່ຄິດອາກອນ / ບໍ່ນັບ ປກສ.
+ * ປ່ຽນຍອດໄດ້ທີ່ ເງິນເດືອນ → ເງິນອຸດໜູນ / ສະຫວັດດີການ (ໃບຮ່າງຄິດໃໝ່ເອງ)
+ */
+const AutoItems = ({ fx, groups }: { fx: PayMoney; groups: { title: string; icon: string; rows: PayRow[] }[] }) => {
+  const t = useT();
+  const shown = groups.filter((g) => g.rows.length);
+  if (!shown.length) return null;
+  return (
+    <div className="is-wide pay-auto">
+      <p className="pay-auto-head"><i className="fa-solid fa-wand-magic-sparkles" /> <b>{t('payAutoItems')}</b> <small>{t('payAutoItemsHint')}</small></p>
+      {shown.map((g) => (
+        <div key={g.title} className="pay-auto-group">
+          <span className="pay-auto-title"><i className={`fa-solid ${g.icon}`} /> {g.title}</span>
+          {g.rows.map((r) => (
+            <div key={r.key} className="pay-auto-row">
+              <span>
+                {r.label}
+                {r.sub && <small> · {r.sub}</small>}
+                {r.flags?.map((f) => <em key={f}>{f}</em>)}
+              </span>
+              <b>{fx.money(r.amount)}</b>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/**
  * ນະໂຍບາຍສະເພາະຄົນ ທີ່ຫົວຂອງກຸ່ມ: ຕາມບໍລິສັດ (ບອກວ່າບໍລິສັດຫັກ ຫຼື ບໍ່) / ຫັກ (ເຖິງບໍລິສັດປິດໄວ້) / ບໍ່ຫັກ / ກຳນົດເອງ.
  * policy = ສິ່ງທີ່ຕັ້ງຄ່າເງິນເດືອນກຳນົດ (null = ຍັງໂຫຼດບໍ່ແລ້ວ)
  */
@@ -184,6 +215,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
 }) => {
   const t = useT();
   const fx = usePayMoney(currency);
+  const breakdown = usePayBreakdown(fx.cur);
   const [saving, setSaving] = useState(false);
   const [values, setValues] = useState<Values>({
     allowance: line.allowance,
@@ -258,7 +290,21 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
       <b>{tone === 'minus' && amount ? '−' : tone === 'plus' && amount ? '+' : ''}{fx.amount(amount)}</b>
     </div>
   );
-  const prorated = line.employed_days < line.workdays;
+  // ລາຍລະອຽດຈາກຜົນຄິດໄລ່ປັດຈຸບັນ — ລາຍການເງິນອຸດໜູນ / ສະຫວັດດີການ ມາຈາກແຖວ (ບໍ່ປ່ຽນຕາມການແກ້ໃນຟອມນີ້)
+  const otHours = values.overtime_mode !== MODE_MANUAL && otRecords?.length ? otRecords.reduce((n, r) => n + r.hours, 0) : 0;
+  const b = breakdown({
+    ...line, ...result, allowance_items: line.allowance_items, shift_allowance: result.shift_allowance ?? line.shift_allowance,
+  }, { keepZero: true, otHours });
+  const summaryRow = (r: PayRow, tone: '' | 'plus' | 'minus') => (
+    <div key={r.key}>{row(<>{r.label}{r.sub && <small> · {r.sub}</small>}</>, Math.abs(r.amount), r.amount < 0 ? 'minus' : tone)}</div>
+  );
+  const summaryGroup = (title: string, rows: PayRow[]) => rows.length > 0 && (
+    <>
+      <span className="pay-preview-group">{title}</span>
+      {rows.map((r) => summaryRow(r, 'plus'))}
+    </>
+  );
+  const autoAllowances = b.allowances.filter((r) => r.key !== 'allowance');
   const policyOf = (...on: boolean[]) => (!settings ? null : on.every(Boolean) ? 'on' : on.some(Boolean) ? 'partial' : 'off');
   /** ຄຳອະທິບາຍໃຕ້ຊ່ອງ — ບອກເຫດຜົນເມື່ອບໍ່ຫັກ (ຄົນນີ້ບໍ່ຫັກ / ບໍລິສັດບໍ່ຫັກ) */
   const hintOf = (key: ModeKey, policyOn: boolean | undefined, hint: string) => {
@@ -283,7 +329,13 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
           </div>
 
           <FormSection title={t('payAdditions')}>
-            <MoneyInput fx={fx} label={t('payAllowance')} value={values.allowance} onChange={(v) => set('allowance', v)} />
+            <AutoItems fx={fx} groups={[
+              { title: t('alTitle'), icon: 'fa-coins', rows: autoAllowances },
+              { title: t('wfTitle'), icon: 'fa-hand-holding-heart', rows: b.welfare },
+            ]} />
+            <MoneyInput fx={fx} label={autoAllowances.length || b.welfare.length ? t('payAllowanceManual') : t('payAllowance')} value={values.allowance}
+              onChange={(v) => set('allowance', v)}
+            />
             <MoneyInput fx={fx} label={t('payBonus')} value={values.bonus} onChange={(v) => set('bonus', v)} />
             <OtBlock fx={fx} records={otRecords} mode={values.overtime_mode} manualValue={values.overtime} computed={result.overtime}
               onMode={(mode) => setValues((v) => ({ ...v, overtime_mode: mode, ...(mode === MODE_MANUAL ? { overtime: result.overtime } : {}) }))}
@@ -354,26 +406,12 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
 
         <aside className={`pay-preview${previewing ? ' is-busy' : ''}`}>
           <header><i className="fa-solid fa-calculator" /> {t('payBreakdown')}</header>
-          {row(<>{t('hrBasicSalary')}{line.salary_segments?.length
-            ? <small> · {segmentsText(line.salary_segments, fx.cur)}</small>
-            : prorated && <small> · {line.employed_days}/{line.workdays} {t('payDays')}</small>}</>, prorated || line.salary_segments?.length ? result.base_pay : result.basic_salary)}
-          {row(t('payAbsenceDeduction'), result.absence_deduction, 'minus')}
-          {row(t('payLateDeduction'), result.late_deduction, 'minus')}
-          {(line.allowance_items ?? []).map((a) => (
-            <div key={a.type_id}>{row(<>{a.name}{a.basis === 2 && <small> · {a.days} {t('payDays')}</small>}</>, a.amount, 'plus')}</div>
-          ))}
-          {row(line.allowance_items?.length ? t('payAllowanceOther') : t('payAllowance'), result.allowance, 'plus')}
-          {row(<>{t('payOvertime')}{values.overtime_mode !== MODE_MANUAL && !!otRecords?.length && <small> · {hoursText(otRecords.reduce((n, r) => n + r.hours, 0), t)}</small>}</>, result.overtime, 'plus')}
-          {!!(result.shift_allowance ?? line.shift_allowance) && row(
-            <>{t('payShiftAllowance')}{!!line.shift_days && <small> · {line.shift_days} {t('payDays')}</small>}</>,
-            result.shift_allowance ?? line.shift_allowance ?? 0, 'plus',
-          )}
-          {row(t('payBonus'), result.bonus, 'plus')}
+          {b.base.map((r) => summaryRow(r, ''))}
+          {summaryGroup(t('alTitle'), b.allowances)}
+          {summaryGroup(t('wfTitle'), b.welfare)}
+          {summaryGroup(t('payOtBonus'), b.extras)}
           {row(t('payGross'), result.gross, 'total')}
-          {row(t('paySsoEmployee'), result.sso_employee, 'minus')}
-          {row(t('payTax'), result.tax, 'minus')}
-          {row(t('payOtherDeduction'), result.other_deduction, 'minus')}
-          {row(t('payAdvanceDeduction'), result.advance_deduction, 'minus')}
+          {b.deductions.map((r) => summaryRow(r, 'minus'))}
           <div className={`pay-preview-net${result.net < 0 ? ' is-bad' : ''}`}>
             <span>{t('payNet')}</span>
             <b>{fx.money(result.net)}</b>

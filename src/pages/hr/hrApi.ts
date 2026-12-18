@@ -4,6 +4,7 @@ import { getApi, postApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import type { Bank, Province, UserType } from '../../utils/selectOption';
+import type { PayCurrency } from './payroll/payrollApi';
 
 /**
  * ຂໍ້ມູນພື້ນຖານ (HR) — api-bansi: /user/*, /department/*, /employee/*, /address/province.
@@ -54,7 +55,8 @@ export type EmployeeSummary = {
   advance_balance: number;
   leave: { _uuid: number; name: string; used: number; pending: number; max_per_year: number | null; remaining: number | null }[];
   pending: number;
-  last_payroll: { period: string; pay_date: string | null; net: number } | null;
+  /** ສະກຸນຂອງໃບນັ້ນ (api ລຸ້ນເກົ່າບໍ່ສົ່ງ) */
+  last_payroll: { period: string; pay_date: string | null; net: number; currency?: PayCurrency } | null;
 };
 
 export type EmployeeRef = {
@@ -210,6 +212,10 @@ export type Employee = EmployeeRef & {
   end_date: string | null;
   work_status: number;
   basic_salary: number;
+  /** ສະກຸນເງິນເດືອນລາຍຄົນ — ວ່າງ = ສະກຸນຫຼັກຂອງບໍລິສັດ */
+  currency_id?: number | null;
+  /** ສະກຸນທີ່ໃຊ້ຈິງ (api ແກ້ຄ່າວ່າງເປັນສະກຸນຂອງບໍລິສັດແລ້ວ) — ບໍ່ມີສິດເຫັນເງິນເດືອນ = ບໍ່ສົ່ງມາ */
+  pay_currency?: PayCurrency;
   /** ບັນຊີຮັບເງິນເດືອນ — ໂອນເງິນເດືອນທ້າຍເດືອນເຂົ້າບັນຊີນີ້ */
   bank_id: number | null;
   bank_account_name: string | null;

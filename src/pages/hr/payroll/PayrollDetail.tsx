@@ -8,13 +8,14 @@ import { canDelete, canEdit } from '../../../utils/localStorage';
 import { exportExcel, exportFromTemplate } from '../../../utils/exportHelpers';
 import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
-import { minutesText, periodLabel } from '../attendance/attendanceApi';
+import { minutesText } from '../attendance/attendanceApi';
 import { AttModeTag } from '../attendance/attendanceKit';
-import { lineAdditions, DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isKip, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
+import { lineAdditions, DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isKip, payrollLabel, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
 import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
 import PayrollLineForm from './PayrollLineForm';
+import { usePayBreakdown, type PayBreakdown } from './payBreakdown';
 import PayrollPayModal from './PayrollPayModal';
 import PayrollHrPayModal from './PayrollHrPayModal';
 import PayrollRateModal, { rateText } from './PayrollRateModal';
@@ -56,7 +57,7 @@ const IBankChoice = ({ payroll, busy, onClose, onPick }: {
     },
   ];
   return (
-    <SettingModal title={t('payIBankDraftTitle')} hint={`${t('accountAppPayroll')} ${periodLabel(payroll.period)} · ${t('payIBankNotPaid')}`}
+    <SettingModal title={t('payIBankDraftTitle')} hint={`${t('accountAppPayroll')} ${payrollLabel(payroll)} · ${t('payIBankNotPaid')}`}
       icon="fa-file-arrow-down" saving={busy} onClose={onClose} onSubmit={() => onPick(choice === 'recalc')}
       submit={{ label: t('payIBankMake'), icon: 'fa-file-arrow-down' }}
     >
@@ -101,6 +102,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   const [iBankOpen, setIBankOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
   const fx = usePayMoney(data?.currency);
+  const breakdown = usePayBreakdown(data?.currency);
 
   if (!data) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 
@@ -114,7 +116,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   // ໃບສະກຸນຕ່າງປະເທດ: ອາກອນ / ປກສ ຄິດເປັນກີບດ້ວຍອັດຕາຂອງໃບ — ບໍ່ມີອັດຕາ = ສົ່ງ / ຈ່າຍບໍ່ໄດ້ (backend ປະຕິເສດ)
   const foreign = !isKip(data.currency);
   const noRate = foreign && !(Number(data.fx_rate) > 0);
-  const title = `${t('accountAppPayroll')} ${periodLabel(data.period)}`;
+  const title = `${t('accountAppPayroll')} ${payrollLabel(data)}`;
 
   const updated = (next: Payroll) => {
     setData(next);
@@ -136,9 +138,9 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   };
 
   const recalc = () => run(async () => (await putApi(`/payroll/recalc/${btoa(String(id))}`)).data.data, 'payRecalculated');
-  const submit = () => Notific.confirm(`${t('paySubmitConfirm')} ${periodLabel(data.period)} · ${fx.money(data.total_net)}`, () =>
+  const submit = () => Notific.confirm(`${t('paySubmitConfirm')} ${payrollLabel(data)} · ${fx.money(data.total_net)}`, () =>
     run(async () => (await putApi(`/payroll/submit/${btoa(String(id))}`)).data.data, 'paySubmitted'));
-  const recall = () => Notific.confirm(`${t('payRecallConfirm')} ${periodLabel(data.period)}`, () =>
+  const recall = () => Notific.confirm(`${t('payRecallConfirm')} ${payrollLabel(data)}`, () =>
     run(async () => (await putApi(`/payroll/recall/${btoa(String(id))}`)).data.data, 'payRecalled'));
   const returnToHr = async (note: string) => {
     try {
@@ -150,9 +152,9 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       return false;
     }
   };
-  const unpay = () => Notific.confirm(`${t(hrPays ? 'payUnpayHrConfirm' : 'payUnpayConfirm')} ${periodLabel(data.period)}`, () =>
+  const unpay = () => Notific.confirm(`${t(hrPays ? 'payUnpayHrConfirm' : 'payUnpayConfirm')} ${payrollLabel(data)}`, () =>
     run(async () => (await putApi(`/payroll/unpay/${btoa(String(id))}`)).data.data, 'payUnpaid'));
-  const removeRun = () => Notific.confirm(`${t('payDeleteConfirm')} ${periodLabel(data.period)}`, async () => {
+  const removeRun = () => Notific.confirm(`${t('payDeleteConfirm')} ${payrollLabel(data)}`, async () => {
     try {
       await deleteApi(`/payroll/${btoa(String(id))}`);
       Notific.success('acsDeleted');
@@ -162,39 +164,74 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       Notific.error(getErrorMessage(error));
     }
   });
+  /** ຖັນ "ເງິນເພີ່ມ": ແຕ່ລະລາຍການທີ່ໄດ້ (ເງິນອຸດໜູນ, ສະຫວັດດີການ, OT, ໂບນັດ) — ຊີ້ເມົາເບິ່ງ */
+  const additionsOf = (l: PayrollLine) => {
+    const b = breakdown(l);
+    return [...b.allowances, ...b.welfare, ...b.extras];
+  };
+  const additionsCount = (l: PayrollLine) => additionsOf(l).length;
+  const additionsTitle = (l: PayrollLine) =>
+    additionsOf(l).map((r) => `${r.label}${r.sub ? ` (${r.sub})` : ''}: ${fx.amount(r.amount)}`).join('\n') || undefined;
   const removeLine = (line: PayrollLine) => Notific.confirm(`${t('payLineDeleteConfirm')} ${line.employee_name}`, () =>
     run(async () => (await deleteApi(`/payroll/line/${btoa(String(line._uuid))}`)).data.data, 'acsDeleted'));
 
-  const exportDetail = () => exportExcel(lines.map((l) => ({
-    [t('hrEmployeeCode')]: l.emp_code,
-    [t('hrEmployee')]: l.employee_name,
-    [t('hrDepartment')]: l.department_name ?? '',
-    [t('hrPosition')]: l.position_name ?? '',
-    [t('hrBasicSalary')]: l.basic_salary,
-    [t('attWorkdays')]: `${l.employed_days}/${l.workdays}`,
-    [t('attPresentDays')]: l.present_days,
-    [t('attAbsentDays')]: l.absent_days,
-    [t('attUnpaidDays')]: l.unpaid_days,
-    [t('attLateMinutes')]: l.late_minutes,
-    [t('payBasePay')]: l.base_pay,
-    [t('payAbsenceDeduction')]: l.absence_deduction,
-    [t('payLateDeduction')]: l.late_deduction,
-    [t('payAllowance')]: l.allowance,
-    [t('payShiftAllowance')]: l.shift_allowance ?? 0,
-    [t('alTitle')]: l.allowance_auto ?? 0,
-    [t('otHours')]: l.ot_hours,
-    [t('payOvertime')]: l.overtime,
-    [t('payBonus')]: l.bonus,
-    [t('payGross')]: l.gross,
-    [t('paySsoEmployee')]: l.sso_employee,
-    [t('paySsoEmployer')]: l.sso_employer,
-    [t('payTaxable')]: l.taxable,
-    [t('payTax')]: l.tax,
-    [t('payOtherDeduction')]: l.other_deduction,
-    [t('payAdvanceDeduction')]: l.advance_deduction,
-    [t('payNet')]: l.net,
-    [t('attNote')]: l.note ?? '',
-  })), `payroll_${data.period}`, title);
+  /**
+   * Excel ລາຍລະອຽດ: ເງິນອຸດໜູນແຕ່ລະປະເພດ ແລະ ສະຫວັດດີການແຕ່ລະລາຍການ = 1 ຖັນ (ບໍ່ລວມເປັນກ້ອນດຽວ) ເພື່ອໃຫ້ເຫັນວ່າແຕ່ລະຄົນໄດ້ຫຍັງແດ່.
+   * ຖັນລາຍການລຽງຕາມທີ່ພົບໃນໃບ; ຊື່ຊ້ຳກັບຖັນອື່ນ = ຕໍ່ທ້າຍດ້ວຍຊື່ກຸ່ມ
+   */
+  const exportDetail = () => {
+    type Col = { head: string; value: (l: PayrollLine, b: PayBreakdown) => string | number; group?: string };
+    const rows = lines.map((l) => ({ l, b: breakdown(l) }));
+    const itemCols = (pick: (b: PayBreakdown) => { key: string; label: string; amount: number }[], group: string): Col[] => {
+      const found = new Map<string, string>();
+      rows.forEach(({ b }) => pick(b).forEach((r) => { if (!found.has(r.key)) found.set(r.key, r.label); }));
+      return [...found].map(([key, head]) => ({ head, group, value: (_l, b) => pick(b).find((r) => r.key === key)?.amount ?? 0 }));
+    };
+    const typedOf = (b: PayBreakdown) => b.allowances.filter((r) => /^t\d/.test(r.key));
+    const typedCols = itemCols(typedOf, t('alTitle'));
+    const welfareCols = itemCols((b) => b.welfare, t('wfTitle'));
+    const cols: Col[] = [
+      { head: t('hrEmployeeCode'), value: (l) => l.emp_code },
+      { head: t('hrEmployee'), value: (l) => l.employee_name },
+      { head: t('hrDepartment'), value: (l) => l.department_name ?? '' },
+      { head: t('hrPosition'), value: (l) => l.position_name ?? '' },
+      { head: t('hrBasicSalary'), value: (l) => l.basic_salary },
+      { head: t('attWorkdays'), value: (l) => `${l.employed_days}/${l.workdays}` },
+      { head: t('attPresentDays'), value: (l) => l.present_days },
+      { head: t('attAbsentDays'), value: (l) => l.absent_days },
+      { head: t('attUnpaidDays'), value: (l) => l.unpaid_days },
+      { head: t('attLateMinutes'), value: (l) => l.late_minutes },
+      { head: t('payBasePay'), value: (l) => l.base_pay },
+      { head: t('payAbsenceDeduction'), value: (l) => l.absence_deduction },
+      { head: t('payLateDeduction'), value: (l) => l.late_deduction },
+      ...typedCols,
+      { head: typedCols.length ? t('payAllowanceOther') : t('payAllowance'), value: (l) => l.allowance },
+      { head: t('payShiftAllowance'), value: (l) => l.shift_allowance ?? 0 },
+      ...welfareCols,
+      { head: t('otHours'), value: (l) => l.ot_hours },
+      { head: t('payOvertime'), value: (l) => l.overtime },
+      { head: t('payBonus'), value: (l) => l.bonus },
+      { head: t('payGross'), value: (l) => l.gross },
+      { head: t('paySsoEmployee'), value: (l) => l.sso_employee },
+      { head: t('paySsoEmployer'), value: (l) => l.sso_employer },
+      { head: t('payTaxable'), value: (l) => l.taxable },
+      { head: t('payTax'), value: (l) => l.tax },
+      { head: t('payOtherDeduction'), value: (l) => l.other_deduction },
+      { head: t('payAdvanceDeduction'), value: (l) => l.advance_deduction },
+      { head: t('payNet'), value: (l) => l.net },
+      { head: t('attNote'), value: (l) => l.note ?? '' },
+    ];
+    // ຊື່ຖັນຕ້ອງບໍ່ຊ້ຳ (ຊ້ຳ = ຂໍ້ມູນທັບກັນ)
+    const seen = new Set(cols.filter((c) => !c.group).map((c) => c.head));
+    cols.forEach((c) => {
+      if (!c.group) return;
+      let head = seen.has(c.head) ? `${c.head} (${c.group})` : c.head;
+      for (let n = 2; seen.has(head); n++) head = `${c.head} (${c.group} ${n})`;
+      seen.add(head);
+      c.head = head;
+    });
+    exportExcel(rows.map(({ l, b }) => Object.fromEntries(cols.map((c) => [c.head, c.value(l, b)]))), `payroll_${data.period}`, title);
+  };
 
   const exportBank = () => exportExcel(lines.map((l, i) => ({
     '#': i + 1,
@@ -204,7 +241,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
     [t('hrBankAccountNo')]: l.bank_account_no ?? '',
     [t('hrBankAccountName')]: l.bank_account_name ?? '',
     [t('payNet')]: l.net,
-  })), `payroll-bank_${data.period}`, `${t('payBankList')} ${periodLabel(data.period)}`);
+  })), `payroll-bank_${data.period}${isKip(data.currency) ? '' : `_${data.currency!.code}`}`, `${t('payBankList')} ${payrollLabel(data)}`);
 
   const noBank = lines.filter((l) => !l.bank_account_no).length;
 
@@ -459,7 +496,10 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                           {l.base_pay !== l.basic_salary && <small className="acc-gl-ref">/ {fx.amount(l.basic_salary)}</small>}
                         </td>
                         <td className="is-num pay-minus">{l.absence_deduction + l.late_deduction ? `−${fx.amount(l.absence_deduction + l.late_deduction)}` : '—'}</td>
-                        <td className="is-num pay-plus">{lineAdditions(l) ? `+${fx.amount(lineAdditions(l))}` : '—'}</td>
+                        <td className="is-num pay-plus" title={additionsTitle(l)}>
+                          {lineAdditions(l) ? `+${fx.amount(lineAdditions(l))}` : '—'}
+                          {additionsCount(l) > 0 && <small className="acc-gl-ref">{additionsCount(l)} {t('wfItemsCount')}</small>}
+                        </td>
                         <td className="is-num"><b>{fx.amount(l.gross)}</b></td>
                         <td className="is-num">{fx.amount(l.sso_employee)}</td>
                         <td className="is-num">{fx.amount(l.tax)}</td>
@@ -510,7 +550,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
         ? <PayrollHrPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />
         : <PayrollPayModal payroll={data} onClose={() => setPaying(false)} onPaid={updated} />)}
       {returning && (
-        <ReasonModal title={`${t('payReturnToHr')} · ${periodLabel(data.period)}`} hint={t('payReturnHint')} icon="fa-reply"
+        <ReasonModal title={`${t('payReturnToHr')} · ${payrollLabel(data)}`} hint={t('payReturnHint')} icon="fa-reply"
           label={t('payReturnReason')} submitLabel={t('payReturnToHr')} onClose={() => setReturning(false)} onSubmit={returnToHr}
           summary={<div className="pay-pay-total"><span><small>{t('payNetTotal')}</small><b>{fx.money(data.total_net)}</b></span><em><i className="fa-solid fa-users" /> {data.employees} {t('hrPeople')}</em></div>}
         />
