@@ -190,6 +190,9 @@ export type Correction = {
   /** ເວລາທີ່ບັນທຶກໄວ້ໃນມື້ນັ້ນ (ທຽບກັບເວລາທີ່ຂໍ) — ລາຍການຂອງ HR */
   recorded_in?: string | null;
   recorded_out?: string | null;
+  /** ມື້ຫຼາຍຊ່ວງ: ຊ່ວງທີ່ຂໍແກ້ (0 = ທຳອິດ) ແລະ ຊື່ "ຊ່ວງ 2 (13:00–17:00)" — null = ທັງມື້ */
+  part?: number | null;
+  part_label?: string | null;
   employee?: (EmployeeRef & { position?: { _uuid: number; position_name: string } | null }) | null;
 };
 

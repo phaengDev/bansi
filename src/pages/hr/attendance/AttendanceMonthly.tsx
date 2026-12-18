@@ -12,6 +12,7 @@ import {
 } from './attendanceApi';
 import { AttModeTag, CycleChip, MonthStepper, StateLegend } from './attendanceKit';
 import AttendanceEmployeeDrawer from './AttendanceEmployeeDrawer';
+import { shiftStyle } from './shiftKit';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
 
@@ -158,10 +159,13 @@ const AttendanceMonthly = () => {
                         {r.states.map((state, i) => (
                           <td key={data.days[i].date} className={data.days[i].workday ? '' : 'is-off'}>
                             <button type="button" className={`att-cell is-${state}${r.halves?.[i] ? ' is-half' : ''}`}
-                              title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}${r.halves?.[i] ? ` · ${t(HALF_LABELS[r.halves[i]])}` : ''}${r.shift_ids?.[i] && shiftsById.get(r.shift_ids[i]!) ? ` · ${shiftsById.get(r.shift_ids[i]!)!.code} ${shiftsById.get(r.shift_ids[i]!)!.name}` : ''}`}
+                              title={`${data.days[i].date} · ${t(DAY_STATES[state].label)}${r.halves?.[i] ? ` · ${t(HALF_LABELS[r.halves[i]])}` : ''}${r.shift_ids?.[i] && shiftsById.get(r.shift_ids[i]!) ? ` · ${shiftsById.get(r.shift_ids[i]!)!.code} ${shiftsById.get(r.shift_ids[i]!)!.name}` : ''}${r.extra_ids?.[i] && shiftsById.get(r.extra_ids[i]!) ? ` · ${t('attExtraShift')} ${shiftsById.get(r.extra_ids[i]!)!.code}` : ''}`}
                               disabled={state === 'none' || state === 'future'} onClick={() => setViewing({ employee: r.employee, date: data.days[i].date })}
                             >
                               {t(DAY_STATES[state].short)}
+                              {r.extra_ids?.[i] && shiftsById.get(r.extra_ids[i]!) && (
+                                <span className="sh-cell-extra" style={shiftStyle(shiftsById.get(r.extra_ids[i]!))}>+{shiftsById.get(r.extra_ids[i]!)!.code}</span>
+                              )}
                             </button>
                           </td>
                         ))}

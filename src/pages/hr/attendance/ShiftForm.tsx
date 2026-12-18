@@ -33,6 +33,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [color, setColor] = useState(data?.color || SHIFT_COLORS[count % SHIFT_COLORS.length] || DEFAULT_SHIFT_COLOR);
   const [rest, setRest] = useState(!!data?.break_start && !!data?.break_end);
+  const [split, setSplit] = useState(!!Number(data?.split ?? 0));
   const [offMode, setOffMode] = useState<DaysOffMode>(data?.weekly_off ? 2 : data && data.days_off !== null ? 1 : 0);
   const [daysOff, setDaysOff] = useState<number[]>(data?.days_off ?? [0]);
   const [inputs, setInputs] = useState<any>({
@@ -78,6 +79,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
       days_off: daysOff.join(','),
       weekly_off: offMode === 2 ? Number(inputs.weekly_off) : null,
       allowance: Math.max(0, Math.round(Number(inputs.allowance) || 0)),
+      split: rest && split ? 1 : 0,
       ...(data ? {} : { status: 1, sort: count + 1 }),
     };
     if (await runSave(() => saveSetting('/shift', data?._uuid, payload), setSaving)) {
@@ -116,6 +118,27 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
           note={hours > 0 ? <><i className="fa-solid fa-clock" /> {hours} {t('hrCompanyHoursPerDay')}</> : undefined}
         >
           <WorkTimeFields hasBreak={rest} onBreak={setRest} shift />
+          {rest && (
+            <>
+              <ChoiceTiles<number>
+                className="is-wide"
+                label={t('shBreakKind')}
+                value={split ? 1 : 0}
+                onChange={(value) => setSplit(value === 1)}
+                options={[
+                  { value: 0, label: t('shBreakStay'), icon: 'fa-mug-saucer', hint: t('shBreakStayHint') },
+                  { value: 1, label: t('shSplit'), icon: 'fa-scissors', hint: t('shSplitHint') },
+                ]}
+              />
+              {split && (
+                <p className="is-wide hr-note sh-split-note">
+                  <i className="fa-solid fa-scissors" /> {t('shSplitNote')
+                    .replace('{a}', `${start}–${breakStart}`)
+                    .replace('{b}', `${breakEnd}–${end}`)}
+                </p>
+              )}
+            </>
+          )}
           {overnight && (
             <p className="is-wide hr-note sh-overnight-note">
               <i className="fa-solid fa-moon" /> {t('shOvernightNote').replace('{start}', start).replace('{end}', end)}
@@ -155,6 +178,9 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
               controls={false} required={false} prefix={fx.symbol}
             />
           </div>
+          <p className="is-wide hr-note sh-extra-note">
+            <i className="fa-solid fa-calendar-plus" /> {t('shExtraNote')}
+          </p>
         </FormStep>
       </Form>
     </SettingModal>

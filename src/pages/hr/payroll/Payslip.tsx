@@ -6,7 +6,7 @@ import { minutesText, periodLabel } from '../attendance/attendanceApi';
 import type { Company } from '../hrApi';
 import { printElementByFrame } from '../../../utils/Print';
 import { cycleOfPeriod, cycleText, isCalendarCycle, lineDeductions, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
-import { usePayBreakdown, type PayRow } from './payBreakdown';
+import { extrasTitle, usePayBreakdown, type PayRow } from './payBreakdown';
 
 /** ສິ່ງທີ່ສະລິບໃຊ້ຈາກໃບເງິນເດືອນ — ເດືອນ ແລະ ວັນຈ່າຍ (ສະລິບຂອງຕົນເອງ / ຄາດຄະເນ ບໍ່ມີໃບເຕັມ) */
 type SlipPayroll = Pick<Payroll, 'period' | 'pay_date' | 'start_date' | 'end_date' | 'currency'>;
@@ -79,7 +79,7 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
             {b.base.map(rowOf)}
             {group(t('alTitle'), b.allowances)}
             {group(t('wfTitle'), b.welfare)}
-            {b.extras.length > 0 && group(t('payOtBonus'), b.extras)}
+            {b.extras.length > 0 && group(extrasTitle(b, t), b.extras)}
             <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{fx.amount(line.gross)}</b></div>
           </div>
           <div>

@@ -1,4 +1,4 @@
-import type { AttendanceRecord, HalfRef, LeaveBalance, MonthStats } from '../hr/attendance/attendanceApi';
+import type { AttendanceRecord, DayPart, DayPlanRef, HalfRef, LeaveBalance, MonthStats } from '../hr/attendance/attendanceApi';
 import type { Correction, LeaveRequest } from '../hr/attendance/requestKit';
 import type { SalaryAdvance } from '../hr/payroll/advanceApi';
 import type { PayCurrency, PayrollLine } from '../hr/payroll/payrollApi';
@@ -28,7 +28,17 @@ export type MyAttendanceData = {
     days_off: number[];
   } | null;
   /** half = ລາເຄິ່ງມື້ມື້ນີ້ (ເຄິ່ງທີ່ລາ + ເວລາທີ່ຕ້ອງມາວຽກ) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
-  today: { date: string; workday: boolean; holiday: string | null; record: AttendanceRecord | null; half?: HalfRef | null };
+  today: {
+    date: string;
+    workday: boolean;
+    holiday: string | null;
+    record: AttendanceRecord | null;
+    half?: HalfRef | null;
+    /** ມື້ຫຼາຍຊ່ວງ (ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ): ເວລາແຕ່ລະຊ່ວງ + ການສະແກນຄັ້ງຕໍ່ໄປ (ຊ່ວງ index) — 1 ຊ່ວງ = null */
+    parts?: DayPart[] | null;
+    next_scan?: { type: 'in' | 'out'; part: number; again: boolean; label: string } | null;
+    extra?: DayPlanRef['shift'];
+  };
   period: string;
   days: AttendanceDay[];
   summary: MonthStats;

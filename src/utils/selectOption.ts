@@ -55,6 +55,8 @@ export type ShiftOption = {
   break_start: string | null; break_end: string | null; days_off: number[] | null; allowance: number; overnight: boolean; status: number;
   /** ພັກໝູນ: ມື້ພັກຕໍ່ອາທິດ ທີ່ໝາຍໃນຕາຕະລາງກະ (null = ບໍ່ແມ່ນກະພັກໝູນ) */
   weekly_off?: number | null;
+  /** ກະແບ່ງ 2 ຊ່ວງ: ເວລາພັກ = ອອກຈາກບ່ອນເຮັດວຽກ (ສະແກນອອກ ແລະ ເຂົ້າໃໝ່ — 4 ເທື່ອ/ມື້) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  split?: boolean | number;
 };
 /** ພະນັກງານທີ່ເຮັດວຽກຢູ່ — user_id = ບັນຊີຜູ້ໃຊ້ທີ່ຜູກແລ້ວ (null = ຍັງບໍ່ມີ) */
 export type EmployeeOption = {

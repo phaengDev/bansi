@@ -13,7 +13,7 @@ import { HrAvatar } from '../hrKit';
 import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
 import { toPeriod, usePostData } from './attendanceApi';
 import { MonthStepper } from './attendanceKit';
-import { ShiftChip, shiftTimeText, type RosterBrush, type RosterData } from './shiftKit';
+import { ExtraChip, ShiftChip, shiftTimeText, type ExtraBrush, type RosterBrush, type RosterData } from './shiftKit';
 import RosterPatternModal from './RosterPatternModal';
 import { cellPlan, countWeek, monthView, rosterRange, weeksOf, type WeekCount } from './rosterCount';
 
@@ -22,7 +22,8 @@ const keyOf = (employeeId: number, date: string) => `${employeeId}|${date}`;
 
 /**
  * ຕາຕະລາງໝູນກະ (ບໍລິສັດທີ່ເປີດໃຊ້ກະ) — ຕາລາງ ພະນັກງານ × ວັນຂອງເດືອນ: ສີ = ກະ (ທຶບ = ຈັດໃນຕາຕະລາງ, ຂອບ = ກະປະຈຳ),
- * ☕ = ມື້ພັກ, · = ເວລາປົກກະຕິ. ເລືອກ "ແປງ" (ກະ / ມື້ພັກ / ຕາມປົກກະຕິ) ແລ້ວກົດຕາລາງເພື່ອທາສີ, ຫຼື "ຈັດໝູນ" ໃສ່ຮູບແບບ
+ * ☕ = ມື້ພັກ, · = ເວລາປົກກະຕິ, ປ້າຍ "+B" ມຸມຕາລາງ = ກະເພີ່ມ (ເຮັດ 2 ກະໃນມື້ດຽວ — ບໍ່ແມ່ນ OT, ຈ່າຍຕາມຊົ່ວໂມງ + ເງິນອຸດໜູນ).
+ * ເລືອກ "ແປງ" (ກະ / ມື້ພັກ / ຕາມປົກກະຕິ / ກະເພີ່ມ) ແລ້ວກົດຕາລາງເພື່ອທາສີ, ຫຼື "ຈັດໝູນ" ໃສ່ຮູບແບບ
  * ຊ້ຳໆ (A A B B ພັກ ພັກ) ໃຫ້ຫຼາຍຄົນພ້ອມກັນ — ກົດບັນທຶກເທື່ອດຽວ. ເດືອນທີ່ຈ່າຍເງິນເດືອນແລ້ວ ແກ້ບໍ່ໄດ້.
  * ຕົວນັບ (ນັບລວມການປ່ຽນທີ່ຍັງບໍ່ບັນທຶກ): ຖັນ ☕ ຫຼັງວັນອາທິດ = ມື້ພັກຂອງຄົນນັ້ນໃນອາທິດ (ຈັນ–ອາທິດ, ອາທິດທີ່ຂ້າມເດືອນນັບຄົບ)
  * ທຽບກັບເປົ້າໝາຍຂອງກະພັກໝູນ; ແຖວລຸ່ມ = ຈຳນວນຄົນແຕ່ລະກະ ແລະ ຄົນພັກ ຂອງແຕ່ລະມື້
@@ -34,8 +35,12 @@ const RosterPage = () => {
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [brush, setBrush] = useState<RosterBrush | null>(null);
+  /** ແປງກະເພີ່ມ — ເລືອກໄດ້ເທື່ອລະອັນກັບແປງກະຫຼັກ */
+  const [extraBrush, setExtraBrush] = useState<ExtraBrush | null>(null);
   /** ການປ່ຽນທີ່ຍັງບໍ່ບັນທຶກ: "employee|date" → ຄ່າ */
   const [pending, setPending] = useState<Map<string, RosterBrush>>(new Map());
+  /** ກະເພີ່ມທີ່ຍັງບໍ່ບັນທຶກ: "employee|date" → ລະຫັດກະ (null = ລຶບ) */
+  const [pendingExtra, setPendingExtra] = useState<Map<string, number | null>>(new Map());
   const [saving, setSaving] = useState(false);
   const [patternOpen, setPatternOpen] = useState(false);
   const body = useMemo(() => ({ ...rosterRange(period), ...(branch === null ? {} : { branch_id: branch }) }), [period, branch]);
@@ -50,13 +55,24 @@ const RosterPage = () => {
   const shifts = useMemo(() => new Map((data?.shifts ?? []).map((s) => [s._uuid, s])), [data]);
   const activeShifts = (data?.shifts ?? []).filter((s) => Number(s.status) === 1);
   const rows = data?.data ?? [];
+  /** server ຮອງຮັບກະເພີ່ມ (ສົ່ງ extra_ids ທຸກແຖວ) — API ລຸ້ນເກົ່າ: ລາຍການທີ່ບໍ່ມີ shift_id = ມື້ພັກ, ຈຶ່ງເຊື່ອງແປງກະເພີ່ມ */
+  const extrasOn = (full?.data ?? []).some((r) => Array.isArray(r.extra_ids));
   const departments = [...new Map(rows.filter((r) => r.employee.department).map((r) => [r.employee.department!._uuid, r.employee.department!])).values()];
   const q = keyword.trim().toLowerCase();
   const shown = rows.filter((r) =>
     (!department || r.employee.department?._uuid === department)
     && (!q || `${r.employee.emp_code} ${fullName(r.employee)}`.toLowerCase().includes(q)));
   const today = moment().format('YYYY-MM-DD');
-  const dirty = pending.size > 0;
+  const changeCount = new Set([...pending.keys(), ...pendingExtra.keys()]).size;
+  const dirty = changeCount > 0;
+  const painting = brush !== null || extraBrush !== null;
+  /** ກະເພີ່ມຂອງຕາລາງ (ລວມທີ່ຍັງບໍ່ບັນທຶກ) — ມື້ທີ່ກາຍເປັນມື້ພັກ = ບໍ່ມີ (server ລຶບໃຫ້) */
+  const extraOf = (row: Row, i: number) => {
+    const key = keyOf(row.employee._uuid, data!.days[i].date);
+    if (cellPlan(data!.days[i], row, i, pending.get(key)).kind !== 'work') return null;
+    const id = pendingExtra.has(key) ? pendingExtra.get(key)! : row.extra_ids?.[i] ?? null;
+    return id ? shifts.get(id) ?? null : null;
+  };
 
   /** ມື້ພັກຂອງຄົນໃນແຕ່ລະອາທິດ (ລວມການປ່ຽນທີ່ຍັງບໍ່ບັນທຶກ) — ເປົ້າໝາຍ = ກະພັກໝູນຂອງກະປະຈຳ */
   const weekCounts = useMemo(() => {
@@ -73,20 +89,26 @@ const RosterPage = () => {
   }, [full, fullRows, shown, shifts, pending, weeks]);
   const hasTargets = [...weekCounts.values()].some((list) => list.some((c) => c.target !== null));
 
-  /** ແຖວລຸ່ມ: ຈຳນວນຄົນແຕ່ລະກະ (key = ລະຫັດກະ, 0 = ເວລາປົກກະຕິ) ແລະ ຄົນພັກ ຂອງແຕ່ລະມື້ */
+  /** ແຖວລຸ່ມ: ຈຳນວນຄົນແຕ່ລະກະ (key = ລະຫັດກະ, 0 = ເວລາປົກກະຕິ), ຄົນທີ່ມີກະເພີ່ມ ແລະ ຄົນພັກ ຂອງແຕ່ລະມື້ */
   const daily = useMemo(() => {
     if (!data) return [];
     return data.days.map((d, i) => {
       const work = new Map<number, number>();
       let off = 0;
+      let extra = 0;
       for (const r of shown) {
-        const plan = cellPlan(d, r, i, pending.get(keyOf(r.employee._uuid, d.date)));
+        const key = keyOf(r.employee._uuid, d.date);
+        const plan = cellPlan(d, r, i, pending.get(key));
         if (plan.kind === 'off') off++;
-        if (plan.kind === 'work') work.set(plan.shiftId ?? 0, (work.get(plan.shiftId ?? 0) ?? 0) + 1);
+        if (plan.kind === 'work') {
+          work.set(plan.shiftId ?? 0, (work.get(plan.shiftId ?? 0) ?? 0) + 1);
+          if (pendingExtra.has(key) ? pendingExtra.get(key) : r.extra_ids?.[i]) extra++;
+        }
       }
-      return { work, off };
+      return { work, off, extra };
     });
-  }, [data, shown, pending]);
+  }, [data, shown, pending, pendingExtra]);
+  const hasExtras = daily.some((d) => d.extra > 0);
   const footShifts = [
     ...(data?.shifts ?? []).filter((s) => daily.some((d) => d.work.get(s._uuid))),
     ...(daily.some((d) => d.work.get(0)) ? [null] : []),
@@ -110,20 +132,37 @@ const RosterPage = () => {
     if (!dirty) return go();
     Notific.confirm(t('shRosterDiscardConfirm'), () => {
       setPending(new Map());
+      setPendingExtra(new Map());
       go();
     });
   };
 
   const paint = (row: Row, i: number) => {
-    if (!data || brush === null) return;
+    if (!data || !painting) return;
     const date = data.days[i].date;
     if (data.days[i].locked || !row.employed[i]) return;
     const key = keyOf(row.employee._uuid, date);
+    if (extraBrush !== null) {
+      const value = extraBrush === 'none' ? null : extraBrush;
+      // ກະເພີ່ມ = ກະທີ 2 ຂອງມື້ເຮັດວຽກ — ມື້ພັກໃຫ້ໃສ່ກະຫຼັກ ຫຼື ບັນທຶກ OT ແທນ
+      if (value !== null && cellPlan(data.days[i], row, i, pending.get(key)).kind !== 'work') return Notific.warning('shExtraDayOff');
+      setPendingExtra((prev) => {
+        const next = new Map(prev);
+        const saved = row.extra_ids?.[i] ?? null;
+        if (next.has(key) && next.get(key) === value) next.delete(key);
+        else if (!next.has(key) && saved === value) return prev;
+        else next.set(key, value);
+        return next;
+      });
+      return;
+    }
+    const value = brush;
+    if (value === null) return;
     setPending((prev) => {
       const next = new Map(prev);
       // ທາສີຊ້ຳດ້ວຍແປງດຽວກັນ = ຍົກເລີກການປ່ຽນຂອງຕາລາງນັ້ນ
-      if (next.get(key) === brush) next.delete(key);
-      else next.set(key, brush);
+      if (next.get(key) === value) next.delete(key);
+      else next.set(key, value);
       return next;
     });
   };
@@ -135,15 +174,22 @@ const RosterPage = () => {
 
   const save = async () => {
     if (!dirty) return;
-    const items = [...pending.entries()].map(([key, value]) => {
+    const items = [...new Set([...pending.keys(), ...pendingExtra.keys()])].map((key) => {
       const [employeeId, date] = key.split('|');
-      return { employee_id: Number(employeeId), work_date: date, shift_id: value === 'off' ? null : value };
+      const main = pending.get(key);
+      return {
+        employee_id: Number(employeeId),
+        work_date: date,
+        ...(main === undefined ? {} : { shift_id: main === 'off' ? null : main }),
+        ...(pendingExtra.has(key) ? { extra_shift_id: pendingExtra.get(key) } : {}),
+      };
     });
     try {
       setSaving(true);
       await postApi('/shift/roster/save', { items });
       Notific.success('saveSuccessDone');
       setPending(new Map());
+      setPendingExtra(new Map());
       reload();
     } catch (error) {
       Notific.error(getErrorMessage(error));
@@ -152,8 +198,19 @@ const RosterPage = () => {
     }
   };
 
-  /** ຕາລາງ 1 ອັນ — ຄ່າທີ່ຍັງບໍ່ບັນທຶກ ສະແດງແທນຄ່າຈາກ server */
+  /** ຕາລາງ 1 ອັນ — ກະຫຼັກ + ປ້າຍກະເພີ່ມທີ່ມຸມ */
   const cell = (row: Row, i: number) => {
+    const extra = row.employed[i] ? extraOf(row, i) : null;
+    return (
+      <>
+        {mainCell(row, i)}
+        {extra && <ExtraChip corner shift={extra} title={`${t('attExtraShift')} ${extra.name} ${shiftTimeText(extra)}`} />}
+      </>
+    );
+  };
+
+  /** ກະຫຼັກຂອງຕາລາງ — ຄ່າທີ່ຍັງບໍ່ບັນທຶກ ສະແດງແທນຄ່າຈາກ server */
+  const mainCell = (row: Row, i: number) => {
     const change = pending.get(keyOf(row.employee._uuid, data!.days[i].date));
     if (change === 'default') return <span className="sh-cell-reset" title={t('shBrushDefault')}><i className="fa-solid fa-rotate-left" /></span>;
     if (change === 'off') return <i className="fa-solid fa-mug-hot sh-cell-off" />;
@@ -172,6 +229,18 @@ const RosterPage = () => {
     { value: 'off', node: <i className="fa-solid fa-mug-hot" />, label: t('shBrushOff') },
     { value: 'default', node: <i className="fa-solid fa-rotate-left" />, label: t('shBrushDefault') },
   ];
+  const extraBrushes: { value: ExtraBrush; node: ReactNode; label: string }[] = [
+    ...activeShifts.map((s) => ({ value: s._uuid as ExtraBrush, node: <ExtraChip shift={s} />, label: `${s.name} ${shiftTimeText(s)}` })),
+    { value: 'none', node: <i className="fa-solid fa-xmark" />, label: t('shExtraRemove') },
+  ];
+  const pickBrush = (value: RosterBrush) => {
+    setExtraBrush(null);
+    setBrush(brush === value ? null : value);
+  };
+  const pickExtra = (value: ExtraBrush) => {
+    setBrush(null);
+    setExtraBrush(extraBrush === value ? null : value);
+  };
 
   return (
     <div className="acc-rp att-page sh-roster">
@@ -203,22 +272,39 @@ const RosterPage = () => {
           <div className="sh-brushes" role="radiogroup" aria-label={t('shBrush')}>
             {brushes.map((b) => (
               <button key={String(b.value)} type="button" role="radio" aria-checked={brush === b.value} title={b.label}
-                className={`sh-brush${brush === b.value ? ' is-active' : ''}`} onClick={() => setBrush(brush === b.value ? null : b.value)}
+                className={`sh-brush${brush === b.value ? ' is-active' : ''}`} onClick={() => pickBrush(b.value)}
               >
                 {b.node} <span>{b.label}</span>
               </button>
             ))}
           </div>
           <div className="sh-brushbar-save">
-            {dirty && <small>{pending.size} {t('shChanges')}</small>}
-            {dirty && <button type="button" className="acc-rp-btn" disabled={saving} onClick={() => setPending(new Map())}>{t('cancel')}</button>}
+            {dirty && <small>{changeCount} {t('shChanges')}</small>}
+            {dirty && (
+              <button type="button" className="acc-rp-btn" disabled={saving} onClick={() => { setPending(new Map()); setPendingExtra(new Map()); }}>
+                {t('cancel')}
+              </button>
+            )}
             <button type="button" className="acc-rp-btn is-primary" disabled={!dirty || saving} onClick={save}>
               <i className={`fa-solid ${saving ? 'fa-spinner fa-spin' : 'fa-check'}`} /> {t('save')}
             </button>
           </div>
+          {extrasOn && <div className="sh-brushbar-extra">
+            <span className="sh-brushbar-label" title={t('shExtraHint')}><i className="fa-solid fa-calendar-plus" /> {t('attExtraShift')}</span>
+            <div className="sh-brushes" role="radiogroup" aria-label={t('attExtraShift')}>
+              {extraBrushes.map((b) => (
+                <button key={String(b.value)} type="button" role="radio" aria-checked={extraBrush === b.value} title={b.label}
+                  className={`sh-brush${extraBrush === b.value ? ' is-active' : ''}`} onClick={() => pickExtra(b.value)}
+                >
+                  {b.node} <span>{b.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>}
         </div>
       )}
-      {canEdit && activeShifts.length > 0 && brush === null && <p className="sh-hint"><i className="fa-solid fa-hand-pointer" /> {t('shBrushHint')}</p>}
+      {canEdit && activeShifts.length > 0 && !painting && <p className="sh-hint"><i className="fa-solid fa-hand-pointer" /> {t('shBrushHint')}</p>}
+      {canEdit && extraBrush !== null && <p className="sh-hint is-extra"><i className="fa-solid fa-calendar-plus" /> {t('shExtraHint')}</p>}
 
       {!data ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
@@ -227,7 +313,7 @@ const RosterPage = () => {
       ) : (
         <div className={`acc-gl-group att-grid-wrap${loading ? ' is-refreshing' : ''}`}>
           <div className="acc-rp-scroll">
-            <table className={`att-grid sh-grid${brush !== null ? ' is-painting' : ''}`}>
+            <table className={`att-grid sh-grid${painting ? ' is-painting' : ''}`}>
               <thead>
                 <tr>
                   <th className="att-grid-person">{t('hrEmployee')}</th>
@@ -267,14 +353,14 @@ const RosterPage = () => {
                         </span>
                       </td>
                       {data.days.map((d, i) => {
-                        const changed = pending.has(keyOf(r.employee._uuid, d.date));
+                        const changed = pending.has(keyOf(r.employee._uuid, d.date)) || pendingExtra.has(keyOf(r.employee._uuid, d.date));
                         const blocked = d.locked || !r.employed[i];
                         const k = weekAfter.get(d.date);
                         const week = k === undefined ? undefined : weekCounts.get(r.employee._uuid)?.[k];
                         return (
                           <Fragment key={d.date}>
                             <td className={d.holiday ? 'is-holiday' : ''}>
-                              <button type="button" className={`sh-cell${changed ? ' is-changed' : ''}`} disabled={blocked || brush === null || !canEdit}
+                              <button type="button" className={`sh-cell${changed ? ' is-changed' : ''}`} disabled={blocked || !painting || !canEdit}
                                 title={`${moment(d.date).format('DD/MM')} · ${fullName(r.employee)}`} onClick={() => paint(r, i)}
                               >
                                 {cell(r, i)}
@@ -312,7 +398,20 @@ const RosterPage = () => {
                     })}
                   </tr>
                 ))}
-                <tr className={`is-off${footShifts.length ? '' : ' is-first'}`}>
+                {hasExtras && (
+                  <tr className={footShifts.length ? undefined : 'is-first'}>
+                    <td className="att-grid-person">
+                      <span className="sh-foot-label"><span className="sh-cell-extra is-static">+</span> <span>{t('attExtraShift')}</span></span>
+                    </td>
+                    {data.days.map((d, i) => (
+                      <Fragment key={d.date}>
+                        <td className={`sh-foot-cell${daily[i]?.extra ? '' : ' is-zero'}`}>{daily[i]?.extra || ''}</td>
+                        {weekAfter.has(d.date) && <td className="sh-week-cell" />}
+                      </Fragment>
+                    ))}
+                  </tr>
+                )}
+                <tr className={`is-off${footShifts.length || hasExtras ? '' : ' is-first'}`}>
                   <td className="att-grid-person">
                     <span className="sh-foot-label"><i className="fa-solid fa-mug-hot sh-cell-off is-rostered" /> <span>{t('shFootOff')}</span></span>
                   </td>
@@ -344,6 +443,7 @@ const RosterPage = () => {
         <span><ShiftChip shift={{ code: 'A', color: null }} solid={false} /> {t('shLegendFixed')}</span>
         <span><i className="fa-solid fa-mug-hot sh-cell-off" /> {t('shBrushOff')}</span>
         <span><span className="sh-cell-normal">·</span> {t('shLegendNormal')}</span>
+        <span><span className="sh-cell-extra is-static">+B</span> {t('shLegendExtra')}</span>
         {hasTargets && (
           <>
             <span><span className="sh-week-cell is-ok sh-legend-week">2<small>/2</small></span> {t('shLegendWeekOk')}</span>

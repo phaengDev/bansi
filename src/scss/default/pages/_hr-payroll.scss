@@ -92,6 +92,136 @@
   small i { font-size: 10px; }
 }
 
+// ມື້ຫຼາຍຊ່ວງ: ເວລາຂອງແຕ່ລະຊ່ວງ ລຽງລົງມາ (ກະເພີ່ມ = ສີມ່ວງ)
+.att-clock-parts {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.2;
+
+  > span { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  b { min-width: 38px; color: var(--rp-text, #14314d); font-size: 13px; font-variant-numeric: tabular-nums; }
+  small { color: #7b8a97; font-size: 10.5px; }
+  .is-extra small { color: #604bd8; font-weight: 700; }
+}
+
+// ຄຳຂໍລືມສະແກນຂອງ 1 ຊ່ວງ (ມື້ຫຼາຍຊ່ວງ)
+.corr-part {
+  color: #604bd8;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i { margin-right: 3px; font-size: 10px; }
+}
+
+// ຊ່ວງຂອງມື້ເປັນແຖວ (ມື້ນີ້ຂອງຂ້ອຍ / ຟອມແຈ້ງລືມສະແກນ — ເລືອກໄດ້): ໄອຄອນສະຖານະ | ຊື່ + ເວລາ | ເຂົ້າ → ອອກ
+.att-parts-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li > div,
+  li > button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    background: #f4f7fa;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+
+  li > button { cursor: pointer; }
+  li > button:hover { border-color: #cfdbe5; }
+  li > button:focus-visible { outline: 2px solid #2f80ed; outline-offset: 2px; }
+  li.is-current > div,
+  li.is-current > button { border-color: rgba(47, 128, 237, 0.55); background: #eef5fe; }
+
+  .att-late { flex-direction: row; gap: 8px; }
+  .att-late em { font-size: 11px; }
+}
+
+.att-part-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #d9e3eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #2f80ed;
+  font-size: 13px;
+
+  &.is-extra { color: #604bd8; }
+  &.is-open { border-color: transparent; background: #2f80ed; color: #fff; }
+  &.is-open.is-extra { background: #604bd8; }
+  &.is-done { border-color: transparent; background: #0e7a52; color: #fff; }
+}
+
+.att-part-name {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+
+  b { color: var(--rp-text, #14314d); font-size: 13px; }
+  b.is-extra { color: #604bd8; }
+  small { color: #7b8a97; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+}
+
+.att-part-times {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+
+  b { color: var(--rp-text, #14314d); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  b.is-empty { color: #c3ccd4; }
+  > i { color: #9aa7b3; font-size: 11px; }
+}
+
+.att-part-radio { flex: none; color: #c3ccd4; font-size: 16px; }
+li.is-current .att-part-radio { color: #2f80ed; }
+
+// ຟອມ HR ຂອງມື້ຫຼາຍຊ່ວງ: ຊື່ຊ່ວງ | ເຂົ້າ | ອອກ
+.att-part-rows { display: grid; gap: 10px; }
+
+.att-part-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) 1fr 1fr;
+  align-items: end;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f7f9fb;
+  border: 1px solid #e3eaf0;
+  border-radius: 10px;
+
+  .rs-form-group { margin: 0; }
+  &.is-extra { background: #f5f2ff; border-color: #ddd3fb; }
+}
+
+.att-part-name {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  line-height: 1.3;
+
+  b { color: #14314d; font-size: 13px; }
+  small { color: #7b8a97; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .is-extra & b { color: #604bd8; }
+}
+
 .att-late {
   display: inline-flex;
   flex-direction: column;
@@ -121,8 +251,9 @@
   .att-cell { width: 20px; height: 20px; font-size: 10px; cursor: default; }
 }
 
-// ກ່ອງສະຖານະໃນຕາລາງເດືອນ
+// ກ່ອງສະຖານະໃນຕາລາງເດືອນ (ກະເພີ່ມ = ປ້າຍ .sh-cell-extra ທີ່ມຸມ)
 .att-cell {
+  position: relative;
   display: inline-grid;
   width: 26px;
   height: 26px;

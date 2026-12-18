@@ -74,6 +74,7 @@ const ShiftPage = () => {
               meta={
                 <>
                   <MetaChip icon="fa-clock">{workHours(r.work_start, r.work_end, r.break_start, r.break_end, true)} {t('hrCompanyHoursPerDay')}</MetaChip>
+                  {!!Number(r.split ?? 0) && <MetaChip icon="fa-scissors" tone="violet">{t('shSplitChip')}</MetaChip>}
                   <MetaChip icon={r.weekly_off ? 'fa-shuffle' : 'fa-mug-hot'} tone={r.days_off ? 'violet' : undefined}>
                     {r.weekly_off
                       ? t('shRotatingChip').replace('{n}', String(r.weekly_off))

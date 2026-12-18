@@ -4,8 +4,8 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import {
-  ATT_MODES, DAY_STATES, HALF_LABELS, minutesText, toPeriod, weekdayKey,
-  type AttendanceRecord, type DayInfo, type DayPlanRef, type DayState, type HalfRef, type MonthStats,
+  ATT_MODES, DAY_STATES, HALF_LABELS, minutesText, partName, toPeriod, weekdayKey,
+  type AttendanceRecord, type DayBlock, type DayInfo, type DayPart, type DayPlanRef, type DayState, type HalfRef, type MonthStats,
 } from './attendanceApi';
 
 /** ປ້າຍສະຖານະຂອງມື້ (ສີຕາມ .att-state.is-{state}) */
@@ -34,9 +34,32 @@ export const HalfTag = ({ half }: { half: HalfRef | number | null | undefined })
   );
 };
 
-/** ເວລາເຂົ້າ ຫຼື ອອກ + ທີ່ມາ (ສະແກນ = ໄລຍະຫ່າງຈາກບໍລິສັດ, HR = ໄອຄອນປາກກາ) */
+/**
+ * ເວລາເຂົ້າ ຫຼື ອອກ + ທີ່ມາ (ສະແກນ = ໄລຍະຫ່າງຈາກບໍລິສັດ, HR = ໄອຄອນປາກກາ).
+ * ມື້ຫຼາຍຊ່ວງ (ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ) = ເວລາຂອງແຕ່ລະຊ່ວງ ລຽງລົງມາ ພ້ອມຊື່ຊ່ວງ
+ */
 export const ClockCell = ({ record, side }: { record: AttendanceRecord | null; side: 'in' | 'out' }) => {
   const t = useT();
+  if (record?.parts?.length) {
+    const parts = record.parts;
+    return (
+      <span className="att-clock-parts">
+        {parts.map((p, i) => {
+          const time = side === 'in' ? p.check_in_time : p.check_out_time;
+          const distance = side === 'in' ? p.in_distance : p.out_distance;
+          const scanned = distance !== null && distance !== undefined;
+          return (
+            <span key={`${p.s}-${p.e}-${p.extra}`} className={p.extra ? 'is-extra' : undefined}
+              title={`${partName(parts, i, t)} ${p.start}–${p.end}${time ? ` · ${t(scanned ? 'attScanned' : 'attByHr')}${scanned ? ` ${distance} ${t('hrMeters')}` : ''}` : ''}`}
+            >
+              <b>{time ?? '—'}{side === 'out' && p.check_out_next_day && <sup className="att-next-day">+1</sup>}</b>
+              <small>{partName(parts, i, t)}</small>
+            </span>
+          );
+        })}
+      </span>
+    );
+  }
   const time = side === 'in' ? record?.check_in_time : record?.check_out_time;
   if (!time) return <span className="acc-gl-ref">—</span>;
   const distance = side === 'in' ? record?.in_distance : record?.out_distance;
@@ -54,6 +77,58 @@ export const ClockCell = ({ record, side }: { record: AttendanceRecord | null; s
 
 /** ມາຊ້າ / ອອກກ່ອນ (ສະເພາະທີ່ເກີນນາທີຜ່ອນຜັນ) */
 /** exempt = ຄົນທີ່ບໍ່ຕ້ອງສະແກນ — ມາຊ້າ / ອອກກ່ອນ ບໍ່ນັບ (ບໍ່ສະແດງ) */
+/**
+ * ຊ່ວງຂອງມື້ (ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ) ເປັນແຖວ: ສະຖານະ, ຊື່ + ເວລາຂອງຊ່ວງ, ເຂົ້າ → ອອກ, ມາຊ້າ / ອອກກ່ອນ.
+ * current = ຊ່ວງທີ່ຈະສະແກນ / ທີ່ເລືອກ (ຂອບສີ); onPick = ເລືອກຊ່ວງ (ຟອມແຈ້ງລືມສະແກນ). ຄືບັດໃນ app ພະນັກງານ
+ */
+export const DayPartsList = ({ parts, current, onPick }: {
+  parts: (DayBlock & Partial<DayPart>)[];
+  current?: number | null;
+  onPick?: (index: number) => void;
+}) => {
+  const t = useT();
+  return (
+    <ul className={`att-parts-list${onPick ? ' is-pick' : ''}`}>
+      {parts.map((p, i) => {
+        const done = !!p.check_in_time && !!p.check_out_time;
+        const open = !!p.check_in_time && !p.check_out_time;
+        const late = p.late_minutes ?? 0;
+        const early = p.check_out_time ? p.early_minutes ?? 0 : 0;
+        const body = (
+          <>
+            <span className={`att-part-icon${done ? ' is-done' : open ? ' is-open' : ''}${p.extra ? ' is-extra' : ''}`}>
+              <i className={`fa-solid ${done ? 'fa-check' : open ? 'fa-right-to-bracket' : p.extra ? 'fa-plus' : 'fa-clock'}`} />
+            </span>
+            <span className="att-part-name">
+              <b className={p.extra ? 'is-extra' : undefined}>{partName(parts, i, t)}</b>
+              <small>{p.start}–{p.end}{p.end_next_day && <sup className="att-next-day">+1</sup>}</small>
+              {(late > 0 || early > 0) && (
+                <span className="att-late">
+                  {late > 0 && <em className="is-late"><i className="fa-solid fa-person-running" /> {minutesText(late, t)}</em>}
+                  {early > 0 && <em className="is-early"><i className="fa-solid fa-door-open" /> {minutesText(early, t)}</em>}
+                </span>
+              )}
+            </span>
+            <span className="att-part-times">
+              <b className={p.check_in_time ? undefined : 'is-empty'}>{p.check_in_time ?? '--:--'}</b>
+              <i className="fa-solid fa-arrow-right" />
+              <b className={p.check_out_time ? undefined : 'is-empty'}>
+                {p.check_out_time ?? '--:--'}{p.check_out_next_day && <sup className="att-next-day">+1</sup>}
+              </b>
+            </span>
+            {onPick && <i className={`att-part-radio fa-${current === p.index ? 'solid fa-circle-dot' : 'regular fa-circle'}`} />}
+          </>
+        );
+        return (
+          <li key={`${p.s}-${p.e}-${p.extra}`} className={current === p.index ? 'is-current' : undefined}>
+            {onPick ? <button type="button" onClick={() => onPick(p.index)}>{body}</button> : <div>{body}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
 export const LateCell = ({ record, grace, exempt }: { record: AttendanceRecord | null; grace: number; exempt?: boolean }) => {
   const t = useT();
   const late = !exempt && record && record.late_minutes > grace ? record.late_minutes : 0;
@@ -161,6 +236,9 @@ export const AttendanceSummary = ({ summary }: { summary: MonthStats }) => {
 export type AttendanceDay = DayInfo & {
   state: DayState;
   record: AttendanceRecord | null;
+  /** ຊ່ວງທີ່ຕ້ອງສະແກນຂອງມື້ (ກະແບ່ງ / ກະເພີ່ມ) ແລະ ກະເພີ່ມ — /attendance/me (api ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  blocks?: DayBlock[] | null;
+  extra?: DayPlanRef['shift'];
   /** ຢູ່ໃນຮອບເງິນເດືອນທີ່ສົ່ງ/ຈ່າຍແລ້ວ */
   locked?: boolean;
   /** ລາເຄິ່ງມື້ (api ລຸ້ນເກົ່າ = ບໍ່ມີ) */
@@ -252,5 +330,7 @@ export const planFormProps = (
   breakStart: plan ? plan.break_start : fallback.break_start,
   breakEnd: plan ? plan.break_end : fallback.break_end,
   overnight: !!plan?.overnight,
-  shiftName: plan?.shift ? `${plan.shift.code} · ${plan.shift.name}` : null,
+  shiftName: plan?.shift ? `${plan.shift.code} · ${plan.shift.name}${plan.extra ? ` + ${plan.extra.code}` : ''}` : null,
+  /** ມື້ຫຼາຍຊ່ວງ — ຟອມປ້ອນເວລາແຍກແຕ່ລະຊ່ວງ */
+  blocks: plan?.blocks ?? null,
 });

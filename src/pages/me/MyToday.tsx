@@ -4,7 +4,7 @@ import { useT } from '../../context/LanguageContext';
 import { fullName, workTimeText } from '../hr/hrApi';
 import { HrAvatar } from '../hr/hrKit';
 import { dayLabel, toPeriod, useGetData, weekdayKey } from '../hr/attendance/attendanceApi';
-import { AttendanceSummary, HalfTag, LateCell, StatePill } from '../hr/attendance/attendanceKit';
+import { AttendanceSummary, DayPartsList, HalfTag, LateCell, StatePill } from '../hr/attendance/attendanceKit';
 import { useMyEmployee } from '../account/accountMenus';
 import { usePayMoney } from '../hr/payroll/payrollApi';
 import { ADV_PENDING } from '../hr/payroll/advanceApi';
@@ -54,6 +54,8 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
   const { today, company } = data;
   const todayState = data.days.find((day) => day.date === today.date)?.state;
   const record = today.record;
+  // ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ: ສະແກນແຍກແຕ່ລະຊ່ວງ
+  const parts = today.parts && today.parts.length > 1 ? today.parts : null;
   const upcoming = (holidays?.data ?? []).filter((h) => h.holiday_date >= today.date).slice(0, 4);
   const daysUntil = (date: string) => moment(date).diff(moment(today.date), 'days');
 
@@ -107,11 +109,18 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
                 : todayState && <StatePill state={todayState} />}
           </header>
           {today.half && <div className="my-today-half"><HalfTag half={today.half} /></div>}
-          <div className="my-clock-pair">
-            <TodayClock side="in" time={record?.check_in_time} distance={record?.in_distance} />
-            <TodayClock side="out" time={record?.check_out_time} distance={record?.out_distance} />
-          </div>
-          {record && (record.late_minutes > 0 || record.early_minutes > 0) && (
+          {parts ? (
+            <>
+              <p className="my-hours"><i className="fa-solid fa-layer-group" /> {t(today.extra ? 'myTwoShifts' : 'mySplitShift')}</p>
+              <DayPartsList parts={parts} current={today.next_scan && !today.next_scan.again ? today.next_scan.part : null} />
+            </>
+          ) : (
+            <div className="my-clock-pair">
+              <TodayClock side="in" time={record?.check_in_time} distance={record?.in_distance} />
+              <TodayClock side="out" time={record?.check_out_time} distance={record?.out_distance} />
+            </div>
+          )}
+          {!parts && record && (record.late_minutes > 0 || record.early_minutes > 0) && (
             <div className="my-today-late"><LateCell record={record} grace={data.grace ?? 0} /></div>
           )}
           {company && (

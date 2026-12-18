@@ -24,6 +24,11 @@ export const ShiftChip = ({ shift, solid = true, title }: { shift: Pick<ShiftOpt
   <span className={`sh-chip${solid ? ' is-solid' : ''}`} style={shiftStyle(shift)} title={title}>{shift.code}</span>
 );
 
+/** ປ້າຍກະເພີ່ມ "+B" (ມຸມຕາລາງໃນຕາຕະລາງກະ / ປຸ່ມແປງ) — ກະທີ 2 ຂອງມື້ ທີ່ບໍ່ແມ່ນ OT */
+export const ExtraChip = ({ shift, title, corner = false }: { shift: Pick<ShiftOption, 'code' | 'color'>; title?: string; corner?: boolean }) => (
+  <span className={corner ? 'sh-cell-extra' : 'sh-chip is-extra'} style={shiftStyle(shift)} title={title}>+{shift.code}</span>
+);
+
 /** POST /shift/roster — ຕາຕະລາງກະຂອງຊ່ວງ (ລຽງຕາມ days); shifts[].weekly_off = ເປົ້າໝາຍມື້ພັກຕໍ່ອາທິດຂອງກະພັກໝູນ */
 export type RosterData = {
   start: string;
@@ -47,8 +52,12 @@ export type RosterData = {
     rostered: boolean[];
     /** ເຮັດວຽກບໍ່ ຖ້າບໍ່ມີຕາຕະລາງ (ທາສີ "ຕາມປົກກະຕິ") — API ລຸ້ນເກົ່າບໍ່ສົ່ງ */
     base_workdays?: boolean[];
+    /** ກະເພີ່ມຂອງມື້ (ກະທີ 2 — ບໍ່ແມ່ນ OT; null = ບໍ່ມີ) — API ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+    extra_ids?: (number | null)[];
   }[];
 };
 
 /** ຄ່າທີ່ທາສີໃສ່ຕາລາງ — ລະຫັດກະ, 'off' ມື້ພັກ, 'default' ລຶບອອກຈາກຕາຕະລາງ (ກັບໄປຕາມກະປະຈຳ/ເວລາປົກກະຕິ) */
 export type RosterBrush = number | 'off' | 'default';
+/** ແປງກະເພີ່ມ — ລະຫັດກະ ຫຼື 'none' ລຶບກະເພີ່ມອອກ */
+export type ExtraBrush = number | 'none';

@@ -5,7 +5,7 @@ import { useT } from '../../context/LanguageContext';
 import { periodLabel, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
 import { lineDeductions, payAmount, payMoney, useCompany, type PayCurrency, type PayrollLine, usePayMoney } from '../hr/payroll/payrollApi';
 import { PayslipModal } from '../hr/payroll/Payslip';
-import { usePayBreakdown, type PayRow } from '../hr/payroll/payBreakdown';
+import { extrasTitle, usePayBreakdown, type PayRow } from '../hr/payroll/payBreakdown';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
 import type { MyPayPreview, MyPayslip, MyPayslipData } from './meApi';
@@ -79,7 +79,7 @@ const MyPay = () => {
                   {b.base.map((r) => lineOf(r))}
                   {groupOf(t('alTitle'), b.allowances)}
                   {groupOf(t('wfTitle'), b.welfare)}
-                  {groupOf(t('payOtBonus'), b.extras)}
+                  {groupOf(extrasTitle(b, t), b.extras)}
                   <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>
                   {b.deductions.length > 0 && <li className="is-group">{t('payDeductions')}</li>}
                   {b.deductions.map((r) => lineOf(r, 'minus'))}

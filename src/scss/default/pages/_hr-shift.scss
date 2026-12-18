@@ -212,6 +212,47 @@
   font-size: 12px;
 
   i { margin-right: 4px; }
+  &.is-extra { color: #6a4bc4; }
+}
+
+// ແຖວແປງກະເພີ່ມ (ເຕັມແຖວ ລຸ່ມແປງກະຫຼັກ)
+.sh-brushbar-extra {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #dfe6ec;
+}
+
+.sh-chip.is-extra {
+  border-style: dashed;
+  background: #fff;
+}
+
+// ປ້າຍກະເພີ່ມທີ່ມຸມຕາລາງ / ແຖວລຸ່ມ / ຄຳອະທິບາຍ
+.sh-cell-extra {
+  --sh: #2f80ed;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-grid;
+  min-width: 14px;
+  height: 13px;
+  padding: 0 3px;
+  place-items: center;
+  color: #fff;
+  background: var(--sh);
+  border: 1.5px solid #fff;
+  border-radius: 5px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(20, 49, 77, 0.25);
+  pointer-events: none;
+
+  &.is-static { position: static; background: #604bd8; border-color: transparent; box-shadow: none; }
 }
 
 .sh-grid {
@@ -222,6 +263,7 @@
 }
 
 .sh-cell {
+  position: relative;
   display: grid;
   width: 30px;
   height: 26px;

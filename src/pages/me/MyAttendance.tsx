@@ -44,7 +44,9 @@ const MyAttendance = ({ onReport }: { onReport: (date: string) => void }) => {
                   // ມື້ທີ່ຜ່ານມາແລ້ວ (ມື້ເຮັດວຽກ ຫຼື ມີການສະແກນ) — ຂາດ / ສະແກນບໍ່ຄົບ = ປຸ່ມເດັ່ນ
                   const past = day.date <= data.today.date && day.state !== 'future' && day.state !== 'none';
                   if (!past || (!day.workday && !day.record)) return null;
-                  const missing = day.state === 'absent' || (day.record && (!day.record.check_in_time || (!day.record.check_out_time && day.date < data.today.date)));
+                  // ມື້ຫຼາຍຊ່ວງ: ຊ່ວງໃດໜຶ່ງສະແກນບໍ່ຄົບ (ມື້ທີ່ຜ່ານມາ) ກໍ່ນັບວ່າຂາດການສະແກນ
+                  const partMissing = day.date < data.today.date && !!day.record?.parts?.some((p) => !p.check_in_time || !p.check_out_time);
+                  const missing = day.state === 'absent' || partMissing || (day.record && (!day.record.check_in_time || (!day.record.check_out_time && day.date < data.today.date)));
                   return (
                     <button type="button" className={`my-report${missing ? ' is-missing' : ''}`} title={t('myCorrections')} onClick={() => onReport(day.date)}>
                       <i className="fa-solid fa-fingerprint" />{missing && <span> {t('myCorrections')}</span>}

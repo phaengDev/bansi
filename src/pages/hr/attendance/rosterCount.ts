@@ -87,6 +87,7 @@ export const monthView = (full: RosterData, period: string): { data: RosterData;
           workdays: cut(r.workdays)!,
           rostered: cut(r.rostered)!,
           base_workdays: cut(r.base_workdays),
+          extra_ids: cut(r.extra_ids),
         }))
         .filter((r) => r.employed.some(Boolean)),
     },

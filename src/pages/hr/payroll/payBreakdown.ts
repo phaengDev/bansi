@@ -20,7 +20,7 @@ export type PayRow = {
  * - base: ເງິນເດືອນພື້ນຖານ, ຫັກຂາດວຽກ, ຫັກມາຊ້າ
  * - allowances: ເງິນອຸດໜູນແຕ່ລະປະເພດ, ເງິນອຸດໜູນອື່ນ (HR ປ້ອນ), ເງິນອຸດໜູນກະ
  * - welfare: ສະຫວັດດີການແຕ່ລະລາຍການ
- * - extras: ຄ່າລ່ວງເວລາ, ໂບນັດ
+ * - extras: ຄ່າລ່ວງເວລາ, ກະເພີ່ມ (ເຮັດ 2 ກະໃນມື້ດຽວ — ບໍ່ແມ່ນ OT), ໂບນັດ
  * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກເງິນເບີກ
  * - employer: ປກສ ທີ່ບໍລິສັດຈ່າຍໃຫ້ (ບໍ່ຫັກຈາກພະນັກງານ)
  */
@@ -38,7 +38,9 @@ export type BreakdownLine = Pick<PayrollLine,
   'base_pay' | 'basic_salary' | 'employed_days' | 'workdays' | 'absent_days' | 'unpaid_days' | 'late_minutes' | 'absence_deduction'
   | 'late_deduction' | 'allowance' | 'overtime' | 'ot_hours' | 'bonus' | 'sso_employee' | 'sso_employer' | 'tax' | 'other_deduction'
   | 'advance_deduction' | 'advance_balance'
-> & Partial<Pick<PayrollLine, 'allowance_items' | 'shift_allowance' | 'shift_days' | 'salary_segments'>>;
+> & Partial<Pick<PayrollLine,
+  'allowance_items' | 'shift_allowance' | 'shift_days' | 'salary_segments' | 'extra_shifts' | 'extra_shift_minutes' | 'extra_shift_pay'
+>>;
 
 export type BreakdownOptions = {
   /** ສະແດງແຖວຫຼັກເຖິງເປັນ 0 (ຟອມແກ້ລາຍຄົນ) — ສະລິບເຊື່ອງແຖວ 0 */
@@ -48,6 +50,10 @@ export type BreakdownOptions = {
 };
 
 export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extras];
+
+/** ຫົວຂໍ້ກຸ່ມ extras — ມີກະເພີ່ມ = "ລ່ວງເວລາ, ກະເພີ່ມ ແລະ ໂບນັດ" */
+export const extrasTitle = (b: PayBreakdown, t: (key: string) => string) =>
+  t(b.extras.some((r) => r.key === 'extra_shift') ? 'payOtExtraBonus' : 'payOtBonus');
 
 /** ຍອດລວມຂອງແຖວ */
 export const rowsTotal = (rows: PayRow[]) => rows.reduce((n, r) => n + r.amount, 0);
@@ -104,10 +110,17 @@ export const usePayBreakdown = (cur?: PayCurrency | null) => {
         amount: a.amount,
         flags: flagsOf(a),
       }))),
-      extras: keep([
-        { key: 'ot', label: t('payOvertime'), sub: hours > 0 ? hoursText(hours, t) : undefined, amount: line.overtime },
-        { key: 'bonus', label: t('payBonus'), amount: line.bonus },
-      ], keepZero),
+      extras: [
+        ...keep([{ key: 'ot', label: t('payOvertime'), sub: hours > 0 ? hoursText(hours, t) : undefined, amount: line.overtime }], keepZero),
+        // ກະເພີ່ມ: ຄ່າແຮງຕໍ່ຊົ່ວໂມງ × ຊົ່ວໂມງ (ອັດຕາປົກກະຕິ) + ເງິນອຸດໜູນຂອງກະ — ສະແດງສະເພາະເມື່ອມີ
+        ...keep([{
+          key: 'extra_shift',
+          label: t('payExtraShift'),
+          sub: line.extra_shifts ? `${line.extra_shifts} ${t('payShifts')} · ${minutesText(line.extra_shift_minutes ?? 0, t)}` : undefined,
+          amount: line.extra_shift_pay ?? 0,
+        }]),
+        ...keep([{ key: 'bonus', label: t('payBonus'), amount: line.bonus }], keepZero),
+      ],
       deductions: keep([
         { key: 'sso', label: t('paySsoEmployee'), amount: line.sso_employee },
         { key: 'tax', label: t('payTax'), amount: line.tax },

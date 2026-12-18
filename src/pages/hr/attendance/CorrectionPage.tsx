@@ -79,6 +79,7 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: {
             <i className="fa-regular fa-calendar" />
             <small>{t('corrDate')}</small>
             <b>{dayLabel(row.work_date)}</b>
+            {row.part_label && <em className="corr-part"><i className="fa-solid fa-layer-group" /> {row.part_label}</em>}
           </span>
           <span>
             <i className="fa-solid fa-right-to-bracket" />
@@ -206,6 +207,7 @@ const CorrectionPage = () => {
                           </td>
                           <td>
                             <b>{dayLabel(r.work_date)}</b>
+                            {r.part_label && <em className="corr-part d-block"><i className="fa-solid fa-layer-group" /> {r.part_label}</em>}
                             <small className="acc-gl-ref d-block">{t('leaveRequestedAt')} {moment(r.createdAt).format('DD/MM/YYYY HH:mm')}</small>
                           </td>
                           <td><TimePair requested={r.check_in} recorded={r.recorded_in} /></td>

@@ -8,7 +8,7 @@ import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { ATT_MODES, OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
 import { MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayCurrency, type PayMoney, type PayrollSettings, usePayMoney } from './payrollApi';
-import { usePayBreakdown, type PayRow } from './payBreakdown';
+import { extrasTitle, usePayBreakdown, type PayRow } from './payBreakdown';
 
 type Values = Pick<PayrollLine,
   'allowance' | 'overtime' | 'bonus' | 'other_deduction' | 'advance_deduction' | 'absence_deduction' | 'late_deduction' | 'sso_employee'
@@ -294,6 +294,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
   const otHours = values.overtime_mode !== MODE_MANUAL && otRecords?.length ? otRecords.reduce((n, r) => n + r.hours, 0) : 0;
   const b = breakdown({
     ...line, ...result, allowance_items: line.allowance_items, shift_allowance: result.shift_allowance ?? line.shift_allowance,
+    extra_shift_pay: result.extra_shift_pay ?? line.extra_shift_pay,
   }, { keepZero: true, otHours });
   const summaryRow = (r: PayRow, tone: '' | 'plus' | 'minus') => (
     <div key={r.key}>{row(<>{r.label}{r.sub && <small> · {r.sub}</small>}</>, Math.abs(r.amount), r.amount < 0 ? 'minus' : tone)}</div>
@@ -409,7 +410,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
           {b.base.map((r) => summaryRow(r, ''))}
           {summaryGroup(t('alTitle'), b.allowances)}
           {summaryGroup(t('wfTitle'), b.welfare)}
-          {summaryGroup(t('payOtBonus'), b.extras)}
+          {summaryGroup(extrasTitle(b, t), b.extras)}
           {row(t('payGross'), result.gross, 'total')}
           {b.deductions.map((r) => summaryRow(r, 'minus'))}
           <div className={`pay-preview-net${result.net < 0 ? ' is-bad' : ''}`}>

@@ -15,7 +15,7 @@ import {
 } from './attendanceApi';
 import { AttModeTag, ClockCell, HalfTag, LateCell, StatePill, planFormProps } from './attendanceKit';
 import { BranchFilter, useBranchName, type BranchFilterValue } from '../branch/branchKit';
-import { ShiftChip, shiftTimeText } from './shiftKit';
+import { ExtraChip, ShiftChip, shiftTimeText } from './shiftKit';
 import AttendanceForm from './AttendanceForm';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 
@@ -72,12 +72,13 @@ const AttendanceDaily = () => {
       [t('hrEmployeeCode')]: r.employee.emp_code,
       [t('hrEmployee')]: fullName(r.employee),
       [t('hrDepartment')]: r.employee.department?.depart_name ?? '',
-      [t('attCheckIn')]: r.record?.check_in_time ?? '',
-      [t('attCheckOut')]: r.record?.check_out_time ?? '',
+      // ມື້ຫຼາຍຊ່ວງ: "08:00–12:00 / 13:00–17:00" ໃນຖັນ ເຂົ້າ-ອອກ ຂອງແຕ່ລະຊ່ວງ
+      [t('attCheckIn')]: r.record?.parts?.length ? r.record.parts.map((p) => p.check_in_time ?? '—').join(' / ') : r.record?.check_in_time ?? '',
+      [t('attCheckOut')]: r.record?.parts?.length ? r.record.parts.map((p) => p.check_out_time ?? '—').join(' / ') : r.record?.check_out_time ?? '',
       [t('attLateMinutes')]: r.record?.late_minutes ?? 0,
       [t('attEarlyMinutes')]: r.record?.early_minutes ?? 0,
       [t('status')]: t(DAY_STATES[r.state].label),
-      ...(data?.use_shifts ? { [t('shShift')]: r.plan?.shift ? `${r.plan.shift.code} ${r.plan.shift.name}` : '' } : {}),
+      ...(data?.use_shifts ? { [t('shShift')]: r.plan?.shift ? `${r.plan.shift.code} ${r.plan.shift.name}${r.plan.extra ? ` + ${r.plan.extra.code}` : ''}` : '' } : {}),
       ...(data?.use_branches ? { [t('hrBranch')]: branchName(r.employee.branch_id) ?? '' } : {}),
       [t('attNote')]: r.record?.note ?? '',
     })), `attendance_${date}`, `${t('attDaily')} ${dayLabel(date)}`);
@@ -203,6 +204,9 @@ const AttendanceDaily = () => {
                                 </small>
                                 {r.plan?.shift && (
                                   <small className="att-shift"><ShiftChip shift={r.plan.shift} /> {r.plan.shift.name} · {shiftTimeText(r.plan.shift)}</small>
+                                )}
+                                {r.plan?.extra && (
+                                  <small className="att-shift"><ExtraChip shift={r.plan.extra} /> {t('attExtraShift')} · {shiftTimeText(r.plan.extra)}</small>
                                 )}
                               </span>
                             </span>

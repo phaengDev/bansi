@@ -9,18 +9,35 @@ import { runSave } from '../../account/setting/settingApi';
 import { fullName, workTimeText } from '../hrApi';
 import { HrAvatar } from '../hrKit';
 import {
-  AFTERNOON_OFF, MORNING_OFF, PAID_LEAVE, PRESENT, UNPAID_LEAVE, dayLabel, weekdayKey, type AttendanceEmployee, type AttendanceRecord,
+  AFTERNOON_OFF, MORNING_OFF, PAID_LEAVE, PRESENT, UNPAID_LEAVE, dayLabel, partName, weekdayKey,
+  type AttendanceEmployee, type AttendanceRecord, type DayBlock,
 } from './attendanceApi';
 import { HalfTag } from './attendanceKit';
 
 const toTime = (value: string | null | undefined) => (value ? moment(value, 'HH:mm').toDate() : null);
 const toHHmm = (value: Date | null) => (value ? moment(value).format('HH:mm') : '');
 
+/** 1 ແຖວຂອງຟອມຫຼາຍຊ່ວງ — ຊ່ວງຂອງແຜນ + ເວລາທີ່ບັນທຶກໄວ້ (ຊ່ວງເກົ່າທີ່ສະແກນແລ້ວແຕ່ບໍ່ຢູ່ໃນແຜນ ຕໍ່ທ້າຍ) */
+type PartRow = DayBlock & { checkIn: Date | null; checkOut: Date | null };
+const partRowsOf = (blocks: DayBlock[], record: AttendanceRecord | null): PartRow[] => {
+  const stored = record?.parts ?? [];
+  const same = (a: Pick<DayBlock, 's' | 'e' | 'extra'>, b: Pick<DayBlock, 's' | 'e' | 'extra'>) => a.s === b.s && a.e === b.e && a.extra === b.extra;
+  const rows: PartRow[] = blocks.map((b) => {
+    const p = stored.find((x) => same(x, b));
+    return { ...b, checkIn: toTime(p?.check_in_time), checkOut: toTime(p?.check_out_time) };
+  });
+  for (const p of stored) {
+    if ((p.check_in_time || p.check_out_time) && !rows.some((r) => same(r, p))) rows.push({ ...p, checkIn: toTime(p.check_in_time), checkOut: toTime(p.check_out_time) });
+  }
+  // ລຽງຕາມເວລາ ແລ້ວກຳນົດ index ໃໝ່ (ຊື່ "ຊ່ວງ N" ນັບຕາມລຳດັບ)
+  return rows.sort((a, b) => a.s - b.s).map((r, index) => ({ ...r, index }));
+};
+
 /**
  * HR ບັນທຶກ / ແກ້ໄຂ ການເຂົ້າວຽກຂອງ 1 ຄົນ 1 ມື້ (POST /attendance/save) — ລືມສະແກນ, ສະແກນບໍ່ໄດ້, ລາພັກ.
  * ເວລາທີ່ບໍ່ປ່ຽນ backend ຮັກສາເວລາສະແກນຈິງ ແລະ ພິກັດໄວ້
  */
-const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart, breakEnd, overnight = false, shiftName, onClose, onSaved }: {
+const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart, breakEnd, overnight = false, shiftName, blocks, onClose, onSaved }: {
   employee: AttendanceEmployee;
   date: string;
   record: AttendanceRecord | null;
@@ -33,6 +50,8 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
   overnight?: boolean;
   /** ຊື່ກະຂອງມື້ນັ້ນ (ສະແດງໃນຫົວຟອມ) */
   shiftName?: string | null;
+  /** ມື້ຫຼາຍຊ່ວງ (ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ) — ປ້ອນເວລາແຍກແຕ່ລະຊ່ວງ; null = 1 ຊ່ວງ */
+  blocks?: DayBlock[] | null;
   onClose: () => void;
   onSaved: () => void;
 }) => {
@@ -46,8 +65,29 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
   const [checkIn, setCheckIn] = useState<Date | null>(toTime(record?.check_in_time ?? (record && !half ? null : halfStart)));
   const [checkOut, setCheckOut] = useState<Date | null>(toTime(record?.check_out_time ?? (record && !half ? null : halfEnd)));
   const [note, setNote] = useState(record?.note ?? '');
+  // ມື້ລາເຄິ່ງມື້ ໃຊ້ແບບ 1 ຊ່ວງ (ເຄິ່ງທີ່ມາວຽກ) ຄືເກົ່າ
+  const multi = !!blocks && blocks.length > 1 && !half;
+  const [parts, setParts] = useState<PartRow[]>(() => (multi ? partRowsOf(blocks!, record) : []));
+  const setPart = (index: number, side: 'checkIn' | 'checkOut', value: Date | null) =>
+    setParts((list) => list.map((p) => (p.index === index ? { ...p, [side]: value } : p)));
+
+  const submitParts = async () => {
+    if (!parts.some((p) => p.checkIn)) return Notific.warning('attNeedCheckIn');
+    const ok = await runSave(() => postApi('/attendance/save', {
+      employee_id: employee._uuid,
+      work_date: date,
+      status,
+      parts: parts.map((p) => ({ s: p.s, e: p.e, extra: p.extra, check_in: toHHmm(p.checkIn), check_out: toHHmm(p.checkOut) })),
+      note,
+    }), setSaving);
+    if (ok) {
+      onSaved();
+      onClose();
+    }
+  };
 
   const submit = async () => {
+    if (multi && status === PRESENT) return submitParts();
     const inText = toHHmm(checkIn);
     const outText = toHHmm(checkOut);
     if (status === PRESENT) {
@@ -95,7 +135,29 @@ const AttendanceForm = ({ employee, date, record, workStart, workEnd, breakStart
             ]}
           />
         </FormSection>
-        {status === PRESENT && (
+        {status === PRESENT && multi && (
+          <FormSection title={t('attPartTimes')} note={<><i className="fa-solid fa-circle-info" /> {t('attPartTimesNote')}</>}>
+            <div className="is-wide att-part-rows">
+              {parts.map((p) => (
+                <div key={`${p.s}-${p.e}-${p.extra}`} className={`att-part-row${p.extra ? ' is-extra' : ''}`}>
+                  <span className="att-part-name">
+                    <b>{partName(parts, p.index, t)}</b>
+                    <small>{p.start}–{p.end}{p.end_next_day ? ' (+1)' : ''}</small>
+                  </span>
+                  <div className="rs-form-group">
+                    <label className="form-label">{t('attCheckIn')}</label>
+                    {picker(p.checkIn, (v) => setPart(p.index, 'checkIn', v), true)}
+                  </div>
+                  <div className="rs-form-group">
+                    <label className="form-label">{t('attCheckOut')}</label>
+                    {picker(p.checkOut, (v) => setPart(p.index, 'checkOut', v), true)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </FormSection>
+        )}
+        {status === PRESENT && !multi && (
           <FormSection title={t('attTimes')} note={<><i className="fa-solid fa-circle-info" /> {t('attTimesNote')}</>}>
             <div className="rs-form-group">
               <label className="form-label">{t('attCheckIn')}<span className="text-danger">*</span></label>

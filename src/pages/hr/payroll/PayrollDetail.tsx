@@ -207,6 +207,10 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       ...typedCols,
       { head: typedCols.length ? t('payAllowanceOther') : t('payAllowance'), value: (l) => l.allowance },
       { head: t('payShiftAllowance'), value: (l) => l.shift_allowance ?? 0 },
+      ...(lines.some((l) => Number(l.extra_shift_pay) > 0)
+        ? [{ head: t('payExtraShiftHours'), value: (l: PayrollLine) => Math.round(((l.extra_shift_minutes ?? 0) / 60) * 100) / 100 },
+          { head: t('payExtraShift'), value: (l: PayrollLine) => l.extra_shift_pay ?? 0 }]
+        : []),
       ...welfareCols,
       { head: t('otHours'), value: (l) => l.ot_hours },
       { head: t('payOvertime'), value: (l) => l.overtime },

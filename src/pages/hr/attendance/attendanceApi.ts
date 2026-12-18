@@ -77,6 +77,44 @@ export type AttendanceRecord = {
   in_branch_id?: number | null;
   out_branch_id?: number | null;
   shift_id?: number | null;
+  /** ມື້ທີ່ສະແກນຫຼາຍຊ່ວງ (ກະແບ່ງ 2 ຊ່ວງ / ກະເພີ່ມ) — null = 1 ຊ່ວງ; check_in / check_out ຂອງແຖວ = ສະຫຼຸບ */
+  parts?: DayPart[] | null;
+};
+
+/** 1 ຊ່ວງຂອງມື້ (ແຜນ) — s / e = ນາທີນັບແຕ່ 00:00 ຂອງມື້ເຮັດວຽກ (ຫຼັງທ່ຽງຄືນ ≥ 1440), extra = ກະເພີ່ມ (ຈ່າຍຕ່າງຫາກ) */
+export type DayBlock = {
+  index: number;
+  start: string;
+  end: string;
+  end_next_day: boolean;
+  s: number;
+  e: number;
+  minutes: number;
+  extra: boolean;
+  shift_id: number | null;
+  code: string | null;
+};
+
+/** 1 ຊ່ວງທີ່ບັນທຶກແລ້ວ — ເວລາເຂົ້າ-ອອກ ແລະ ຊ້າ / ກ່ອນ ຂອງຊ່ວງນັ້ນ */
+export type DayPart = DayBlock & {
+  check_in_time: string | null;
+  check_out_time: string | null;
+  check_out_next_day: boolean;
+  late_minutes: number;
+  early_minutes: number;
+  in_distance: number | null;
+  out_distance: number | null;
+  in_branch_id: number | null;
+  out_branch_id: number | null;
+};
+
+/** "ຊ່ວງ 2" / "ກະເພີ່ມ X" ຂອງຊ່ວງໃນລາຍການ — ກະປົກກະຕິ + ກະເພີ່ມ = "ກະຫຼັກ" (ຄືຂໍ້ຄວາມຂອງເຊີບເວີ ແລະ app) */
+export const partName = (list: Pick<DayBlock, 'extra' | 'code'>[], index: number, t: (key: string) => string) => {
+  const p = list[index];
+  if (!p) return '';
+  if (p.extra) return `${t('attExtraShift')}${p.code ? ` ${p.code}` : ''}`;
+  if (list.filter((x) => !x.extra).length === 1) return t('attMainShift');
+  return `${t('attPart')} ${list.slice(0, index + 1).filter((x) => !x.extra).length}`;
 };
 
 /** ລາເຄິ່ງມື້ (ຄຳຂໍລາພັກ half_day / ແຖວການເຂົ້າວຽກ half_leave): 1 ເຄິ່ງເຊົ້າ (ມາວຽກຕອນບ່າຍ), 2 ເຄິ່ງບ່າຍ (ມາວຽກຕອນເຊົ້າ) */
@@ -90,12 +128,16 @@ export type HalfRef = { half: number; paid: boolean; start: string; end: string 
 /** ເວລາຂອງມື້ນັ້ນຂອງຄົນ (ກະ / ສາຂາ / ບໍລິສັດ) */
 export type DayPlanRef = {
   workday: boolean;
-  shift: { _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string; overnight: boolean; allowance: number } | null;
+  shift: { _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string; overnight: boolean; allowance: number; split?: boolean } | null;
   work_start: string;
   work_end: string;
   break_start: string | null;
   break_end: string | null;
   overnight: boolean;
+  /** ກະເພີ່ມຂອງມື້ (ບໍ່ແມ່ນ OT — ຈ່າຍຕາມຊົ່ວໂມງ + ເງິນອຸດໜູນ) */
+  extra?: DayPlanRef['shift'];
+  /** ຊ່ວງທີ່ຕ້ອງສະແກນ (ຫຼາຍກວ່າ 1 = ສະແກນແຍກແຕ່ລະຊ່ວງ; 1 ຊ່ວງ = null) — api ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  blocks?: DayBlock[] | null;
 };
 
 /** ລາຍການກະ / ສາຂາ ທີ່ສົ່ງມາກັບໜ້າການເຂົ້າວຽກ (ບໍລິສັດບໍ່ເປີດ = ລາຍການວ່າງ) */
@@ -134,6 +176,10 @@ export type MonthStats = {
   /** ມື້ທີ່ມາວຽກໃນກະທີ່ມີເງິນອຸດໜູນ ແລະ ຍອດ (ກີບ) */
   shift_days?: number;
   shift_allowance?: number;
+  /** ກະເພີ່ມທີ່ເຮັດຄົບ (ເຂົ້າ-ອອກ) — ຈຳນວນ, ນາທີ ແລະ ເງິນອຸດໜູນຂອງກະເພີ່ມ */
+  extra_shifts?: number;
+  extra_minutes?: number;
+  extra_allowance?: number;
 };
 
 export type DayInfo = { date: string; workday: boolean; holiday: string | null };
@@ -156,7 +202,11 @@ export type DailyData = ScheduleLookups & {
 };
 
 /** halves = ລາເຄິ່ງມື້ຂອງແຕ່ລະມື້ (1 | 2, 0 = ບໍ່ແມ່ນ) — ສົ່ງສະເພາະຄົນທີ່ມີ */
-export type MonthlyRow = { employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[]; halves?: number[] };
+export type MonthlyRow = {
+  employee: AttendanceEmployee; stats: MonthStats; states: DayState[]; shift_ids?: (number | null)[]; halves?: number[];
+  /** ກະເພີ່ມຂອງແຕ່ລະມື້ (null = ບໍ່ມີ) */
+  extra_ids?: (number | null)[];
+};
 export type MonthlyData = ScheduleLookups & {
   period: string;
   /** ຮອບເງິນເດືອນຂອງເດືອນ (ວັນຕັດຮອບ) — ມື້ຫຼັງວັນຕັດຮອບຢູ່ເດືອນຖັດໄປ */
