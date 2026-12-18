@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Checkbox } from 'rsuite';
 import moment from 'moment';
 import { deleteApi, getApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
@@ -14,6 +15,8 @@ import { payAmount, usePayCurrency } from './payroll/payrollApi';
 import { CurrencyChip, sameCurrency } from './payroll/payCurrencyKit';
 import EmployeeForm from './EmployeeForm';
 import EmployeeDetail from './EmployeeDetail';
+import EmployeeImport from './import/EmployeeImport';
+import BulkEditModal from './import/BulkEditModal';
 import { useRequestedEmployeesTab, type ExpiringItem } from './hrPending';
 
 type StatusFilter = 'working' | 'resigned' | 'all' | 'expiring';
@@ -27,6 +30,7 @@ const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').
 
 /**
  * ພະນັກງານ — ລາຍການ (ກັ່ນຕາມພະແນກ / ສະຖານະ / ຄຳຄົ້ນ), ເພີ່ມ/ແກ້ໄຂ, ລາຍລະອຽດ + ເອກະສານ, Excel.
+ * ເພີ່ມໄດ້ 2 ທາງ: ຟອມທີລະຄົນ ຫຼື ນຳເຂົ້າຈາກ Excel (ຫຼາຍພັນຄົນ); ຕິກເລືອກຫຼາຍຄົນ → ຕັ້ງພະແນກ / ຕຳແໜ່ງ / ກະ… ພ້ອມກັນ.
  * ລຶບໄດ້ສະເພາະຄົນທີ່ບໍ່ມີບັນຊີຜູ້ໃຊ້ (ຄົນທີ່ອອກແລ້ວ ໃຫ້ຕັ້ງເປັນລາອອກແທນການລຶບ)
  */
 const EmployeePage = () => {
@@ -57,16 +61,44 @@ const EmployeePage = () => {
   const [department, setDepartment] = useState<number | null>(null);
   const [editing, setEditing] = useState<Employee | null | undefined>(undefined);
   const [viewing, setViewing] = useState<Employee | null>(null);
+  const [importing, setImporting] = useState(false);
+  /** ຄົນທີ່ຕິກເລືອກ (ຄ້າງໄວ້ເຖິງປ່ຽນຕົວກັ່ນ) — ແກ້ໄຂຫຼາຍຄົນພ້ອມກັນ */
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [onlySelected, setOnlySelected] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  /** ຫາກໍນຳເຂົ້າ N ຄົນ — ແຖບເລືອກບອກໃຫ້ຕັ້ງພະແນກ / ຕຳແໜ່ງ ຕໍ່ */
+  const [imported, setImported] = useState<number | null>(null);
 
   const departments = [...new Map(rows.filter((r) => r.department).map((r) => [r.department_id, r.department!])).values()]
     .sort((a, b) => a.depart_name.localeCompare(b.depart_name));
   const q = keyword.trim().toLowerCase();
+  // "ສະເພາະທີ່ເລືອກ" ແທນຕົວກັ່ນສະຖານະ / ພະແນກ (ຄຳຄົ້ນຍັງໃຊ້ໄດ້)
   const shown = rows.filter((r) =>
-    (status === 'all' || (status === 'expiring' ? expiryOf.has(r._uuid)
-      : status === 'working' ? Number(r.work_status) === WORKING : Number(r.work_status) === RESIGNED))
-    && (!department || r.department_id === department)
+    (onlySelected
+      ? selected.has(r._uuid)
+      : (status === 'all' || (status === 'expiring' ? expiryOf.has(r._uuid)
+        : status === 'working' ? Number(r.work_status) === WORKING : Number(r.work_status) === RESIGNED))
+        && (!department || r.department_id === department))
     && (!q || `${r.emp_code} ${fullName(r)} ${r.phone ?? ''} ${r.email ?? ''} ${r.position?.position_name ?? ''} ${r.bank_account_no ?? ''}`.toLowerCase().includes(q)));
   const working = rows.filter((r) => Number(r.work_status) === WORKING).length;
+  const selectedRows = rows.filter((r) => selected.has(r._uuid));
+  const shownPicked = shown.filter((r) => selected.has(r._uuid)).length;
+  const toggleOne = (id: number) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  const toggleShown = (on: boolean) => setSelected((prev) => {
+    const next = new Set(prev);
+    shown.forEach((r) => (on ? next.add(r._uuid) : next.delete(r._uuid)));
+    return next;
+  });
+  const clearSelection = () => {
+    setSelected(new Set());
+    setOnlySelected(false);
+    setImported(null);
+  };
 
   const remove = (row: Employee) =>
     Notific.confirm(`${t('hrEmployeeDeleteConfirm')} ${row.emp_code} ${fullName(row)}`, async () => {
@@ -134,7 +166,31 @@ const EmployeePage = () => {
         <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!shown.length}>
           <i className="fa-solid fa-file-excel" /> Excel
         </button>
+        {canCreate && (
+          <button type="button" className="acc-rp-btn emi-open" onClick={() => setImporting(true)}>
+            <i className="fa-solid fa-file-import" /> {t('impOpen')}
+          </button>
+        )}
       </SettingToolbar>
+
+      {selected.size > 0 && (
+        <div className={`emb-bar${imported ? ' is-imported' : ''}`}>
+          <span className="emb-bar-count">
+            <i className={`fa-solid ${imported ? 'fa-file-import' : 'fa-square-check'}`} />
+            <span>
+              <b>{t('bulkSelected').replace('{n}', String(selected.size))}</b>
+              {imported && <small>{t('bulkImportedHint').replace('{n}', String(imported))}</small>}
+            </span>
+          </span>
+          <label className="emb-bar-only">
+            <Checkbox checked={onlySelected} onChange={(_, on) => setOnlySelected(on)}>{t('bulkOnlySelected')}</Checkbox>
+          </label>
+          <button type="button" className="acc-rp-btn" onClick={clearSelection}><i className="fa-solid fa-xmark" /> {t('bulkClear')}</button>
+          <button type="button" className="acc-rp-btn is-primary" disabled={!canEdit} onClick={() => setBulkOpen(true)}>
+            <i className="fa-solid fa-users-gear" /> {t('bulkOpen')}
+          </button>
+        </div>
+      )}
 
       <ListState loading={loading && !rows.length} empty={!shown.length} icon="fa-id-card">
         <div className="acc-gl-group">
@@ -142,6 +198,12 @@ const EmployeePage = () => {
             <table className="acc-gl-table hr-table">
               <thead>
                 <tr>
+                  {canEdit && (
+                    <th className="emb-check">
+                      <Checkbox checked={!!shown.length && shownPicked === shown.length} indeterminate={shownPicked > 0 && shownPicked < shown.length}
+                        onChange={(_, on) => toggleShown(on)} title={t('bulkPickShown')} />
+                    </th>
+                  )}
                   <th>{t('hrEmployee')}</th>
                   <th>{t('hrDepartment')} / {t('hrPosition')}</th>
                   <th>{t('hrPhone')}</th>
@@ -154,7 +216,12 @@ const EmployeePage = () => {
               </thead>
               <tbody>
                 {shown.map((r) => (
-                  <tr key={r._uuid} className={`is-click${Number(r.work_status) === RESIGNED ? ' is-reversed' : ''}`} onClick={() => setViewing(r)}>
+                  <tr key={r._uuid} className={`is-click${Number(r.work_status) === RESIGNED ? ' is-reversed' : ''}${selected.has(r._uuid) ? ' is-picked' : ''}`} onClick={() => setViewing(r)}>
+                    {canEdit && (
+                      <td className="emb-check" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox checked={selected.has(r._uuid)} onChange={() => toggleOne(r._uuid)} />
+                      </td>
+                    )}
                     <td>
                       <span className="hr-person">
                         <HrAvatar url={r.profile_url} name={r.first_name} />
@@ -217,6 +284,19 @@ const EmployeePage = () => {
           }}
         />
       )}
+      {importing && (
+        <EmployeeImport onClose={() => setImporting(false)}
+          onImported={(done) => {
+            setImporting(false);
+            reload();
+            // ເລືອກຄົນທີ່ຫາກໍນຳເຂົ້າໄວ້ ແລະ ສະແດງສະເພາະພວກເຂົາ — ຕັ້ງພະແນກ / ຕຳແໜ່ງ… ຕໍ່ໄດ້ເລີຍ
+            setSelected(new Set(done.ids));
+            setOnlySelected(true);
+            setImported(done.created);
+          }}
+        />
+      )}
+      {bulkOpen && <BulkEditModal employees={selectedRows} onClose={() => setBulkOpen(false)} onSaved={reload} />}
       {viewing && (
         <EmployeeDetail key={viewing._uuid} employee={viewing} onClose={() => setViewing(null)} onChanged={reload}
           onOpenEmployee={(id) => {

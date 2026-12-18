@@ -18,6 +18,7 @@ export const useMenuBadges = () => {
     // ເງິນເດືອນ = ເບີກເງິນລໍຖ້າ HR ອະນຸມັດ (ການຈ່າຍເປັນວຽກຂອງບັນຊີ)
     if (id === 'payroll') return pending.advance;
     if (id === 'movements') return pending.movement ?? 0;
+    if (id === 'resignations') return pending.resign ?? 0;
     return 0;
   };
 };

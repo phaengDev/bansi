@@ -3,12 +3,10 @@ import { Form } from 'rsuite';
 import type { FormInstance } from 'rsuite';
 import { InputField } from '../../../utils/inputFields';
 import { createModel, requiredField } from '../../../utils/validate';
-import { deleteApi, formatNumber, postApi, putApi } from '../../../utils/configApi';
-import { getErrorMessage } from '../../../utils/useCRUD';
-import { Notific } from '../../../utils/Notification';
-import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
+import { formatNumber, postApi, putApi } from '../../../utils/configApi';
+import { canCreate, canEdit } from '../../../utils/localStorage';
 import { useLangField, useT } from '../../../context/LanguageContext';
-import { CardAction, FormSection, ListState, SettingModal, SettingToolbar, StatusPill } from './settingKit';
+import { FormSection, ListState, SettingModal, SettingToolbar, StatusPill } from './settingKit';
 import { runSave, useSettingList } from './settingApi';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
 import { currencySymbol } from '../ledger/currency';
@@ -178,17 +176,6 @@ const BankDirectoryPage = () => {
   const q = keyword.trim().toLowerCase();
   const shown = banks.filter((b) => !q || `${b.abbr ?? ''} ${b.name_la ?? ''} ${b.name_en ?? ''}`.toLowerCase().includes(q));
 
-  const remove = (bank: Bank) =>
-    Notific.confirm('bankDeleteConfirm', async () => {
-      try {
-        await deleteApi(`/bank/${btoa(String(bank._uuid))}`);
-        Notific.success('acsDeleted');
-        reload();
-      } catch (error) {
-        Notific.error(getErrorMessage(error));
-      }
-    });
-
   return (
     <div className="acs-page">
       <SettingToolbar
@@ -258,12 +245,7 @@ const BankDirectoryPage = () => {
                   )}
                 </div>
 
-                {/* ລຶບໄດ້ສະເພາະທະນາຄານທີ່ບໍ່ມີບັນຊີໃຊ້ */}
-                {!list.length && (
-                  <footer className="acs-card-foot">
-                    <CardAction text icon="fa-trash" label={t('delete')} tone="danger" disabled={!canDelete} onClick={() => remove(b)} />
-                  </footer>
-                )}
+                {/* ບໍ່ມີປຸ່ມລຶບ — ທະນາຄານໃຊ້ຮ່ວມກັນທຸກບໍລິສັດ (API ກໍປະຕິເສດ) */}
               </article>
             );
           })}

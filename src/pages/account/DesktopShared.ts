@@ -130,6 +130,7 @@ export type ShortcutId =
   | 'crmQuotes'
   | 'employees'
   | 'movements'
+  | 'resignations'
   | 'tasks'
   | 'hr'
   | 'attendance'
@@ -169,6 +170,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   budget: 'accountAppBudget',
   employees: 'accountAppEmployees',
   movements: 'accountAppMovements',
+  resignations: 'accountAppResignations',
   tasks: 'accountAppTasks',
   hr: 'accountAppHr',
   attendance: 'accountAppAttendance',
@@ -255,6 +257,7 @@ export const shortcuts: ReadonlyArray<{
   { id: 'crmQuotes', icon: 'fa-file-signature', tone: 'sky', path: '/crm/quotations', popup: true },
   { id: 'employees', icon: 'fa-id-card', tone: 'cyan', path: '/hr/employees', popup: true },
   { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },
+  { id: 'resignations', icon: 'fa-door-open', tone: 'coral', path: '/hr/resignations', popup: true },
   { id: 'tasks', icon: 'fa-list-check', tone: 'sky', path: '/hr/tasks', popup: true },
   { id: 'hr', icon: 'fa-users-gear', tone: 'violet', path: '/hr', popup: true },
   { id: 'attendance', icon: 'fa-user-clock', tone: 'sky', path: '/hr/attendance', popup: true },

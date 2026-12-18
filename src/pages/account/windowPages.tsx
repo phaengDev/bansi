@@ -36,6 +36,7 @@ const crmOverview = page(['crmOverview'], () => import('../crm/CrmOverview'));
 const crmQuotes = page(['crmQuotes'], () => import('../crm/QuotesWindow'));
 const employees = page(['employees'], () => import('../hr/EmployeePage'));
 const movements = page(['movements'], () => import('../hr/movement/MovementPage'));
+const resignations = page(['resignations'], () => import('../hr/resignation/ResignationPage'));
 const tasks = page(['tasks'], () => import('../hr/task/TaskPage'));
 const hr = page(['hr'], () => import('../hr/HrWindow'));
 const attendance = page(['attendance'], () => import('../hr/attendance/AttendanceWindow'));
@@ -68,6 +69,7 @@ const CrmOverview = lazy(crmOverview);
 const QuotesWindow = lazy(crmQuotes);
 const EmployeePage = lazy(employees);
 const MovementPage = lazy(movements);
+const ResignationPage = lazy(resignations);
 const TaskPage = lazy(tasks);
 const HrWindow = lazy(hr);
 const AttendanceWindow = lazy(attendance);
@@ -106,6 +108,7 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   crmQuotes: <AppPage showHeader={false}><QuotesWindow /></AppPage>,
   employees: <AppPage showHeader={false}><EmployeePage /></AppPage>,
   movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
+  resignations: <AppPage showHeader={false}><ResignationPage /></AppPage>,
   tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,
   hr: <HrWindow />,
   attendance: <AttendanceWindow />,

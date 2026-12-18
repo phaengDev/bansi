@@ -80,6 +80,7 @@ const MyPay = () => {
                   {groupOf(t('alTitle'), b.allowances)}
                   {groupOf(t('wfTitle'), b.welfare)}
                   {groupOf(extrasTitle(b, t), b.extras)}
+                  {groupOf(t('rsExitPay'), b.exit)}
                   <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>
                   {b.deductions.length > 0 && <li className="is-group">{t('payDeductions')}</li>}
                   {b.deductions.map((r) => lineOf(r, 'minus'))}

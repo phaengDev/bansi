@@ -117,7 +117,7 @@ export const AttachmentPicker = ({ file, existingName, onOpenExisting, onPick, o
   return (
     <div className="acc-jr-file-card">
       <span className="acc-jr-file-thumb">
-        {preview ? <img src={preview} alt="" /> : <i className={`fa-solid ${/\.pdf$/i.test(name) ? 'fa-file-pdf' : 'fa-file-image'}`} />}
+        {preview ? <img src={preview} alt="" /> : <i className={`fa-solid ${/\.pdf$/i.test(name) ? 'fa-file-pdf' : /\.(xlsx?|csv)$/i.test(name) ? 'fa-file-excel' : 'fa-file-image'}`} />}
       </span>
       <span className="acc-jr-file-name">
         <b>{name}</b>
@@ -282,7 +282,7 @@ export const MetaChip = ({ icon, children, tone }: { icon?: string; children: Re
  * ກອບຟອມ popup ມາດຕະຖານ — ຫົວ (ໄອຄອນ + ຫົວຂໍ້ + ຄຳແນະນຳ), ເນື້ອໃນ, ທ້າຍ (ຍົກເລີກ / ບັນທຶກ).
  * ເນື້ອໃນແບ່ງກຸ່ມດ້ວຍ <FormSection> ທີ່ເປັນຕາລາງ 2 ຖັນ
  */
-export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, keyboard = true }: {
+export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, keyboard = true, resultOnly }: {
   title: string;
   hint?: string;
   icon: string;
@@ -299,6 +299,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   submit?: { label: string; icon?: string; danger?: boolean; disabled?: boolean };
   /** false = Esc ບໍ່ປິດກ່ອງ — ຟອມຍາວທີ່ມີ dropdown (Esc ປິດ dropdown ແລ້ວປິດກ່ອງນຳ ຂໍ້ມູນທີ່ປ້ອນຫາຍ) */
   keyboard?: boolean;
+  /** ກ່ອງສະແດງຜົນ (ບັນທຶກແລ້ວ) — ມີແຕ່ປຸ່ມ submit (ເຊັ່ນ "ປິດ"), ບໍ່ມີ "ຍົກເລີກ" ແລະ ໝາຍເຫດ * */
+  resultOnly?: boolean;
 }) => {
   const t = useT();
   return (
@@ -316,8 +318,12 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
         <div className="acc-book-main">{children}</div>
       </Modal.Body>
       <Modal.Footer>
-        <span className="acc-book-footnote"><span className="text-danger">*</span> {t('requiredFieldsNote')}</span>
-        <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('cancel')}</Button>
+        {resultOnly ? <span className="acc-book-footnote" /> : (
+          <>
+            <span className="acc-book-footnote"><span className="text-danger">*</span> {t('requiredFieldsNote')}</span>
+            <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('cancel')}</Button>
+          </>
+        )}
         <Button appearance="primary" className={`acc-book-btn is-save${submit?.danger ? ' is-danger' : ''}`} loading={saving} disabled={submit?.disabled} onClick={onSubmit}>
           <i className={`fa-solid ${submit?.icon ?? 'fa-check'}`} /> {submit?.label ?? t('save')}
         </Button>

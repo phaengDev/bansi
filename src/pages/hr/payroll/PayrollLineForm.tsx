@@ -295,6 +295,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
   const b = breakdown({
     ...line, ...result, allowance_items: line.allowance_items, shift_allowance: result.shift_allowance ?? line.shift_allowance,
     extra_shift_pay: result.extra_shift_pay ?? line.extra_shift_pay,
+    severance_pay: result.severance_pay ?? line.severance_pay, leave_payout: result.leave_payout ?? line.leave_payout,
   }, { keepZero: true, otHours });
   const summaryRow = (r: PayRow, tone: '' | 'plus' | 'minus') => (
     <div key={r.key}>{row(<>{r.label}{r.sub && <small> · {r.sub}</small>}</>, Math.abs(r.amount), r.amount < 0 ? 'minus' : tone)}</div>
@@ -411,6 +412,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
           {summaryGroup(t('alTitle'), b.allowances)}
           {summaryGroup(t('wfTitle'), b.welfare)}
           {summaryGroup(extrasTitle(b, t), b.extras)}
+          {summaryGroup(t('rsExitPay'), b.exit)}
           {row(t('payGross'), result.gross, 'total')}
           {b.deductions.map((r) => summaryRow(r, 'minus'))}
           <div className={`pay-preview-net${result.net < 0 ? ' is-bad' : ''}`}>

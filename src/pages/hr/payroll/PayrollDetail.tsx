@@ -167,7 +167,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   /** ຖັນ "ເງິນເພີ່ມ": ແຕ່ລະລາຍການທີ່ໄດ້ (ເງິນອຸດໜູນ, ສະຫວັດດີການ, OT, ໂບນັດ) — ຊີ້ເມົາເບິ່ງ */
   const additionsOf = (l: PayrollLine) => {
     const b = breakdown(l);
-    return [...b.allowances, ...b.welfare, ...b.extras];
+    return [...b.allowances, ...b.welfare, ...b.extras, ...b.exit];
   };
   const additionsCount = (l: PayrollLine) => additionsOf(l).length;
   const additionsTitle = (l: PayrollLine) =>
@@ -215,6 +215,12 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       { head: t('otHours'), value: (l) => l.ot_hours },
       { head: t('payOvertime'), value: (l) => l.overtime },
       { head: t('payBonus'), value: (l) => l.bonus },
+      // ຄົນທີ່ອອກໃນຮອບ — ສະເພາະເມື່ອມີ
+      ...(lines.some((l) => Number(l.severance_pay) > 0 || Number(l.leave_payout) > 0)
+        ? [{ head: t('rsSeverance'), value: (l: PayrollLine) => l.severance_pay ?? 0 },
+          { head: t('rsLeavePayoutDays'), value: (l: PayrollLine) => l.leave_payout_days ?? 0 },
+          { head: t('rsLeavePayout'), value: (l: PayrollLine) => l.leave_payout ?? 0 }]
+        : []),
       { head: t('payGross'), value: (l) => l.gross },
       { head: t('paySsoEmployee'), value: (l) => l.sso_employee },
       { head: t('paySsoEmployer'), value: (l) => l.sso_employer },

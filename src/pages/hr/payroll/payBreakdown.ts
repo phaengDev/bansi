@@ -21,6 +21,7 @@ export type PayRow = {
  * - allowances: ເງິນອຸດໜູນແຕ່ລະປະເພດ, ເງິນອຸດໜູນອື່ນ (HR ປ້ອນ), ເງິນອຸດໜູນກະ
  * - welfare: ສະຫວັດດີການແຕ່ລະລາຍການ
  * - extras: ຄ່າລ່ວງເວລາ, ກະເພີ່ມ (ເຮັດ 2 ກະໃນມື້ດຽວ — ບໍ່ແມ່ນ OT), ໂບນັດ
+ * - exit: ຄົນທີ່ອອກໃນຮອບນີ້ — ເງິນຊົດເຊີຍ, ຈ່າຍຄືນມື້ລາພັກທີ່ເຫຼືອ
  * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກເງິນເບີກ
  * - employer: ປກສ ທີ່ບໍລິສັດຈ່າຍໃຫ້ (ບໍ່ຫັກຈາກພະນັກງານ)
  */
@@ -29,6 +30,7 @@ export type PayBreakdown = {
   allowances: PayRow[];
   welfare: PayRow[];
   extras: PayRow[];
+  exit: PayRow[];
   deductions: PayRow[];
   employer: PayRow[];
 };
@@ -40,6 +42,7 @@ export type BreakdownLine = Pick<PayrollLine,
   | 'advance_deduction' | 'advance_balance'
 > & Partial<Pick<PayrollLine,
   'allowance_items' | 'shift_allowance' | 'shift_days' | 'salary_segments' | 'extra_shifts' | 'extra_shift_minutes' | 'extra_shift_pay'
+  | 'severance_pay' | 'leave_payout' | 'leave_payout_days'
 >>;
 
 export type BreakdownOptions = {
@@ -49,7 +52,7 @@ export type BreakdownOptions = {
   otHours?: number | null;
 };
 
-export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extras];
+export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extras, ...b.exit];
 
 /** ຫົວຂໍ້ກຸ່ມ extras — ມີກະເພີ່ມ = "ລ່ວງເວລາ, ກະເພີ່ມ ແລະ ໂບນັດ" */
 export const extrasTitle = (b: PayBreakdown, t: (key: string) => string) =>
@@ -121,6 +124,11 @@ export const usePayBreakdown = (cur?: PayCurrency | null) => {
         }]),
         ...keep([{ key: 'bonus', label: t('payBonus'), amount: line.bonus }], keepZero),
       ],
+      // ອອກວຽກໃນຮອບນີ້ — ສະແດງສະເພາະເມື່ອມີ (ຈຳນວນແກ້ໄດ້ຢູ່ ການລາອອກ, ບໍ່ແມ່ນໃນໃບເງິນເດືອນ)
+      exit: keep([
+        { key: 'severance', label: t('rsSeverance'), amount: line.severance_pay ?? 0 },
+        { key: 'leave_payout', label: t('rsLeavePayout'), sub: line.leave_payout_days ? days(line.leave_payout_days) : undefined, amount: line.leave_payout ?? 0 },
+      ]),
       deductions: keep([
         { key: 'sso', label: t('paySsoEmployee'), amount: line.sso_employee },
         { key: 'tax', label: t('payTax'), amount: line.tax },

@@ -80,6 +80,7 @@ export const Payslip = forwardRef<HTMLDivElement, { payroll: SlipPayroll; line: 
             {group(t('alTitle'), b.allowances)}
             {group(t('wfTitle'), b.welfare)}
             {b.extras.length > 0 && group(extrasTitle(b, t), b.extras)}
+            {b.exit.length > 0 && group(t('rsExitPay'), b.exit)}
             <div className="pay-slip-row is-total"><span>{t('payGross')}</span><b>{fx.amount(line.gross)}</b></div>
           </div>
           <div>

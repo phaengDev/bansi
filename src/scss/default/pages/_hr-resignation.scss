@@ -1,0 +1,117 @@
+// ===== HR: ການລາອອກ / ເລີກຈ້າງ (pages/hr/resignation) — ບັດ / ປ້າຍ ໃຊ້ .mv-* ຂອງໜ້າການເຄື່ອນໄຫວ; prefix rsn- (rs- ເປັນຂອງ rsuite) =====
+
+// ບໍລິສັດເປັນຝ່າຍເລີກຈ້າງ = ສີແດງອ່ອນ, ລາອອກເອງ / ໝົດສັນຍາ = ສີເທົາຟ້າ
+.rsn-kind {
+  color: #44596b;
+  background: #edf2f6;
+
+  &.is-company { color: #b4303a; background: #fdecee; }
+}
+
+.rsn-lastday {
+  em {
+    margin-top: 2px;
+    color: #7b8a97;
+    font-size: 11px;
+    font-style: normal;
+    i { margin-right: 3px; }
+  }
+
+  b i { color: #d9534f; }
+}
+
+// ສະຫຼຸບເງິນຕອນອອກໃນບັດ: ຊື່ · ຈຳນວນ · ວິທີຄິດ — ຕາຕະລາງດຽວ (li = contents) ຊື່ກວ້າງເທົ່າກັນ, ຈຳນວນຢູ່ຖັນດຽວກັນ
+.rsn-settle {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 5px 10px;
+
+  li { display: contents; }
+  b.is-money { color: #0e7a52; }
+  b.is-none { color: #9aa7b3; font-weight: 600; }
+  small { color: #9aa7b3; font-size: 11.5px; }
+}
+
+// ---- ຟອມ: ກ່ອງການຄິດ ----
+.rsn-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #f7f9fb;
+  border: 1px solid #e6edf3;
+  border-radius: 12px;
+
+  .rs-form-group,
+  .rs-form-group:not(:last-child) { margin-bottom: 0; }
+}
+
+.rsn-calc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  > span { display: flex; flex-direction: column; gap: 2px; }
+  small { color: #7b8a97; font-size: 11.5px; font-weight: 600; }
+  b { color: #0e7a52; font-size: 18px; font-weight: 800; }
+  b.is-zero { color: #9aa7b3; }
+}
+
+.rsn-manual {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5b6f80;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rsn-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: #14314d;
+  font-size: 13.5px;
+  font-weight: 700;
+
+  > span { display: inline-flex; flex-direction: column; }
+  > span small { color: #7b8a97; font-size: 10.5px; font-weight: 500; }
+  > i { color: #9aa7b3; font-style: normal; }
+  .is-none { flex-direction: row; gap: 6px; color: #7b8a97; font-size: 12.5px; font-weight: 500; }
+}
+
+.rsn-since { color: #7b8a97; font-size: 11.5px; }
+
+// ---- ຕັ້ງຄ່າ: % ຕາມເຫດຜົນ ----
+// ຊ່ອງນອກ <Form> (ບໍ່ມີ .rs-form-vertical) — label ເທິງ, ຊ່ອງ, ຄຳອະທິບາຍລຸ່ມ
+.rsn-field { display: flex; flex-direction: column; gap: 2px; }
+
+.rsn-rates {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.rsn-rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 110px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #f7f9fb;
+  border-radius: 10px;
+
+  &.is-paid { background: #eef8f3; }
+  small { color: #7b8a97; font-size: 11.5px; text-align: right; }
+}
+
+.rsn-rates-note { margin: 0; i { margin-right: 4px; } }
+
+@media (max-width: 720px) {
+  .rsn-settle { grid-template-columns: max-content minmax(0, 1fr); small { display: none; } }
+  .rsn-rate { grid-template-columns: minmax(0, 1fr) 100px; small { display: none; } }
+}

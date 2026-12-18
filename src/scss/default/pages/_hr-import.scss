@@ -1,0 +1,255 @@
+// ===== HR: ນຳເຂົ້າພະນັກງານຈາກ Excel (emi-) + ແກ້ໄຂຫຼາຍຄົນພ້ອມກັນ (emb-) — pages/hr/import; prefix ບໍ່ແມ່ນ rs- (ຂອງ rsuite) =====
+
+// ---- ຂັ້ນ 1: ບັດແບບຟອມ ----
+.emi-template {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: #f4fbf7;
+  border: 1px solid #d3eee0;
+  border-radius: 12px;
+}
+
+.emi-template-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  color: #fff;
+  font-size: 20px;
+  background: #1d7044;
+  border-radius: 10px;
+}
+
+.emi-template-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  b { color: #14314d; font-size: 14px; }
+  small { color: #44596b; font-size: 12px; line-height: 1.45; }
+  small.is-muted { color: #7b8a97; }
+  small i { margin-right: 4px; }
+}
+
+.emi-template-btn { flex: 0 0 auto; }
+
+// ---- ຂັ້ນ 2 ----
+.emi-file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.emi-dept-note {
+  color: #7b8a97;
+  font-size: 12px;
+  line-height: 1.45;
+
+  i { margin-right: 4px; }
+}
+
+// ---- ຂັ້ນ 3: ຜົນກວດ ----
+.emi-wait {
+  margin: 0;
+  color: #44596b;
+  font-size: 13px;
+
+  i { margin-right: 6px; color: #0b8a6a; }
+  &.is-idle, &.is-idle i { color: #9aa7b3; }
+}
+
+.emi-alert {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 10px;
+
+  i { margin-right: 6px; }
+  &.is-good { color: #0e6b47; background: #e8f6ee; }
+  &.is-bad { color: #a3262f; background: #fdecee; }
+  &.is-info { color: #1d5f93; background: #eaf3fb; }
+}
+
+.emi-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.emi-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: #f7f9fb;
+  border: 1px solid #e6edf3;
+  border-radius: 12px;
+
+  b { color: #14314d; font-size: 22px; font-weight: 800; line-height: 1.1; }
+  small { color: #7b8a97; font-size: 12px; font-weight: 600; }
+  &.is-good b { color: #0e7a52; }
+  &.is-bad { background: #fff6f6; border-color: #f6d2d5; }
+  &.is-bad b { color: #c4343a; }
+  &.is-plan b { color: #1d7fc4; }
+}
+
+.emi-errors {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #f0d6d9;
+  border-radius: 12px;
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background: #fff6f6;
+    border-bottom: 1px solid #f0d6d9;
+
+    > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    b { color: #a3262f; font-size: 13.5px; }
+    small { color: #7b8a97; font-size: 12px; line-height: 1.4; }
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    position: sticky;
+    top: 0;
+    padding: 7px 10px;
+    color: #7b8a97;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: left;
+    background: #fafbfc;
+    border-bottom: 1px solid #e6edf3;
+  }
+  td { padding: 7px 10px; color: #14314d; vertical-align: top; border-bottom: 1px solid #f1f4f7; }
+  td.is-num { width: 56px; color: #7b8a97; font-variant-numeric: tabular-nums; }
+  td ul { margin: 0; padding: 0; list-style: none; }
+  td li { color: #a3262f; }
+  td li + li { margin-top: 2px; }
+}
+
+.emi-errors-scroll { max-height: 280px; overflow: auto; }
+
+.emi-more {
+  padding: 8px 12px;
+  color: #7b8a97;
+  font-size: 12px;
+  background: #fafbfc;
+}
+
+// ---- ລາຍການພະນັກງານ: ຕິກເລືອກ + ແຖບເລືອກ ----
+.hr-table {
+  th.emb-check, td.emb-check { width: 36px; padding-right: 0; }
+  tr.is-picked > td { background: #f1faf5; }
+}
+
+.emb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f4fbf7;
+  border: 1px solid #cfe9db;
+  border-radius: 12px;
+
+  &.is-imported { background: #eef6fd; border-color: #cfe2f3; }
+  .acc-rp-btn.is-primary { color: #fff; background: #0b8a6a; border-color: #0b8a6a; }
+  .acc-rp-btn.is-primary:disabled { opacity: 0.5; }
+}
+
+.emb-bar-count {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+
+  > i { color: #0b8a6a; font-size: 18px; }
+  > span { display: flex; flex-direction: column; gap: 1px; }
+  b { color: #14314d; font-size: 13.5px; }
+  small { color: #44596b; font-size: 12px; }
+}
+
+.emb-bar.is-imported .emb-bar-count > i { color: #1d7fc4; }
+
+.emb-bar-only {
+  .rs-checkbox-checker { min-height: 0; padding-top: 0; padding-bottom: 0; }
+  font-size: 12.5px;
+}
+
+// ---- ກ່ອງແກ້ໄຂຫຼາຍຄົນ ----
+.emb-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.emb-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 12px;
+  color: #14314d;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #dfe6ed;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+
+  i { flex: 0 0 18px; color: #7b8a97; text-align: center; }
+  &:hover:not(:disabled) { border-color: #9fd6c0; }
+  &.is-active { color: #0b6b53; background: #effaf5; border-color: #0b8a6a; box-shadow: 0 0 0 3px rgba(11, 138, 106, 0.12); }
+  &.is-active i { color: #0b8a6a; }
+  &.is-locked { color: #9aa7b3; background: #f7f9fb; cursor: not-allowed; }
+}
+
+.emb-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 132px;
+  overflow: auto;
+
+  .acs-chip.is-more { font-weight: 700; }
+}
+
+.emb-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emb-skipped {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid #e6edf3;
+  border-radius: 12px;
+
+  li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-bottom: 1px solid #f1f4f7; }
+  li:last-child { border-bottom: 0; }
+  b { color: #14314d; font-size: 13px; }
+  small { color: #a3262f; font-size: 12px; }
+}
+
+@media (max-width: 640px) {
+  .emi-template { flex-wrap: wrap; }
+  .emi-template-btn { width: 100%; }
+}

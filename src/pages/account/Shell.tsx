@@ -152,6 +152,7 @@ const AccountShell: React.FC = () => {
   const crmQuotesWindow = usePopupWindow();
   const employeesWindow = usePopupWindow();
   const movementsWindow = usePopupWindow();
+  const resignationsWindow = usePopupWindow();
   const tasksWindow = usePopupWindow();
   const hrWindow = usePopupWindow();
   const attendanceWindow = usePopupWindow();
@@ -189,6 +190,7 @@ const AccountShell: React.FC = () => {
     crmQuotes: crmQuotesWindow,
     employees: employeesWindow,
     movements: movementsWindow,
+    resignations: resignationsWindow,
     tasks: tasksWindow,
     hr: hrWindow,
     attendance: attendanceWindow,

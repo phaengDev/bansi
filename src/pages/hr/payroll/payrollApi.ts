@@ -87,6 +87,13 @@ export type PayrollLine = {
   extra_shift_minutes?: number;
   extra_shift_allowance?: number;
   extra_shift_pay?: number;
+  /**
+   * ລາອອກໃນຮອບນີ້ (ການລາອອກທີ່ອະນຸມັດແລ້ວ): ເງິນຊົດເຊີຍ, ມື້ລາພັກທີ່ຈ່າຍຄືນ ແລະ ເງິນ (ຄ່າແຮງຕໍ່ມື້ × ມື້) — api ລຸ້ນເກົ່າ = ບໍ່ມີ
+   */
+  severance_pay?: number;
+  leave_payout_days?: number;
+  leave_payout?: number;
+  resignation_id?: number | null;
   /** ເງິນອຸດໜູນຕາມປະເພດ (ຕຳແໜ່ງ / ລາຍຄົນ — ຄິດເອງ) + ລາຍການ; allowance = ເງິນອຸດໜູນອື່ນທີ່ປ້ອນເອງ */
   allowance_auto?: number;
   /** ເງິນອຸດໜູນຕາມປະເພດ (type_id) + ສະຫວັດດີການ (welfare_id, type_id 0 — ມີຊື່ name_la / name_en / name_cn) */
@@ -223,6 +230,7 @@ export const LATE_LEAVE = 2;
 /** ຜົນຈາກ POST /payroll/line/preview/:id */
 export type LineResult = Pick<PayrollLine,
   'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'allowance_auto' | 'overtime' | 'shift_allowance' | 'extra_shift_pay' | 'bonus' | 'gross'
+  | 'severance_pay' | 'leave_payout'
   | 'sso_base' | 'sso_employee' | 'sso_employer' | 'taxable' | 'tax' | 'other_deduction' | 'advance_due' | 'advance_balance' | 'advance_deduction' | 'net'>;
 
 /**
@@ -264,10 +272,13 @@ export const payFormatter = (cur?: Pick<PayCurrency, 'decimals'> | null) => (val
 export const accountText = (a?: PayrollAccount | null) =>
   a ? [a.banks?.abbr, a.acountName, a.acount_number].filter(Boolean).join(' · ') : '';
 
-/** ເງິນເພີ່ມຂອງ 1 ຄົນ (ເງິນອຸດໜູນ + ລ່ວງເວລາ + ເງິນອຸດໜູນກະ + ກະເພີ່ມ + ໂບນັດ) — ຖັນ "ເພີ່ມ" ຂອງໃບເງິນເດືອນ ແລະ ເງິນເດືອນຂອງຂ້ອຍ */
-export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'bonus' | 'shift_allowance' | 'allowance_auto' | 'extra_shift_pay'>) =>
+/**
+ * ເງິນເພີ່ມຂອງ 1 ຄົນ (ເງິນອຸດໜູນ + ລ່ວງເວລາ + ເງິນອຸດໜູນກະ + ກະເພີ່ມ + ໂບນັດ + ເງິນຊົດເຊີຍ / ມື້ລາຈ່າຍຄືນ ຂອງຄົນທີ່ອອກ)
+ * — ຖັນ "ເພີ່ມ" ຂອງໃບເງິນເດືອນ ແລະ ເງິນເດືອນຂອງຂ້ອຍ
+ */
+export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'bonus' | 'shift_allowance' | 'allowance_auto' | 'extra_shift_pay' | 'severance_pay' | 'leave_payout'>) =>
   (Number(l.allowance) || 0) + (Number(l.allowance_auto) || 0) + (Number(l.overtime) || 0) + (Number(l.shift_allowance) || 0)
-  + (Number(l.extra_shift_pay) || 0) + (Number(l.bonus) || 0);
+  + (Number(l.extra_shift_pay) || 0) + (Number(l.bonus) || 0) + (Number(l.severance_pay) || 0) + (Number(l.leave_payout) || 0);
 
 /** "01–15/11 ₭ 3,000,000 · 16–30/11 ₭ 3,600,000" — ເງິນເດືອນປ່ຽນກາງເດືອນ */
 export const segmentsText = (segments: { from: string; to: string; salary: number }[] | null | undefined, cur?: PayCurrency | null) =>
