@@ -1,0 +1,891 @@
+// ===== HR: ການປະເມີນຜົນງານ (pages/hr/appraisal, me/MyAppraisals) — prefix apr- (rs- ເປັນຂອງ rsuite);
+// ປ້າຍສະຖານະໃຊ້ .mv-status ຂອງໜ້າການເຄື່ອນໄຫວ =====
+
+$apr-ink: #14314d;
+$apr-muted: #7b8a97;
+$apr-line: #e3eaf0;
+$apr-accent: #5b3fc4;
+$apr-gold: #b7791f;
+
+// ---- ເກຣດ A–E ----
+@mixin apr-grade-tones {
+  &.is-a { color: #0e7a52; background: #e3f7ee; border-color: #bfe8d4; }
+  &.is-b { color: #1d6fb8; background: #e6f1fb; border-color: #c6ddf3; }
+  &.is-c { color: #5b3fc4; background: #efeafe; border-color: #d9cffb; }
+  &.is-d { color: #9a5b00; background: #fff4dc; border-color: #f5d79b; }
+  &.is-e { color: #c4343a; background: #fdecec; border-color: #f5c6c8; }
+  &.is-none { color: #9aa7b3; background: #f1f4f7; border-color: #e3eaf0; }
+}
+
+.apr-grade {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  line-height: 1;
+  @include apr-grade-tones;
+
+  b { font-weight: 800; }
+  small { margin-top: 3px; font-size: 10.5px; font-weight: 700; opacity: 0.8; }
+
+  &.is-sm { width: 26px; height: 26px; border-radius: 8px; b { font-size: 13px; } }
+  &.is-md { width: 46px; height: 46px; b { font-size: 19px; } }
+  &.is-lg { width: 64px; height: 64px; border-radius: 16px; b { font-size: 26px; } }
+}
+
+// ---- ໜ້າຕ່າງ: ຊ້າຍ = ຮອບ, ຂວາ = ຄົນໃນຮອບ ----
+.apr-page {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.apr-rounds {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #f6f8fa;
+  border: 1px solid $apr-line;
+  border-radius: 14px;
+}
+
+.apr-rounds-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  > b { color: $apr-ink; font-size: 14px; font-weight: 800; }
+  > span { display: inline-flex; gap: 6px; }
+  .acc-rp-btn,
+  .acc-class-add { height: 32px; padding: 0 10px; font-size: 12.5px; }
+}
+
+.apr-rounds-empty { margin: 8px 0; color: $apr-muted; font-size: 12.5px; text-align: center; }
+
+.apr-round-list {
+  display: flex;
+  max-height: calc(100vh - 260px);
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.apr-round {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  color: $apr-ink;
+  text-align: start;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 11px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover { border-color: #cdbff7; }
+  &.is-active { border-color: $apr-accent; box-shadow: 0 0 0 3px rgba(91, 63, 196, 0.12); }
+  &.is-closed { background: #fbfcfd; }
+  > small { color: $apr-muted; font-size: 11.5px; }
+}
+
+.apr-round-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  b { overflow: hidden; font-size: 13.5px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  em { flex: none; color: $apr-muted; font-size: 11px; font-style: normal; }
+}
+
+.apr-progress {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  background: #edf1f5;
+  border-radius: 5px;
+
+  > span { display: block; height: 100%; background: linear-gradient(90deg, #22b07d, #0e9460); border-radius: 5px; }
+}
+
+.apr-round-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: $apr-muted;
+  font-size: 11.5px;
+
+  .is-submitted { color: #1d7fc4; font-weight: 700; }
+  .is-overdue { color: #c4343a; font-weight: 700; }
+  i { margin-right: 2px; font-size: 10px; }
+}
+
+.apr-main { display: flex; min-width: 0; flex-direction: column; gap: 14px; }
+
+.apr-start {
+  padding: 48px 24px;
+  background: #fbfcfd;
+  border: 1px dashed #d5dee6;
+  border-radius: 14px;
+
+  > i { color: $apr-gold !important; }
+  p { color: $apr-ink; font-size: 16px; font-weight: 700; }
+  small { display: block; max-width: 520px; margin: -4px auto 16px; color: $apr-muted; font-size: 13px; line-height: 1.6; }
+  // ປຸ່ມໃນກ່ອງວ່າງ — ໄອຄອນຂະໜາດປົກກະຕິ (ບໍ່ເອົາຂະໜາດຂອງໄອຄອນໃຫຍ່ດ້ານເທິງ)
+  .acc-class-add { display: inline-flex; height: 38px; padding: 0 18px; i { font-size: inherit; opacity: 1; } }
+}
+
+.apr-main-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: $apr-ink;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  p { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; color: #5b6f80; font-size: 12.5px; }
+  p i { margin-right: 4px; color: #9aa7b3; }
+}
+
+.apr-main-note {
+  max-width: 720px;
+  margin-top: 6px !important;
+  color: #44596b !important;
+  font-style: italic;
+}
+
+// ສະຖານະເປັນຂັ້ນ: ລໍຫົວໜ້າ → ລໍ HR → ຢືນຢັນ, ທາງຂວາ = ຈຳນວນຕາມເກຣດ
+.apr-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 14px;
+}
+
+.apr-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  > i { color: #c5d0da; font-size: 11px; }
+}
+
+.apr-flow-step {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+
+  b { font-size: 20px; font-weight: 800; }
+  span { font-size: 12px; font-weight: 600; }
+  &.is-waiting { color: #a8620a; background: #fff8e8; }
+  &.is-submitted { color: #1d7fc4; background: #eef6fc; }
+  &.is-confirmed { color: #0e9460; background: #ecf9f3; }
+}
+
+.apr-grades { display: flex; gap: 6px; }
+
+.apr-grade-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  @include apr-grade-tones;
+
+  b {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.75);
+    border-radius: 7px;
+    font-size: 12px;
+  }
+
+  em { font-size: 14px; font-style: normal; font-weight: 800; }
+}
+
+.apr-page .acs-toolbar .acc-type-segment em,
+.apr-team .acc-type-segment em { margin-left: 4px; font-style: normal; opacity: 0.7; }
+
+// ---- ຕາຕະລາງຄົນ ----
+.apr-table {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 14px;
+  transition: opacity 0.2s ease;
+
+  &.is-refreshing { opacity: 0.55; }
+}
+
+.apr-tr {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(170px, 1fr) 96px 28px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  color: $apr-ink;
+  text-align: start;
+  background: #fff;
+  border: 0;
+  border-bottom: 1px solid #eef2f6;
+  border-left: 3px solid transparent;
+
+  &:last-child { border-bottom: 0; }
+  &:not(.is-head):hover { background: #f8f6ff; }
+  &.is-s1 { border-left-color: #f2b33d; }
+  &.is-s2 { border-left-color: #1d7fc4; }
+  &.is-s3 { border-left-color: #0e9460; }
+
+  &.is-head {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    color: $apr-muted;
+    background: #f6f8fa;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  &.is-team { grid-template-columns: minmax(220px, 1.6fr) minmax(170px, 1fr) 96px auto; }
+  .hr-person { min-width: 0; }
+  .hr-person b { overflow: hidden; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.apr-reviewer {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  em { color: $apr-accent; font-size: 12px; font-style: normal; font-weight: 700; }
+}
+
+.apr-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  .apr-ai-dot { color: $apr-accent; }
+  .apr-return-dot { color: #c4343a; }
+  .apr-ack-dot { color: #0e9460; }
+}
+
+.apr-score-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  > b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+}
+
+.apr-open { color: #b4c0cb; text-align: end; }
+
+// ---- ແຜ່ນປະເມີນ (modal) ----
+.rs-modal.acc-book-modal.acs-modal.apr-sheet {
+  --rs-modal-size: 1180px;
+  --book-accent: #5b3fc4;
+  --book-accent-dark: #4630a3;
+
+  .rs-modal-body { overflow: hidden; }
+  .rs-modal-footer { flex-wrap: wrap; gap: 8px; }
+  .rs-modal-footer .acc-book-btn { margin: 0; }
+}
+
+.acc-book-modal-head.apr-sheet-head {
+  > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+  > .mv-status:last-child { flex-direction: row; margin-left: auto; }
+}
+
+// 2 ຖັນເລື່ອນແຍກກັນ — ຕົວເລກຢູ່ຊ້າຍໃຫ້ເຫັນສະເໝີ ຕອນໃຫ້ຄະແນນທາງຂວາ
+.apr-sheet-body {
+  display: grid;
+  height: calc(100vh - 230px);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+
+  > div { min-height: 0; overflow-y: auto; }
+}
+
+.apr-sheet-data {
+  padding: 18px 20px;
+  background: #f6f8fa;
+  border-right: 1px solid $apr-line;
+}
+
+.apr-sheet-assess { display: flex; min-width: 0; flex-direction: column; gap: 14px; padding: 18px 20px; }
+
+.apr-col-title {
+  margin: 0 0 10px;
+  color: #3d5266;
+  font-size: 13px;
+  font-weight: 800;
+
+  i { margin-right: 6px; color: #9aa7b3; }
+}
+
+// ---- ຕົວເລກຈາກລະບົບ ----
+.apr-metrics { display: flex; flex-direction: column; gap: 12px; }
+
+.apr-period {
+  margin: 0;
+  color: #5b6f80;
+  font-size: 12.5px;
+
+  i { margin-right: 4px; }
+  em { color: #a8620a; font-style: normal; }
+}
+
+.apr-section {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 12px;
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: $apr-ink;
+    font-size: 13px;
+    font-weight: 800;
+
+    i { margin-right: 6px; color: $apr-accent; }
+    small { color: $apr-muted; font-size: 11.5px; font-weight: 600; }
+  }
+}
+
+.apr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.apr-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  background: #f7f9fb;
+  border-radius: 9px;
+
+  b { color: $apr-ink; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  b small { color: $apr-muted; font-size: 10.5px; font-weight: 600; }
+  span { color: $apr-muted; font-size: 11px; line-height: 1.25; }
+
+  &.is-good b { color: #0e7a52; }
+  &.is-warn b { color: #a8620a; }
+  &.is-bad { background: #fdf1f1; b { color: #c4343a; } }
+  &.is-muted b { color: #5b6f80; }
+}
+
+.apr-none { margin: 0; color: $apr-muted; font-size: 12.5px; i { margin-right: 4px; } }
+
+.apr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px dashed #edf1f5;
+    font-size: 12.5px;
+  }
+
+  small { color: $apr-muted; font-size: 11.5px; white-space: nowrap; }
+}
+
+.apr-row-title {
+  overflow: hidden;
+  color: #2b4257;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  i { margin-left: 5px; color: $apr-gold; font-size: 10px; }
+}
+
+.apr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i { font-size: 9.5px; }
+  &.is-good { color: #0e7a52; background: #e3f7ee; }
+  &.is-warn { color: #9a5b00; background: #fff4dc; }
+  &.is-bad { color: #c4343a; background: #fdecec; }
+  &.is-muted { color: #5b6f80; background: #eef2f6; }
+}
+
+.apr-more {
+  margin-top: 6px;
+  padding: 0;
+  color: $apr-accent;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.apr-previous {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #5b6f80;
+  font-size: 12.5px;
+
+  b { color: $apr-ink; }
+}
+
+// ---- ບົດວິເຄາະ AI ----
+.apr-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(135deg, #f6f3ff 0%, #f1f7ff 100%);
+  border: 1px solid #dcd3fb;
+  border-radius: 14px;
+  transition: opacity 0.2s ease;
+
+  &.is-busy .apr-ai-summary,
+  &.is-busy .apr-ai-grid { opacity: 0.5; }
+
+  > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  > header small { color: $apr-muted; font-size: 11.5px; }
+  > header .acc-rp-btn { height: 32px; margin-left: auto; padding: 0 12px; }
+}
+
+.apr-ai-title {
+  color: $apr-accent;
+  font-size: 13.5px;
+  font-weight: 800;
+
+  i { margin-right: 6px; }
+}
+
+.apr-ai-wait { margin: 0; color: #5b6f80; font-size: 12.5px; line-height: 1.6; i { margin-right: 6px; } }
+.apr-ai-summary { margin: 0; color: $apr-ink; font-size: 13.5px; line-height: 1.7; }
+
+.apr-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.apr-ai-list {
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 10px;
+
+  > b { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 800; }
+  > b i { margin-right: 4px; }
+  ul { margin: 0; padding-left: 16px; color: #2b4257; font-size: 12.5px; line-height: 1.6; }
+
+  &.is-good > b { color: #0e7a52; }
+  &.is-warn > b { color: #a8620a; }
+  &.is-info > b { color: #1d6fb8; }
+}
+
+.apr-ai-note { margin: 0; color: #5b6f80; font-size: 12px; i { margin-right: 4px; } }
+.apr-ai-disclaimer { color: #8a7fb5; font-size: 11px; i { margin-right: 4px; } }
+
+// ---- ໃຫ້ຄະແນນ ----
+.apr-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  > header .apr-col-title { margin: 0; }
+  > header .acc-rp-btn { height: 30px; padding: 0 10px; font-size: 12px; }
+}
+
+.apr-score {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 12px;
+
+  &.is-scored { border-color: #d9cffb; }
+}
+
+.apr-score-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+
+  > em { flex: none; padding: 2px 8px; color: $apr-accent; background: #efeafe; border-radius: 8px; font-size: 12px; font-style: normal; font-weight: 800; }
+}
+
+.apr-score-name {
+  display: flex;
+  min-width: 0;
+  gap: 10px;
+
+  > i { width: 18px; margin-top: 2px; color: $apr-accent; text-align: center; }
+  > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+  b { color: $apr-ink; font-size: 13.5px; font-weight: 700; }
+  small { color: $apr-muted; font-size: 11.5px; line-height: 1.45; }
+}
+
+.apr-score-pick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+
+  button {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 6px 4px;
+    color: #3d5266;
+    background: #f7f9fb;
+    border: 1px solid #e3eaf0;
+    border-radius: 9px;
+    transition: all 0.15s ease;
+
+    b { font-size: 15px; font-weight: 800; }
+    small { overflow: hidden; max-width: 100%; color: $apr-muted; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; }
+
+    &:hover:not(:disabled) { border-color: #b9a9f3; }
+    &:disabled { cursor: default; }
+    &:disabled:not(.is-on) { opacity: 0.55; }
+
+    &.is-on {
+      color: #fff;
+      background: $apr-accent;
+      border-color: $apr-accent;
+      box-shadow: 0 4px 10px rgba(91, 63, 196, 0.25);
+
+      small { color: rgba(255, 255, 255, 0.85); }
+    }
+  }
+}
+
+.apr-score-hints { display: flex; flex-wrap: wrap; gap: 6px; &:empty { display: none; } }
+
+.apr-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+
+  b { font-weight: 800; }
+  i { font-size: 10px; }
+  &:disabled { cursor: default; opacity: 0.65; }
+  &.is-data { color: #0e7a52; background: #ecf9f3; border-color: #c9ecdb; }
+  &.is-ai { color: $apr-accent; background: #f3efff; border-color: #ddd3fb; }
+  &.is-none { color: $apr-muted; background: #f3f6f9; }
+}
+
+.apr-score-reason {
+  margin: 0;
+  color: #44596b;
+  font-size: 12px;
+  line-height: 1.55;
+
+  &.is-note { color: #2b4257; i { margin-right: 4px; color: #9aa7b3; } }
+}
+
+.apr-score-note.rs-input { font-size: 12.5px; }
+
+.apr-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  label { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+  label > span { color: #3d5266; font-size: 13px; font-weight: 700; }
+}
+
+.apr-comment-text {
+  margin: 0;
+  padding: 9px 12px;
+  color: #2b4257;
+  background: #f7f9fb;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.apr-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+
+  > span { display: flex; flex-direction: column; gap: 2px; }
+  b { color: $apr-ink; font-size: 16px; font-weight: 800; }
+  small { color: $apr-muted; font-size: 12px; }
+}
+
+// ---- ຟອມເປີດຮອບ ----
+.apr-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.apr-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: #3d5266;
+  background: #fff;
+  border: 1px solid #d5dee6;
+  border-radius: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+
+  &:hover { border-color: #b9a9f3; }
+  &.is-on { color: $apr-accent; background: #f3efff; border-color: #b9a9f3; }
+}
+
+.apr-criteria-preview {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid $apr-line;
+  border-radius: 12px;
+
+  li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #eef2f6;
+
+    > i { color: $apr-accent; text-align: center; }
+    > span { display: flex; flex-direction: column; }
+    b { color: $apr-ink; font-size: 13px; font-weight: 600; }
+    small { color: $apr-muted; font-size: 11.5px; }
+    em { color: $apr-accent; font-size: 13px; font-style: normal; font-weight: 800; }
+  }
+
+  li.is-total {
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-bottom: 0;
+    background: #f6f8fa;
+    border-radius: 0 0 12px 12px;
+
+    b { font-weight: 800; }
+    em { color: #0e7a52; }
+  }
+
+  li.is-total.is-bad em { color: #c4343a; }
+}
+
+// ---- ເກນຂອງບໍລິສັດ ----
+.rs-modal.acc-book-modal.acs-modal.apr-criteria-modal { --rs-modal-size: 900px; }
+
+.apr-criteria { display: flex; flex-direction: column; gap: 8px; }
+
+.apr-criterion {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid $apr-line;
+  border-radius: 12px;
+
+  &.is-off { background: #fafbfc; opacity: 0.7; }
+}
+
+.apr-criterion-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: $apr-accent;
+  background: #f3efff;
+  border-radius: 10px;
+}
+
+.apr-criterion-main { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+
+.apr-criterion-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 110px;
+  gap: 8px;
+
+  .rs-input { font-weight: 600; }
+}
+
+.apr-weight .rs-input { font-weight: 800; text-align: end; }
+.apr-criterion-kind { color: $apr-muted; font-size: 11.5px; }
+
+.apr-criterion-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.apr-criterion-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  color: $apr-accent;
+  background: #faf8ff;
+  border: 1px dashed #cdbff7;
+  border-radius: 12px;
+  font-weight: 700;
+
+  &:hover:not(:disabled) { background: #f3efff; }
+  &:disabled { opacity: 0.5; }
+}
+
+.apr-weight-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px;
+
+  b { font-size: 13.5px; font-weight: 800; }
+  small { font-size: 12px; }
+  &.is-ok b { color: #0e7a52; }
+  &.is-bad b,
+  &.is-bad small { color: #c4343a; }
+}
+
+.apr-weight-track {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  background: #edf1f5;
+  border-radius: 6px;
+
+  span { height: 100%; border-right: 2px solid #fff; }
+  span:nth-child(5n + 1) { background: #7c62e0; }
+  span:nth-child(5n + 2) { background: #2f9bd8; }
+  span:nth-child(5n + 3) { background: #22b07d; }
+  span:nth-child(5n + 4) { background: #f0a43a; }
+  span:nth-child(5n) { background: #e46b8a; }
+}
+
+.apr-grade-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+
+  > span:first-child { margin-right: 4px; color: #3d5266; font-size: 12.5px; font-weight: 700; }
+}
+
+.apr-grade-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 11.5px;
+  @include apr-grade-tones;
+
+  b { font-weight: 800; }
+}
+
+// ---- ຫົວໜ້າ: ປະເມີນລູກທີມ ----
+.apr-team { display: flex; flex-direction: column; gap: 16px; }
+
+.apr-team-round {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+
+    > span { display: flex; flex-direction: column; margin-right: auto; }
+    b { color: $apr-ink; font-size: 15px; font-weight: 800; }
+    small { color: $apr-muted; font-size: 12px; }
+    em { color: #5b6f80; font-size: 12px; font-style: normal; font-weight: 600; }
+    em.is-late { color: #c4343a; }
+    em i { margin-right: 4px; }
+  }
+
+  .apr-open .acc-rp-btn { height: 30px; padding: 0 12px; font-size: 12px; }
+}
+
+@media (max-width: 991.98px) {
+  .apr-page { grid-template-columns: 1fr; }
+  .apr-rounds { position: static; }
+  .apr-round-list { max-height: 260px; }
+  .rs-modal.acc-book-modal.acs-modal.apr-sheet .rs-modal-body { max-height: calc(100vh - 220px); overflow-y: auto; }
+  .apr-sheet-body { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; > div { overflow: visible; } }
+  .apr-sheet-data { border-right: 0; border-bottom: 1px solid $apr-line; }
+}
+
+@media (max-width: 767.98px) {
+  .apr-tr,
+  .apr-tr.is-team { grid-template-columns: minmax(0, 1fr) auto; }
+  .apr-tr .apr-reviewer,
+  .apr-tr.is-head > span:nth-child(n + 2) { display: none; }
+  .apr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .apr-criterion-line { grid-template-columns: 1fr; }
+}

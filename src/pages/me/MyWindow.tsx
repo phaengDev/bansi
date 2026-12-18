@@ -17,13 +17,14 @@ import MyWorkPlans from './MyWorkPlans';
 import MyNotes from './MyNotes';
 import MyApprovals from './MyApprovals';
 import MyTeam from './MyTeam';
+import MyAppraisals from './MyAppraisals';
 import MyNotifications from './MyNotifications';
 import { canApprove, pendingApprovals, unreadNotifications, useMyInbox } from './meInbox';
 import { clearMyPageRequest, hasPage, openMyPage, useMyPageRequest } from './meNav';
 import type { MyIntent, MyOpen } from './meApi';
 
-/** ແຖບຂອງໂມດູນມອບໝາຍວຽກ */
-const TASK_RAILS = ['tasks', 'assigned'];
+/** ແຖບຂອງໂມດູນ HR (ມອບໝາຍວຽກ, ປະເມີນລູກທີມ) */
+const TASK_RAILS = ['tasks', 'assigned', 'appraisals'];
 
 /**
  * ໜ້າຕ່າງຂອງເມນູຂອງຂ້ອຍ (ການເຮັດວຽກ / ເງິນເດືອນ …) — ສຳລັບຜູ້ໃຊ້ທີ່ຜູກກັບພະນັກງານ: ໃຊ້ຂໍ້ມູນ ແລະ ຄຳຮ້ອງຂອງຕົນເອງຜ່ານຄອມ
@@ -91,6 +92,7 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     notes: () => <MyNotes />,
     approvals: () => <MyApprovals intent={intentOf('approvals')} onIntentDone={done} />,
     team: () => <MyTeam />,
+    appraisals: () => <MyAppraisals />,
     notifications: () => <MyNotifications onOpen={open} />,
   };
 

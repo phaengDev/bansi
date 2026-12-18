@@ -1,0 +1,330 @@
+import { useEffect, useState } from 'react';
+import { CheckPicker, Loader } from 'rsuite';
+import moment from 'moment';
+import { deleteApi, getApi, postApi, putApi } from '../../../utils/configApi';
+import { getErrorMessage } from '../../../utils/useCRUD';
+import { Notific } from '../../../utils/Notification';
+import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
+import { useT } from '../../../context/LanguageContext';
+import { useEmployees } from '../../../utils/selectOption';
+import { SearchBox, SettingModal } from '../../account/setting/settingKit';
+import { refreshHrPending } from '../hrPending';
+import { employeeLabel } from '../hrKit';
+import { AP_CONFIRMED, AP_SUBMITTED, AP_WAITING, GRADES, ROUND_CLOSED, ROUND_OPEN, day, personName, rangeText, type AppraisalRow, type Criterion, type Round } from './appraisalApi';
+import { AppraisalStatus, GradeBadge, PersonCell } from './appraisalKit';
+import AppraisalSheet from './AppraisalSheet';
+import RoundForm from './RoundForm';
+import CriteriaModal from './CriteriaModal';
+
+type RoundDetail = Round & { people: AppraisalRow[] };
+type Tab = 'all' | 'waiting' | 'submitted' | 'confirmed';
+const TABS: { key: Tab; label: string; match: (r: AppraisalRow) => boolean }[] = [
+  { key: 'all', label: 'all', match: () => true },
+  { key: 'waiting', label: 'aprWaitingScore', match: (r) => r.status === AP_WAITING },
+  { key: 'submitted', label: 'aprStatusSubmitted', match: (r) => r.status === AP_SUBMITTED },
+  { key: 'confirmed', label: 'aprStatusConfirmed', match: (r) => r.status === AP_CONFIRMED },
+];
+
+/** ເພີ່ມຄົນເຂົ້າຮອບທີ່ເປີດຢູ່ (ຄົນທີ່ມີແລ້ວບໍ່ຂຶ້ນ) */
+const AddPeopleModal = ({ round, onClose, onDone }: { round: RoundDetail; onClose: () => void; onDone: () => void }) => {
+  const t = useT();
+  const employees = useEmployees();
+  const [ids, setIds] = useState<number[]>([]);
+  const [saving, setSaving] = useState(false);
+  const inRound = new Set(round.people.map((p) => p.employee?._uuid));
+  const options = employees.filter((e) => !inRound.has(e._uuid)).map((e) => ({ value: e._uuid, label: e.label, employee: e }));
+  const submit = async () => {
+    if (!ids.length) return Notific.warning(t('aprPickPeople'));
+    try {
+      setSaving(true);
+      const res = await postApi(`/appraisal/round/${btoa(String(round._uuid))}/people`, { employee_ids: ids });
+      Notific.success(res.data.message ?? 'saveSuccessDone');
+      onDone();
+      onClose();
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <SettingModal title={t('aprAddPeople')} hint={round.name} icon="fa-user-plus" saving={saving} onClose={onClose} onSubmit={submit} compact
+      submit={{ label: t('aprAddPeople'), icon: 'fa-user-plus', disabled: !ids.length }}
+    >
+      <div className="rs-form-group">
+        <label className="form-label">{t('aprScopePeople')}</label>
+        <CheckPicker block data={options} value={ids} onChange={setIds} placeholder={t('select')} renderOption={employeeLabel} countable placement="autoVerticalStart" />
+      </div>
+    </SettingModal>
+  );
+};
+
+/** ບັດຮອບໃນແຖບຊ້າຍ — ຄວາມຄືບໜ້າ = ຢືນຢັນແລ້ວ / ທັງໝົດ */
+const RoundItem = ({ round, active, onClick }: { round: Round; active: boolean; onClick: () => void }) => {
+  const t = useT();
+  const c = round.counts;
+  const pct = c.total ? Math.round((c.confirmed / c.total) * 100) : 0;
+  const overdue = round.status === ROUND_OPEN && !!round.due_date && round.due_date < moment().format('YYYY-MM-DD') && c.confirmed < c.total;
+  return (
+    <button type="button" className={`apr-round${active ? ' is-active' : ''}${round.status === ROUND_CLOSED ? ' is-closed' : ''}`} onClick={onClick}>
+      <span className="apr-round-name">
+        <b>{round.name}</b>
+        {round.status === ROUND_CLOSED && <em><i className="fa-solid fa-lock" /> {t('aprClosed')}</em>}
+      </span>
+      <small>{rangeText(round.start_date, round.end_date)}</small>
+      <span className="apr-progress"><span style={{ width: `${pct}%` }} /></span>
+      <span className="apr-round-meta">
+        <span>{c.confirmed}/{c.total} {t('aprConfirmedShort')}</span>
+        {c.submitted > 0 && <span className="is-submitted"><i className="fa-solid fa-paper-plane" /> {c.submitted}</span>}
+        {overdue && <span className="is-overdue"><i className="fa-solid fa-clock" /> {t('aprOverdue')}</span>}
+      </span>
+    </button>
+  );
+};
+
+/**
+ * ການປະເມີນຜົນງານ (ໜ້າຕ່າງຂອງຕົນເອງເທິງ desktop) — ຊ້າຍ: ຮອບປະເມີນ (ເປີດຮອບໃໝ່, ເກນ); ຂວາ: ຄົນໃນຮອບ + ສະຖານະ + ຄະແນນ.
+ * ກົດຄົນ = ແຜ່ນປະເມີນ (ຕົວເລກຈາກລະບົບ, AI ວິເຄາະ, ຄະແນນ, ຢືນຢັນ / ສົ່ງຄືນ)
+ */
+const AppraisalPage = () => {
+  const t = useT();
+  const [rounds, setRounds] = useState<Round[] | null>(null);
+  const [criteria, setCriteria] = useState<Criterion[]>([]);
+  const [aiOn, setAiOn] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [detail, setDetail] = useState<RoundDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [tab, setTab] = useState<Tab>('all');
+  const [keyword, setKeyword] = useState('');
+  const [opening, setOpening] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [editingCriteria, setEditingCriteria] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  const loadRounds = async (pick?: number) => {
+    try {
+      const res = await getApi('/appraisal/round');
+      const list: Round[] = res.data.data;
+      setRounds(list);
+      setAiOn(!!res.data.ai);
+      setSelected((cur) => pick ?? (cur && list.some((r) => r._uuid === cur) ? cur : list[0]?._uuid ?? null));
+    } catch (error) {
+      setRounds([]);
+      Notific.error(getErrorMessage(error));
+    }
+  };
+  const loadCriteria = async () => {
+    try {
+      const res = await getApi('/appraisal/criteria');
+      setCriteria(res.data.data);
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+    }
+  };
+  const loadDetail = async (id = selected) => {
+    if (!id) return setDetail(null);
+    try {
+      setLoadingDetail(true);
+      const res = await getApi(`/appraisal/round/${btoa(String(id))}`);
+      setDetail(res.data.data);
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRounds();
+    loadCriteria();
+  }, []);
+  useEffect(() => {
+    loadDetail(selected);
+  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changed = () => {
+    loadDetail();
+    loadRounds();
+    refreshHrPending();
+  };
+
+  const setRoundStatus = (round: RoundDetail, status: number) =>
+    Notific.confirm(t(status === ROUND_CLOSED ? 'aprCloseConfirm' : 'aprReopenConfirm'), async () => {
+      try {
+        await putApi(`/appraisal/round/${btoa(String(round._uuid))}`, { status });
+        Notific.success('saveSuccessDone');
+        changed();
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+  const removeRound = (round: RoundDetail) =>
+    Notific.confirm(`${t('aprDeleteConfirm')} ${round.name}`, async () => {
+      try {
+        await deleteApi(`/appraisal/round/${btoa(String(round._uuid))}`);
+        Notific.success('acsDeleted');
+        setSelected(null);
+        loadRounds();
+        refreshHrPending();
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+
+  const people = detail?.people ?? [];
+  const q = keyword.trim().toLowerCase();
+  const current = TABS.find((x) => x.key === tab)!;
+  const shown = people.filter((r) => current.match(r)
+    && (!q || `${r.employee?.emp_code ?? ''} ${personName(r.employee)} ${r.employee?.department ?? ''} ${personName(r.reviewer)}`.toLowerCase().includes(q)));
+  const grades = GRADES.map((g) => ({ ...g, count: people.filter((p) => p.status === AP_CONFIRMED && p.grade === g.grade).length }));
+  const confirmedCount = people.filter((p) => p.status === AP_CONFIRMED).length;
+
+  if (!rounds) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
+
+  return (
+    <div className="acs-page apr-page">
+      <aside className="apr-rounds">
+        <div className="apr-rounds-head">
+          <b>{t('aprRounds')}</b>
+          <span>
+            <button type="button" className="acc-rp-btn" title={t('aprCriteriaTitle')} onClick={() => setEditingCriteria(true)}>
+              <i className="fa-solid fa-sliders" /> {t('aprCriteriaShort')}
+            </button>
+            <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
+              <i className="fa-solid fa-plus" /> {t('aprNewRoundShort')}
+            </button>
+          </span>
+        </div>
+        {!rounds.length ? (
+          <p className="apr-rounds-empty">{t('aprNoRounds')}</p>
+        ) : (
+          <div className="apr-round-list">
+            {rounds.map((r) => <RoundItem key={r._uuid} round={r} active={r._uuid === selected} onClick={() => setSelected(r._uuid)} />)}
+          </div>
+        )}
+      </aside>
+
+      <section className="apr-main">
+        {!rounds.length ? (
+          <div className="acc-class-empty apr-start">
+            <i className="fa-solid fa-ranking-star" />
+            <p>{t('aprStartTitle')}</p>
+            <small>{t('aprStartHint')}</small>
+            <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
+              <i className="fa-solid fa-plus" /> {t('aprNewRound')}
+            </button>
+          </div>
+        ) : !detail ? (
+          <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
+        ) : (
+          <>
+            <header className="apr-main-head">
+              <div>
+                <h3>
+                  {detail.name}
+                  {detail.status === ROUND_CLOSED && <span className="mv-status is-cancelled"><i className="fa-solid fa-lock" /> {t('aprClosed')}</span>}
+                </h3>
+                <p>
+                  <span><i className="fa-regular fa-calendar" /> {rangeText(detail.start_date, detail.end_date)}</span>
+                  {detail.due_date && <span><i className="fa-regular fa-flag" /> {t('aprDueDate')} {day(detail.due_date)}</span>}
+                  <span><i className="fa-solid fa-list-ol" /> {detail.criteria.length} {t('aprCriteriaCount')}</span>
+                </p>
+                {detail.note && <p className="apr-main-note">{detail.note}</p>}
+              </div>
+              <span className="mv-actions">
+                {detail.status === ROUND_OPEN && (
+                  <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAdding(true)}>
+                    <i className="fa-solid fa-user-plus" /> {t('aprAddPeople')}
+                  </button>
+                )}
+                <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setRoundStatus(detail, detail.status === ROUND_OPEN ? ROUND_CLOSED : ROUND_OPEN)}>
+                  <i className={`fa-solid ${detail.status === ROUND_OPEN ? 'fa-lock' : 'fa-lock-open'}`} /> {t(detail.status === ROUND_OPEN ? 'aprCloseRound' : 'aprReopenRound')}
+                </button>
+                {!confirmedCount && (
+                  <button type="button" className="acc-rp-btn is-danger" disabled={!canDelete} onClick={() => removeRound(detail)}>
+                    <i className="fa-solid fa-trash-can" /> {t('delete')}
+                  </button>
+                )}
+              </span>
+            </header>
+
+            <div className="apr-summary">
+              <div className="apr-flow">
+                <div className="apr-flow-step is-waiting"><b>{detail.counts.waiting}</b><span>{t('aprWaitingScore')}</span></div>
+                <i className="fa-solid fa-chevron-right" />
+                <div className="apr-flow-step is-submitted"><b>{detail.counts.submitted}</b><span>{t('aprStatusSubmitted')}</span></div>
+                <i className="fa-solid fa-chevron-right" />
+                <div className="apr-flow-step is-confirmed"><b>{detail.counts.confirmed}</b><span>{t('aprStatusConfirmed')}</span></div>
+              </div>
+              <div className="apr-grades">
+                {grades.map((g) => (
+                  <span key={g.grade} className={`apr-grade-count is-${g.grade.toLowerCase()}`} title={t(g.label)}>
+                    <b>{g.grade}</b><em>{g.count}</em>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="acs-toolbar">
+              <div className="acc-type-segment" role="tablist">
+                {TABS.map((x) => (
+                  <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} className={tab === x.key ? 'is-active' : ''} onClick={() => setTab(x.key)}>
+                    {t(x.label)} <em>{people.filter(x.match).length}</em>
+                  </button>
+                ))}
+              </div>
+              <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
+            </div>
+
+            {!shown.length ? (
+              <div className="acc-class-empty"><i className="fa-solid fa-user-check" /><p>{t('noData')}</p></div>
+            ) : (
+              <div className={`apr-table${loadingDetail ? ' is-refreshing' : ''}`} role="table">
+                <div className="apr-tr is-head" role="row">
+                  <span>{t('hrEmployee')}</span>
+                  <span>{t('aprReviewer')}</span>
+                  <span>{t('status')}</span>
+                  <span>{t('aprScoreCol')}</span>
+                  <span />
+                </div>
+                {shown.map((r) => (
+                  <button key={r._uuid} type="button" className={`apr-tr is-s${r.status}`} role="row" onClick={() => setOpening(r._uuid)}>
+                    <PersonCell person={r.employee} />
+                    <span className="apr-reviewer">
+                      {r.reviewer ? personName(r.reviewer) : <em><i className="fa-solid fa-user-tie" /> {t('aprByHr')}</em>}
+                    </span>
+                    <span className="apr-state">
+                      <AppraisalStatus status={r.status} byHr={!r.reviewer} />
+                      {r.analyzed && <i className="fa-solid fa-wand-magic-sparkles apr-ai-dot" title={t('aprAnalyzed')} />}
+                      {r.return_note && r.status === AP_WAITING && <i className="fa-solid fa-rotate-left apr-return-dot" title={r.return_note} />}
+                      {r.acknowledged_at && <i className="fa-solid fa-check-double apr-ack-dot" title={t('aprAcknowledged')} />}
+                    </span>
+                    <span className="apr-score-cell">
+                      <GradeBadge grade={r.grade} size="sm" />
+                      <b>{r.total ?? '—'}</b>
+                    </span>
+                    <span className="apr-open"><i className="fa-solid fa-chevron-right" /></span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {opening && <AppraisalSheet id={opening} mode="hr" aiOn={aiOn} onClose={() => setOpening(null)} onChanged={changed} />}
+      {creating && (
+        <RoundForm criteria={criteria} onClose={() => setCreating(false)} onEditCriteria={() => setEditingCriteria(true)}
+          onSaved={(round) => {
+            loadRounds(round._uuid);
+            refreshHrPending();
+          }}
+        />
+      )}
+      {editingCriteria && <CriteriaModal criteria={criteria} onClose={() => setEditingCriteria(false)} onSaved={setCriteria} />}
+      {adding && detail && <AddPeopleModal round={detail} onClose={() => setAdding(false)} onDone={changed} />}
+    </div>
+  );
+};
+
+export default AppraisalPage;

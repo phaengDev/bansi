@@ -19,6 +19,7 @@ export const useMenuBadges = () => {
     if (id === 'payroll') return pending.advance;
     if (id === 'movements') return pending.movement ?? 0;
     if (id === 'resignations') return pending.resign ?? 0;
+    if (id === 'appraisals') return pending.appraisal ?? 0;
     return 0;
   };
 };

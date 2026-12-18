@@ -347,7 +347,10 @@ export const MY_TEAM_MENU: SidebarPopupGroup[] = [
   },
   {
     group: 'myGroupTeam',
-    items: [{ key: 'team', icon: 'fa-solid fa-people-group', label: 'myTeamPage' }],
+    items: [
+      { key: 'team', icon: 'fa-solid fa-people-group', label: 'myTeamPage' },
+      { key: 'appraisals', icon: 'fa-solid fa-ranking-star', label: 'aprTeamPage' },
+    ],
   },
 ];
 
