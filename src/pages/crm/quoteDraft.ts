@@ -1,14 +1,15 @@
 import moment from 'moment';
 import type { Quote } from './crmApi';
 
-/** ຄ່າໃນແຜງຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ເອກະສານ, ມູນຄ່າ, ທີມ) — ເນື້ອໃນຢູ່ໃນ Excel */
+/** ຄ່າໃນແຜງຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ເອກະສານ, ມູນຄ່າ, ທີມ) */
 export type QuoteDraft = {
   partnerId: number | null;
   contactName: string;
   contactPhone: string;
   contactEmail: string;
   title: string;
-  docType: number;
+  /** ປະເພດເອກະສານ — null = ອັນທຳອິດຂອງບໍລິສັດ (api ເລືອກໃຫ້) */
+  docTypeId: number | null;
   quoteDate: Date;
   validUntil: Date | null;
   total: number | null;
@@ -19,6 +20,10 @@ export type QuoteDraft = {
   teamId: number | null | undefined;
   followerIds: number[];
   note: string;
+  /** ໂປຣເຈັກ — null = ໂປຣເຈັກທົ່ວໄປ (api ເລືອກໃຫ້) */
+  projectId: number | null;
+  /** ຂັ້ນຮ່າງຂອງໃບໃໝ່ (ໂປຣເຈັກມີຫຼາຍຂັ້ນຮ່າງໄດ້) — ບໍ່ບອກ = ຂັ້ນທຳອິດ */
+  stageId?: number | null;
 };
 
 export const draftOf = (quote?: Quote | null): QuoteDraft => ({
@@ -27,7 +32,7 @@ export const draftOf = (quote?: Quote | null): QuoteDraft => ({
   contactPhone: quote?.contact_phone ?? '',
   contactEmail: quote?.contact_email ?? '',
   title: quote?.title ?? '',
-  docType: quote?.doc_type ?? 1,
+  docTypeId: quote?.doc_type_id ?? null,
   quoteDate: quote ? moment(quote.quote_date).toDate() : new Date(),
   validUntil: quote ? (quote.valid_until ? moment(quote.valid_until).toDate() : null) : moment().add(30, 'days').toDate(),
   total: quote ? Number(quote.total) || null : null,
@@ -36,6 +41,7 @@ export const draftOf = (quote?: Quote | null): QuoteDraft => ({
   teamId: quote ? quote.team_id : undefined,
   followerIds: quote?.followers.map((f) => f.employee_id) ?? [],
   note: quote?.note ?? '',
+  projectId: quote?.project_id ?? null,
 });
 
 const toDay = (d: Date) => moment(d).format('YYYY-MM-DD');
@@ -51,7 +57,7 @@ export const payloadOf = (d: QuoteDraft, myEmployeeId: number | null) => {
     contact_phone: d.contactPhone.trim() || null,
     contact_email: d.contactEmail.trim() || null,
     title: d.title.trim(),
-    doc_type: d.docType,
+    ...(d.docTypeId ? { doc_type_id: d.docTypeId } : {}),
     quote_date: toDay(d.quoteDate),
     valid_until: d.validUntil ? toDay(d.validUntil) : null,
     total: Number(d.total) || 0,
@@ -61,5 +67,7 @@ export const payloadOf = (d: QuoteDraft, myEmployeeId: number | null) => {
     ...(d.teamId === undefined ? {} : { team_id: d.teamId }),
     follower_ids: d.followerIds.filter((id) => id !== ownerId),
     note: d.note.trim() || null,
+    ...(d.projectId ? { project_id: d.projectId } : {}),
+    ...(d.stageId ? { stage_id: d.stageId } : {}),
   };
 };

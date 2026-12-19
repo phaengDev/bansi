@@ -71,6 +71,8 @@ export type Partner = {
   receivable_account_id?: number | null;
   payable_account_id?: number | null;
   description?: string | null;
+  /** ລິ້ງເຕັມຂອງໂລໂກ້ (null = ບໍ່ມີ) */
+  logo_url?: string | null;
   status: number;
   ar_open: number;
   ar_overdue: number;

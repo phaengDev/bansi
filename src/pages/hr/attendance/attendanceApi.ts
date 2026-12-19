@@ -399,6 +399,8 @@ export const usePostData = <T,>(path: string, body: Record<string, unknown> | nu
 export const useGetData = <T,>(path: string, params: Record<string, unknown> | null = {}) => {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(false);
+  /** ໂຫຼດຄັ້ງຫຼ້າສຸດບໍ່ສຳເລັດ (server ປິດ / ເນັດຂາດ) — data ຍັງເປັນຂອງເກົ່າ ຫຼື null */
+  const [failed, setFailed] = useState(false);
   const key = params ? JSON.stringify(params) : null;
 
   const reload = useCallback(async () => {
@@ -407,8 +409,10 @@ export const useGetData = <T,>(path: string, params: Record<string, unknown> | n
       setLoading(true);
       const res = await getApi(path, { params: JSON.parse(key) });
       setData(res.data);
+      setFailed(false);
     } catch (error) {
       console.error(error);
+      setFailed(true);
       Notific.error(getErrorMessage(error));
     } finally {
       setLoading(false);
@@ -419,7 +423,7 @@ export const useGetData = <T,>(path: string, params: Record<string, unknown> | n
     reload();
   }, [reload]);
 
-  return { data, loading, reload };
+  return { data, loading, failed, reload };
 };
 
 /** ນາທີ → "1 ຊມ 05 ນທ" / "25 ນທ" */

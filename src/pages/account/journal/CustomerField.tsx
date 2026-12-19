@@ -4,10 +4,11 @@ import { formatNumber } from '../../../utils/configApi';
 import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { AP, AR, usePartners, type Partner } from '../arap/arapApi';
-import { PartnerForm } from '../arap/PartnerPage';
+import { PartnerForm } from '../arap/PartnerForm';
+import PartnerLogo from '../arap/PartnerLogo';
 
 /** ລູກຄ້າ/ຄູ່ຄ້າ ທີ່ແນບມາກັບລາຍຮັບ-ລາຍຈ່າຍ (include "partner" ຂອງ /income/fetch, /expense/fetch) */
-export type PartnerRef = { _uuid: number; partner_code: string; name: string; phone?: string | null; partner_type: number };
+export type PartnerRef = { _uuid: number; partner_code: string; name: string; phone?: string | null; partner_type: number; logo_url?: string | null };
 
 /** ຄ່າຂອງຊ່ອງ — ເລືອກຈາກລາຍຊື່ (partner + ຊື່ຂອງມັນ) ຫຼື ພິມເອງ (partner = null) */
 export type CustomerValue = { partner: PartnerRef | null; name: string };
@@ -37,9 +38,11 @@ export const PartnerLabel = ({ partner, children }: { partner: PartnerRef; child
   const supplier = isSupplier(partner);
   return (
     <span className="acc-cust-opt">
-      <span className={`acc-cust-icon${supplier ? ' is-supplier' : ''}`}>
-        <i className={`fa-solid ${supplier ? 'fa-truck-field' : 'fa-user'}`} />
-      </span>
+      {partner.logo_url ? <PartnerLogo url={partner.logo_url} name={partner.name} size="xs" /> : (
+        <span className={`acc-cust-icon${supplier ? ' is-supplier' : ''}`}>
+          <i className={`fa-solid ${supplier ? 'fa-truck-field' : 'fa-user'}`} />
+        </span>
+      )}
       <span className="acc-cust-text">
         <b>{partner.name}</b>
         <small>{[partner.partner_code, partner.phone].filter(Boolean).join(' · ')}</small>

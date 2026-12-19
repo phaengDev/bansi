@@ -3,13 +3,19 @@ import AppWindow, { type AppWindowLabels } from '../../components/Elements/AppWi
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import WindowContent from '../account/WindowContent';
-import { useQuoteRequests } from './crmApi';
+import { useCrmProjects, useQuoteRequests } from './crmApi';
 
-const QuotePage = lazy(() => import('./QuotePage'));
+const QuoteForm = lazy(() => import('./QuoteForm'));
+
+/** ໂຫຼດໂປຣເຈັກ (ແຖບຂັ້ນ) ສະເພາະຕອນເປີດໃບ */
+const HostedForm = ({ id, onBack, onDirty }: { id: number; onBack: () => void; onDirty: (dirty: boolean) => void }) => {
+  const { data } = useCrmProjects();
+  return <QuoteForm id={id} projects={data?.data ?? []} onBack={onBack} onChanged={() => undefined} onDirty={onDirty} />;
+};
 
 /**
  * ບ່ອນເປີດເອກະສານ CRM ສຳລັບຜູ້ທີ່ບໍ່ມີເມນູ "ໃບສະເໜີລາຄາ" (ເຊັ່ນ ຜູ້ຕິດຕາມທີ່ຖືກເພີ່ມເຂົ້າ) — ກົດແຈ້ງເຕືອນແລ້ວ
- * ເປີດໜ້າເອກະສານເຕັມໃນໜ້າຕ່າງຂອງມັນເອງ (ຂະຫຍາຍເຕັມ desktop). Shell ໃສ່ສະເພາະເມື່ອຜູ້ໃຊ້ບໍ່ມີເມນູນັ້ນ
+ * ເປີດຟອມຂອງໃບໃນໜ້າຕ່າງຂອງມັນເອງ (ຂະຫຍາຍເຕັມ desktop). Shell ໃສ່ສະເພາະເມື່ອຜູ້ໃຊ້ບໍ່ມີເມນູນັ້ນ
  */
 const QuoteHost = ({ desktopRef, labels }: { desktopRef: React.RefObject<HTMLElement | null>; labels: AppWindowLabels }) => {
   const t = useT();
@@ -36,9 +42,7 @@ const QuoteHost = ({ desktopRef, labels }: { desktopRef: React.RefObject<HTMLEle
       <WindowContent>
         {/* WindowContent ມີ Suspense + ບອກເມື່ອໂຫຼດໄຟລ໌ບໍ່ໄດ້ */}
         {id && (
-          <QuotePage key={id} id={id} onBack={() => setId(null)} onChanged={() => undefined}
-            onDirty={(next) => { dirty.current = next; }}
-          />
+          <HostedForm key={id} id={id} onBack={() => setId(null)} onDirty={(next) => { dirty.current = next; }} />
         )}
       </WindowContent>
     </AppWindow>

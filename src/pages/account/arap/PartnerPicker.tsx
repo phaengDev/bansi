@@ -3,11 +3,13 @@ import { SelectPicker } from 'rsuite';
 import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { isPartnerOf, type Kind, type Partner } from './arapApi';
-import { PartnerForm } from './PartnerPage';
+import { PartnerForm } from './PartnerForm';
+import PartnerLogo from './PartnerLogo';
 
-/** ຄູ່ຄ້າໃນ picker — ລະຫັດ + ຊື່ + ເບີໂທ */
+/** ຄູ່ຄ້າໃນ picker — ໂລໂກ້ + ລະຫັດ + ຊື່ + ເບີໂທ */
 export const partnerLabel = (_: unknown, item: any) => item && (
   <span className="acc-gl-opt">
+    <PartnerLogo url={item.partner.logo_url} name={item.partner.name} size="xs" />
     <span className="acc-gl-code acc-tone is-slate">{item.partner.partner_code}</span>
     <span>{item.partner.name}{item.partner.phone ? <small className="text-muted"> · {item.partner.phone}</small> : null}</span>
   </span>

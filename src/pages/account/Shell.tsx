@@ -30,7 +30,6 @@ import {
   shortcutDescKeys,
   shortcutNameKeys,
   shortcuts,
-  PERSONAL_TRAY_APPS,
   TRAY_APPS,
   useDesktopLayout,
   usePopupWindow,
@@ -41,8 +40,11 @@ import {
 import { BRAND } from '../../utils/brand';
 
 /** ໜ້າຕ່າງຂອງລະບົບສິນເຊື່ອ — ຂຶ້ນເມື່ອເປີດ use_credit */
-/** ໜ້າຕ່າງຂອງຂ້ອຍ + CRM — ຢູ່ໃນກ່ອງ "ຂອງຂ້ອຍ" ຂອງ taskbar ແທນ desktop (ບັນຊີທີ່ບໍ່ຜູກພະນັກງານ: Start menu) */
-const MY_TRAY_IDS: ShortcutId[] = [...MY_WINDOWS.map((w) => w.id), ...PERSONAL_TRAY_APPS];
+/**
+ * ໜ້າຕ່າງຂອງຂ້ອຍ — ຢູ່ໃນກ່ອງ "ຂອງຂ້ອຍ" ຂອງ taskbar ແທນ desktop (ບັນຊີທີ່ບໍ່ຜູກພະນັກງານ: Start menu).
+ * CRM ຢູ່ເທິງ desktop (ກອບບຸກຄະລາກອນ) — ໃບສະເໜີລາຄາເປັນຂອງທີມ (ຜູ້ມີເມນູເຫັນທຸກໃບ) ບໍ່ແມ່ນຂອງສ່ວນຕົວ
+ */
+const MY_TRAY_IDS: ShortcutId[] = MY_WINDOWS.map((w) => w.id);
 /** ລໍຈັກ ms ຫຼັງ desktop ຂຶ້ນ ຈຶ່ງໂຫຼດໄຟລ໌ຂອງໜ້າຕ່າງລ່ວງໜ້າ (ໃຫ້ຂໍ້ມູນຂອງ desktop ໂຫຼດກ່ອນ) */
 const PRELOAD_AFTER_MS = 3000;
 const CREDIT_WINDOWS: ShortcutId[] = ['creditOverview', 'creditCustomers', 'creditApplications', 'creditContracts', 'creditCollections', 'creditClassification', 'creditReports', 'creditSettings'];
@@ -119,7 +121,7 @@ const AccountShell: React.FC = () => {
    */
   const desktopLayout = useDesktopLayout(menus.filter((menu) => !TRAY_APPS.includes(menu.id) && !MY_TRAY_IDS.includes(menu.id)).map((menu) => menu.id));
   /** ຕົວເລກລໍຖ້າຂອງເມນູ — ໄອຄອນ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar */
-  const badgeOf = useMenuBadges();
+  const badgeOf = useMenuBadges(menus.some((menu) => menu.id === 'crmQuotes'));
   const myMenus = MY_TRAY_IDS.flatMap((id) => menus.find((menu) => menu.id === id) ?? []);
   const menuOf = (id: ShortcutId) => menus.find((menu) => menu.id === id);
   const menuName = (id: ShortcutId) => menuOf(id)?.name ?? t(shortcutNameKeys[id]);

@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 import moment from 'moment';
-import { formatNumber } from '../../utils/configApi';
+import { laoDict, type LaoDictKey } from '../../i18n/lao-dict';
+import { formatNumber, postApi, putApi } from '../../utils/configApi';
 import { useGetData } from '../hr/attendance/attendanceApi';
 
 /**
- * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…), ທີມ = crmTeamController.ts
+ * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…), ທີມ = crmTeamController.ts, ໂປຣເຈັກ + ຂັ້ນຕອນ = crmProjectController.ts
  * ຜູ້ມີເມນູ CRM ເຫັນທຸກໃບຂອງບໍລິສັດ (shared) ແລະ ສ້າງທີມເອງໄດ້; ຄົນອື່ນເຫັນສະເພາະໃບຂອງຕົນ (ສ້າງ / ຮັບຜິດຊອບ) + ທີ່ເປັນຜູ້ຕິດຕາມ.
  * ທຸກການປ່ຽນສະຖານະ api ບັນທຶກເສັ້ນທາງ (stages) — ຢູ່ແຕ່ລະຂັ້ນດົນປານໃດ, ໃຜຍ້າຍ, ເພາະຫຍັງ.
- * ເນື້ອໃນຂອງເອກະສານ = ໄຟລ໌ Excel ທີ່ຂຽນໃນລະບົບ (ຮູບແບບອິດສະລະ) — ລະບົບເກັບແຕ່ຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ວັນທີ, ມູນຄ່າ, ທີມ)
+ * ຕົວເອກະສານເຮັດຢູ່ນອກລະບົບ — ອັບໂຫຼດໄຟລ໌ທີ່ສົ່ງໃຫ້ລູກຄ້າມາໄວ້ (files, QuoteFiles.tsx); ລະບົບເກັບຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ວັນທີ, ມູນຄ່າ, ທີມ)
  */
 
 export const QUOTE_DRAFT = 1;
@@ -19,23 +20,137 @@ export const QUOTE_STATUS_ORDER = [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD, 
 /** ຍັງເປີດຢູ່ — ແກ້ໄຂ ແລະ ບັນທຶກການຕິດຕາມໄດ້ */
 export const isOpenQuote = (status: number) => [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD].includes(status);
 
-export const QUOTE_STATUSES: Record<number, { label: string; tone: string; icon: string }> = {
-  [QUOTE_DRAFT]: { label: 'crmStatusDraft', tone: 'is-slate', icon: 'fa-file-pen' },
-  [QUOTE_FOLLOWING]: { label: 'crmStatusFollowing', tone: 'is-sky', icon: 'fa-phone-volume' },
-  [QUOTE_ON_HOLD]: { label: 'crmStatusHold', tone: 'is-gold', icon: 'fa-circle-pause' },
-  [QUOTE_WON]: { label: 'crmStatusWon', tone: 'is-emerald', icon: 'fa-handshake' },
-  [QUOTE_LOST]: { label: 'crmStatusLost', tone: 'is-coral', icon: 'fa-circle-xmark' },
+/** ສະຖານະຫຼັກຂອງໃບ = ປະເພດຂອງຂັ້ນຕອນ: ຄຳແປ, ໄອຄອນ, ສີມາດຕະຖານ */
+export const QUOTE_STATUSES: Record<number, { label: string; icon: string; color: string }> = {
+  [QUOTE_DRAFT]: { label: 'crmStatusDraft', icon: 'fa-file-pen', color: '#64748b' },
+  [QUOTE_FOLLOWING]: { label: 'crmStatusFollowing', icon: 'fa-phone-volume', color: '#1d7fc4' },
+  [QUOTE_ON_HOLD]: { label: 'crmStatusHold', icon: 'fa-circle-pause', color: '#d08a12' },
+  [QUOTE_WON]: { label: 'crmStatusWon', icon: 'fa-handshake', color: '#12a06c' },
+  [QUOTE_LOST]: { label: 'crmStatusLost', icon: 'fa-circle-xmark', color: '#d93a41' },
 };
 
-/** ປະເພດເອກະສານ (doc_type ຂອງ api) — ເນື້ອໃນເປັນ Excel ອິດສະລະ ຈຶ່ງໃຊ້ໄດ້ຫຼາຍແບບ */
-export const DOC_TYPES: Record<number, { label: string; icon: string }> = {
-  1: { label: 'crmDocQuote', icon: 'fa-file-invoice-dollar' },
-  2: { label: 'crmDocBid', icon: 'fa-gavel' },
-  3: { label: 'crmDocInvoice', icon: 'fa-receipt' },
-  4: { label: 'crmDocOrder', icon: 'fa-cart-shopping' },
-  9: { label: 'crmDocOther', icon: 'fa-file-lines' },
+/**
+ * ຂັ້ນຕອນຂອງໂປຣເຈັກ (tbl_crm_stage) — ແຕ່ລະໂປຣເຈັກຕັ້ງຊື່ / ສີ / ລຳດັບ ເອງ. status = ປະເພດ (ສະຖານະຫຼັກ 1–5 ຂ້າງເທິງ) ທີ່
+ * ແຈ້ງເຕືອນ, ລາຍງານ ແລະ ກົດເກນການຍ້າຍ ໃຊ້; quote.status = status ຂອງຂັ້ນທີ່ໃບຢູ່ ສະເໝີ
+ */
+export type CrmStage = { _uuid: number; project_id: number; name: string; status: number; color: string | null; sort_order: number; /** ໃບທີ່ຢູ່ຂັ້ນນີ້ */ quotes?: number };
+/** ຂັ້ນທີ່ສະແດງເປັນປ້າຍ (ຂອງໃບ ຫຼື ຂອງເສັ້ນທາງ) */
+export type StageLabel = Pick<CrmStage, '_uuid' | 'name' | 'status' | 'color'>;
+export const PROJECT_ACTIVE = 1;
+export const PROJECT_CLOSED = 2;
+/** ໂປຣເຈັກຂອງໃບ (ສັ້ນ) */
+export type QuoteProject = { _uuid: number; name: string; color: string | null; status: number };
+/** stages = ຕາມລຳດັບ: ຮ່າງ → ກຳລັງຕິດຕາມ / ພັກ → ປິດໄດ້ → ຍົກເລີກ */
+export type CrmProject = QuoteProject & { note: string | null; is_default: number; stages: CrmStage[]; /** ຈຳນວນໃບ (ສະເພາະຜູ້ມີເມນູ CRM) */ quotes: number; open: number };
+
+/** ສີທີ່ເລືອກໄດ້ຂອງຂັ້ນ — ໂຕໜັງສືຂາວເທິງພື້ນສີອ່ານອອກ */
+export const STAGE_COLORS = ['#64748b', '#1d7fc4', '#0f9fb5', '#7a5af8', '#d4489b', '#c2570c', '#d08a12', '#5f8a1f', '#12a06c', '#d93a41'];
+/** ສີທີ່ຂັ້ນອື່ນຍັງບໍ່ໄດ້ໃຊ້ (ໃຊ້ໝົດແລ້ວ = ວົນຄືນ) */
+export const freeStageColor = (used: (string | null)[]) => STAGE_COLORS.find((c) => !used.includes(c)) ?? STAGE_COLORS[used.length % STAGE_COLORS.length];
+/** ລຳດັບຂອງປະເພດໃນໂປຣເຈັກ (ກົງກັບ KIND_RANK ຂອງ api) — ຂັ້ນສະຫຼັບບ່ອນກັນໄດ້ສະເພາະໃນລຳດັບດຽວກັນ */
+export const kindRank = (status: number) => ({ [QUOTE_DRAFT]: 0, [QUOTE_WON]: 2, [QUOTE_LOST]: 3 })[status] ?? 1;
+/** ທຸກໂປຣເຈັກຕ້ອງມີຂັ້ນຂອງປະເພດເຫຼົ່ານີ້ */
+export const REQUIRED_KINDS = [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_WON, QUOTE_LOST];
+
+const kindOf = (status: number) => QUOTE_STATUSES[status] ?? QUOTE_STATUSES[QUOTE_DRAFT];
+/** ຊື່ມາດຕະຖານ (ຮ່າງ, ກຳລັງຕິດຕາມ…) ທີ່ລະບົບສ້າງໃຫ້ — ບໍ່ແມ່ນຊື່ທີ່ບໍລິສັດຕັ້ງເອງ */
+export const standardStageName = (status: number) => laoDict[kindOf(status).label as LaoDictKey].la;
+export const isStandardStage = (stage: Pick<CrmStage, 'name' | 'status'>) => stage.name === standardStageName(stage.status);
+/** ຊື່ຂັ້ນ: ຊື່ມາດຕະຖານແປຕາມພາສາ, ຊື່ທີ່ຕັ້ງເອງສະແດງຕາມເດີມ; ບໍ່ມີຂັ້ນ (ປະຫວັດເກົ່າ / ລວມທຸກໂປຣເຈັກ) = ຊື່ປະເພດ */
+export const stageName = (stage: Pick<CrmStage, 'name' | 'status'> | null | undefined, status: number, t: (key: string) => string) =>
+  (stage && !isStandardStage(stage) ? stage.name : t(kindOf(status).label));
+export const stageColor = (stage: Pick<CrmStage, 'color'> | null | undefined, status: number) => stage?.color || kindOf(status).color;
+
+/** ແບບຂອງການຍ້າຍຂັ້ນ = ກ່ອງຖາມຫຍັງ (StageDialog) */
+export type QuoteAction = 'send' | 'won' | 'lost' | 'hold' | 'reopen';
+/**
+ * ຍ້າຍຈາກປະເພດ from → to (ກົງກັບກົດຂອງ applyStatus ໃນ api): 'direct' = ຍ້າຍເລີຍບໍ່ຕ້ອງຖາມ (ປະເພດດຽວກັນ ຫຼື ກັບເປັນຮ່າງ),
+ * null = ໄປໂດຍກົງບໍ່ໄດ້ (ໃບທີ່ປິດແລ້ວ ຕ້ອງເປີດຕິດຕາມຄືນກ່ອນ)
+ */
+export const moveKind = (from: number, to: number): QuoteAction | 'direct' | null => {
+  if (from === to) return 'direct';
+  if (to === QUOTE_FOLLOWING) return from === QUOTE_DRAFT ? 'send' : 'reopen';
+  if (!isOpenQuote(from)) return null;
+  if (to === QUOTE_DRAFT) return 'direct';
+  return to === QUOTE_WON ? 'won' : to === QUOTE_LOST ? 'lost' : 'hold';
 };
-export const DOC_TYPE_ORDER = [1, 2, 3, 4, 9];
+/** ຂັ້ນທຳອິດຂອງປະເພດນັ້ນໃນໂປຣເຈັກ */
+export const firstStage = (project: CrmProject | null | undefined, status: number) => project?.stages.find((s) => s.status === status) ?? null;
+/** ຍ້າຍໃບໄປຂັ້ນ (PUT /crm/quote/:id/status) */
+export const moveQuote = (quote: Pick<Quote, '_uuid'>, stage: Pick<CrmStage, '_uuid'>, extra: { reason?: string | null; next_follow_up?: string | null } = {}) =>
+  putApi(`/crm/quote/${quoteIdOf(quote)}/status`, { stage_id: stage._uuid, ...extra });
+
+/** ສະຖານະການນັດຕິດຕາມ (ແບບ activity ຂອງ Odoo): ກາຍກຳນົດ / ມື້ນີ້ / ນັດລ່ວງໜ້າ / ບໍ່ມີນັດ */
+export type ActivityState = 'overdue' | 'today' | 'planned' | 'none';
+export const ACTIVITY_STATES: Record<ActivityState, { label: string; color: string }> = {
+  overdue: { label: 'crmActOverdue', color: '#d93a41' },
+  today: { label: 'crmActToday', color: '#e8890c' },
+  planned: { label: 'crmActPlanned', color: '#12a06c' },
+  none: { label: 'crmActNone', color: '#c3ced7' },
+};
+export const ACTIVITY_STATE_ORDER: ActivityState[] = ['overdue', 'today', 'planned', 'none'];
+export const activityStateOf = (q: Pick<Quote, 'status' | 'next_follow_up'>): ActivityState => {
+  if (![QUOTE_FOLLOWING, QUOTE_ON_HOLD].includes(q.status) || !q.next_follow_up) return 'none';
+  const days = moment(q.next_follow_up).startOf('day').diff(moment().startOf('day'), 'days');
+  return days < 0 ? 'overdue' : days === 0 ? 'today' : 'planned';
+};
+
+/** ຕົວກັ່ນຂອງທໍ່ການຂາຍ — ກຸ່ມ (group) ດຽວກັນ = ຫຼື, ຄົນລະກຸ່ມ = ແລະ */
+export type PipelineFilter = 'mine' | 'unassigned' | 'due' | 'late' | 'noNext' | 'open' | 'won' | 'lost';
+export const PIPELINE_FILTERS: { key: PipelineFilter; group: 'people' | 'activity' | 'stage'; label: string; icon: string; test: (q: Quote) => boolean }[] = [
+  { key: 'mine', group: 'people', label: 'crmScopeMine', icon: 'fa-user', test: (q) => q.mine || q.following },
+  { key: 'unassigned', group: 'people', label: 'crmNoOwner', icon: 'fa-user-slash', test: (q) => !q.owner_id },
+  { key: 'due', group: 'activity', label: 'crmFilterDue', icon: 'fa-bell', test: (q) => q.due },
+  { key: 'late', group: 'activity', label: 'crmFilterLate', icon: 'fa-triangle-exclamation', test: (q) => q.overdue },
+  { key: 'noNext', group: 'activity', label: 'crmFilterNoNext', icon: 'fa-calendar-xmark', test: (q) => [QUOTE_FOLLOWING, QUOTE_ON_HOLD].includes(q.status) && !q.next_follow_up },
+  { key: 'open', group: 'stage', label: 'crmFilterOpen', icon: 'fa-folder-open', test: (q) => isOpenQuote(q.status) },
+  { key: 'won', group: 'stage', label: 'crmStatusWon', icon: 'fa-handshake', test: (q) => q.status === QUOTE_WON },
+  { key: 'lost', group: 'stage', label: 'crmStatusLost', icon: 'fa-circle-xmark', test: (q) => q.status === QUOTE_LOST },
+];
+
+/** ໃບທີ່ຜ່ານຕົວກັ່ນ */
+export const passesFilters = (q: Quote, filters: PipelineFilter[]) => {
+  const groups = new Set(PIPELINE_FILTERS.filter((f) => filters.includes(f.key)).map((f) => f.group));
+  return [...groups].every((group) => PIPELINE_FILTERS.some((f) => f.group === group && filters.includes(f.key) && f.test(q)));
+};
+
+/** ຈັດກຸ່ມລາຍການຕາມ (null = ບໍ່ຈັດ) */
+export type GroupBy = 'stage' | 'project' | 'team' | 'owner' | 'customer' | 'doc' | null;
+export const GROUP_OPTIONS: { key: Exclude<GroupBy, null>; label: string; icon: string }[] = [
+  { key: 'stage', label: 'crmStage', icon: 'fa-bars-progress' },
+  { key: 'project', label: 'taskProject', icon: 'fa-diagram-project' },
+  { key: 'team', label: 'crmTeam', icon: 'fa-people-group' },
+  { key: 'owner', label: 'crmOwner', icon: 'fa-user' },
+  { key: 'customer', label: 'crmCustomer', icon: 'fa-building' },
+  { key: 'doc', label: 'crmDocType', icon: 'fa-file-lines' },
+];
+
+/** ຍອດລວມແຍກສະກຸນ (ຊື່ສະກຸນ → ຍອດ) — ສະກຸນທີ່ຍອດຫຼາຍສຸດກ່ອນ */
+export const sumByCurrency = (rows: Pick<Quote, 'total' | 'currency'>[]) => {
+  const totals = new Map<string, number>();
+  for (const r of rows) {
+    const cur = r.currency?.name ?? 'LAK';
+    totals.set(cur, (totals.get(cur) ?? 0) + (Number(r.total) || 0));
+  }
+  return [...totals].filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]);
+};
+
+/** ປະເພດເອກະສານ (tbl_crm_doc_type) — ແຕ່ລະບໍລິສັດຕັ້ງຊື່ / ໄອຄອນ / ລຳດັບ ແລະ ເພີ່ມເອງ (DocTypesDialog) */
+export type DocType = { _uuid: number; name: string; icon: string | null; sort_order: number };
+export const DEFAULT_DOC_ICON = 'fa-file-lines';
+/** ໄອຄອນທີ່ເລືອກໄດ້ */
+export const DOC_ICONS = [
+  'fa-file-invoice-dollar', 'fa-gavel', 'fa-receipt', 'fa-cart-shopping', DEFAULT_DOC_ICON, 'fa-file-signature', 'fa-file-contract', 'fa-file-circle-check',
+  'fa-handshake', 'fa-truck', 'fa-box', 'fa-screwdriver-wrench', 'fa-shield-halved', 'fa-stamp', 'fa-certificate', 'fa-building', 'fa-clipboard-list',
+  'fa-money-check-dollar', 'fa-envelope-open-text', 'fa-chart-line', 'fa-scale-balanced', 'fa-lightbulb',
+];
+/** ຊື່ມາດຕະຖານ (ຊຸດເລີ່ມຕົ້ນຂອງ api) ແປຕາມພາສາ; ຊື່ທີ່ບໍລິສັດຕັ້ງເອງ ສະແດງຕາມນັ້ນ */
+const STANDARD_DOCS: LaoDictKey[] = ['crmDocQuote', 'crmDocBid', 'crmDocInvoice', 'crmDocOrder', 'crmDocOther'];
+export const docTypeName = (doc: Pick<DocType, 'name'> | null | undefined, t: (key: string) => string) => {
+  if (!doc) return '—';
+  const standard = STANDARD_DOCS.find((key) => laoDict[key].la === doc.name);
+  return standard ? t(standard) : doc.name;
+};
 
 /** ການຕິດຕາມທີ່ຜູ້ໃຊ້ບັນທຶກ (ກົງກັບ USER_KINDS ຂອງ api) + ອັນທີ່ລະບົບບັນທຶກເອງ (create / send / status) */
 export const ACTIVITY_KINDS: Record<string, { label: string; icon: string }> = {
@@ -78,6 +193,7 @@ export type QuotePartner = {
   address?: string | null;
   contact_person?: string | null;
   tax_number?: string | null;
+  logo_url?: string | null;
 };
 
 export type QuoteActivity = {
@@ -98,15 +214,29 @@ export type QuoteActivity = {
   updatedAt?: string;
 };
 
+/** ໄຟລ໌ທີ່ສົ່ງໃຫ້ລູກຄ້າ (tbl_crm_quote_file) — ອັບພ້ອມກັນ = createdAt ດຽວກັນ */
+export type QuoteFile = {
+  _uuid: number;
+  original_name: string;
+  mime_type: string | null;
+  file_size: number;
+  user_id: number | null;
+  user?: { user_uuid: number; user_name: string } | null;
+  createdAt: string;
+};
+
 /** ທີມຂອງໃບ (ສັ້ນ) */
 export type QuoteTeam = { _uuid: number; name: string; color: string | null; status: number; leader_id: number | null };
 
-/** 1 ຊ່ວງທີ່ໃບຢູ່ໃນສະຖານະໜຶ່ງ (tbl_crm_stage_log) — left_at null = ຢູ່ຂັ້ນນີ້ປັດຈຸບັນ */
+/** 1 ຊ່ວງທີ່ໃບຢູ່ໃນຂັ້ນໜຶ່ງ (tbl_crm_stage_log) — left_at null = ຢູ່ຂັ້ນນີ້ປັດຈຸບັນ */
 export type QuoteStage = {
   _uuid: number;
   status: number;
   /** ສະຖານະກ່ອນໜ້າ — null = ສ້າງໃໝ່ */
   from_status: number | null;
+  /** ຂັ້ນຕອນຂອງໂປຣເຈັກ (ຊື່ / ສີ ປັດຈຸບັນ — ຂັ້ນທີ່ລຶບແລ້ວຍັງມີຊື່); null = ປະຫວັດເກົ່າ */
+  stage?: StageLabel | null;
+  from_stage?: StageLabel | null;
   entered_at: string;
   left_at: string | null;
   /** ເຫດຜົນ / ໝາຍເຫດຕອນຍ້າຍ */
@@ -144,19 +274,27 @@ export type Quote = {
   title: string;
   quote_date: string;
   valid_until: string | null;
-  doc_type: number;
+  doc_type_id: number | null;
+  /** ປະເພດເອກະສານ (ອັນທີ່ລຶບແລ້ວຍັງມີຊື່) */
+  doc: DocType | null;
   currency_id: number | null;
   currency?: { _id: number; name: string } | null;
   /** ມູນຄ່າທີ່ປ້ອນເອງ (ລວມຍອດໃນພາບລວມ) */
   total: string | number;
   note: string | null;
-  /** ໄຟລ໌ Excel ຂອງເນື້ອໃນ (null = ຍັງບໍ່ມີ) */
-  file_name: string | null;
-  file_size: number | null;
-  file_at: string | null;
+  /** ຈຳນວນໄຟລ໌ທີ່ສົ່ງໃຫ້ລູກຄ້າ */
+  file_count?: number;
+  /** ໄຟລ໌ ໃໝ່ → ເກົ່າ (ສະເພາະລາຍລະອຽດ) */
+  files?: QuoteFile[];
   status: number;
   status_reason: string | null;
   status_at: string | null;
+  project_id: number | null;
+  project: QuoteProject | null;
+  stage_id: number | null;
+  stage: CrmStage | null;
+  /** ເຂົ້າຂັ້ນປັດຈຸບັນເມື່ອໃດ */
+  stage_at: string | null;
   next_follow_up: string | null;
   sent_at: string | null;
   last_activity_at: string | null;
@@ -196,6 +334,8 @@ export type CrmSummary = {
   stage_seconds: Record<string, { avg_seconds: number; count: number }>;
   /** ສະເລ່ຍຈາກສ້າງ → ປິດໄດ້ (ວິນາທີ) */
   avg_won_seconds: number | null;
+  /** ເລືອກໂປຣເຈັກ = ແຕ່ລະຂັ້ນຕອນຂອງໂປຣເຈັກນັ້ນ */
+  stages?: { stage: CrmStage; count: number; totals: Record<string, number>; avg_seconds: number | null }[];
   top: boolean;
   shared: boolean;
 };
@@ -224,12 +364,40 @@ export const followUpTiming = (date: string | null | undefined) => {
   return { days, key: 'crmDueIn', tone: days <= 3 ? 'is-soon' : '' } as const;
 };
 
+/** ມື້ນັດ → ຂໍ້ຄວາມທີ່ແປແລ້ວ (ມື້ນີ້ / ມື້ອື່ນ / ກາຍ n ມື້ / ອີກ n ມື້) */
+export const dueText = (date: string | null | undefined, t: (key: string) => string) => {
+  const timing = followUpTiming(date);
+  return timing ? t(timing.key).replace('{n}', String(Math.abs(timing.days))) : '';
+};
+
 const teamParam = (team: TeamFilter) => (team === null ? {} : { team_id: team });
 export const useQuotes = (scope: Scope, team: TeamFilter = null) =>
   useGetData<{ data: Quote[]; top: boolean; shared?: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
-export const useCrmSummary = (scope: Scope, team: TeamFilter = null) => useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team) });
+export const useCrmSummary = (scope: Scope, team: TeamFilter = null, projectId: number | null = null) =>
+  useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}) });
 /** ທີມຂາຍ — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງ / ແກ້ທີມໄດ້ (ມີເມນູ CRM) */
 export const useCrmTeams = (all = false) => useGetData<{ data: CrmTeam[]; can_manage: boolean }>('/crm/team/fetch', all ? { all: 1 } : {});
+
+/** ໂປຣເຈັກ + ຂັ້ນຕອນ ລວມທີ່ປິດ (ໃບເກົ່າຍັງຢູ່ໃນນັ້ນ) — ໂປຣເຈັກທົ່ວໄປຢູ່ຕົ້ນ; can_manage = ສ້າງ / ແກ້ໄດ້ (ມີເມນູ CRM) */
+export const useCrmProjects = () => useGetData<{ data: CrmProject[]; can_manage: boolean }>('/crm/project/fetch', { all: 1 });
+
+/** ປະເພດເອກະສານຂອງບໍລິສັດ ຕາມລຳດັບ; can_manage = ແກ້ໄດ້ (ມີເມນູ CRM) */
+export const useCrmDocTypes = () => useGetData<{ data: DocType[]; can_manage: boolean }>('/crm/doc-type/fetch');
+
+/** ກົງກັບ crmFiles.ts ຂອງ api: 5 ໄຟລ໌ຕໍ່ເທື່ອ, ໄຟລ໌ລະ ≤ 20MB */
+export const MAX_QUOTE_UPLOAD = 5;
+export const MAX_QUOTE_FILE = 20 * 1024 * 1024;
+
+export const fileUrl = (file: Pick<QuoteFile, '_uuid'>) => `/crm/file/${btoa(String(file._uuid))}`;
+
+/** ອັບໂຫຼດໄຟລ໌ເຂົ້າໃບທີ່ບັນທຶກແລ້ວ (onProgress = ສ່ວນຮ້ອຍ) */
+export const uploadQuoteFiles = (quoteId: number, files: File[], onProgress?: (percent: number) => void) => {
+  const body = new FormData();
+  files.forEach((file) => body.append('files', file));
+  return postApi(`/crm/quote/${btoa(String(quoteId))}/files`, body, {
+    onUploadProgress: ({ loaded, total }) => onProgress?.(total ? Math.round((loaded / total) * 100) : 0),
+  });
+};
 
 /** ໄລຍະເວລາ (ວິນາທີ) → "3 ມື້ 4 ຊມ" / "5 ຊມ 20 ນທ" / "12 ນທ" — t = ຄຳແປ (crmDurDay, crmDurHour, crmDurMin) */
 export const durationText = (seconds: number, t: (key: string) => string) => {

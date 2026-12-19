@@ -284,8 +284,6 @@ export type Shortcut = (typeof shortcuts)[number];
 
 /** ເມນູທີ່ບໍ່ຢູ່ເທິງ desktop — ເປີດຈາກປຸ່ມໃນ taskbar ທາງຂວາ (ຂ້າງ wifi) ແລະ Start menu */
 export const TRAY_APPS: ShortcutId[] = ['calendar'];
-/** ວຽກຂາຍຂອງແຕ່ລະຄົນ (CRM) — ຢູ່ໃນກ່ອງ "ຂອງຂ້ອຍ" ຂອງ taskbar ຕໍ່ຈາກໜ້າຕ່າງຂອງຂ້ອຍ ບໍ່ຢູ່ເທິງ desktop */
-export const PERSONAL_TRAY_APPS: ShortcutId[] = ['crmQuotes', 'crmOverview'];
 
 export type ShortcutPosition = { x: number; y: number };
 
@@ -312,7 +310,12 @@ export type MenuGroupKey = (typeof MENU_GROUPS)[number]['key'];
 export type MenuGroup = (typeof MENU_GROUPS)[number];
 export const menuGroupOf = (path: string): MenuGroupKey => MENU_GROUPS.find((group) => group.match(path))!.key;
 export const menuGroupByKey = (key: MenuGroupKey): MenuGroup => MENU_GROUPS.find((group) => group.key === key)!;
-const groupOfShortcut = (id: ShortcutId) => menuGroupOf(shortcuts.find((shortcut) => shortcut.id === id)?.path ?? '');
+/**
+ * ກອບເທິງ desktop ຂອງກຸ່ມເມນູ — CRM ຢູ່ກອບດຽວກັບບຸກຄະລາກອນ. ຟອມສິດເຂົ້າເມນູ (UserPage) ຍັງແຍກກຸ່ມ CRM
+ * ບໍ່ດັ່ງນັ້ນ ຕິກບຸກຄະລາກອນທັງກຸ່ມ = ໃຫ້ເຫັນໃບສະເໜີລາຄາທຸກໃບໄປນຳໂດຍບໍ່ຕັ້ງໃຈ
+ */
+const frameOf = (key: MenuGroupKey): MenuGroupKey => (key === 'crm' ? 'hr' : key);
+const groupOfShortcut = (id: ShortcutId) => frameOf(menuGroupOf(shortcuts.find((shortcut) => shortcut.id === id)?.path ?? ''));
 /** ເມນູພື້ນຖານທີ່ທຸກບໍລິສັດມີ (ບໍ່ຢູ່ໃນໂມດູນໃດ — MODULES ຂອງ api) — ບໍ່ນັບເປັນໂມດູນ */
 const BASE_MENUS: ShortcutId[] = ['settings', 'hr', 'calendar'];
 /** ເຫັນໂມດູນດຽວ = ທຸກໄອຄອນຢູ່ພື້ນທີ່ດຽວກັນ ບໍ່ມີກອບ (ກັບຄືນກຸ່ມນັ້ນ); 2 ໂມດູນຂຶ້ນໄປ = null ແຍກກອບຕາມກຸ່ມ */
@@ -448,7 +451,7 @@ const readStoredFolders = (): DesktopFolder[] => {
       const items = folder.items.filter((id) => shortcuts.some((shortcut) => shortcut.id === id) && !used.has(id));
       if (!isFolderId(String(folder.id)) || items.length < 2) return [];
       items.forEach((id) => used.add(id));
-      return [{ id: folder.id, name: String(folder.name ?? ''), items, ...(isGroupKey(folder.section) ? { section: folder.section } : {}) }];
+      return [{ id: folder.id, name: String(folder.name ?? ''), items, ...(isGroupKey(folder.section) ? { section: frameOf(folder.section) } : {}) }];
     });
   } catch {
     return [];
@@ -458,7 +461,7 @@ const readStoredFolders = (): DesktopFolder[] => {
 const readClosedSections = (): MenuGroupKey[] => {
   try {
     const stored = JSON.parse(localStorage.getItem(CLOSED_SECTIONS_STORAGE_KEY) ?? '[]') as unknown[];
-    return Array.isArray(stored) ? MENU_GROUPS.map((group) => group.key).filter((key) => stored.includes(key)) : [];
+    return Array.isArray(stored) ? MENU_GROUPS.map((group) => group.key).filter((key) => frameOf(key) === key && stored.includes(key)) : [];
   } catch {
     return [];
   }
@@ -500,6 +503,12 @@ const loansOrder = (id: string) => {
   return index < 0 ? LOANS_FRAME_ORDER.length : index;
 };
 
+/** ກອບບຸກຄະລາກອນ: CRM ຕໍ່ທ້າຍເມນູບຸກຄະລາກອນ (0 = ບຸກຄະລາກອນ ຫຼື ກຸ່ມໄອຄອນ, 1 = CRM) */
+const CRM_SHORTCUTS: string[] = shortcuts.filter(({ path }) => menuGroupOf(path) === 'crm').map(({ id }) => id);
+const hrOrder = (id: string) => Number(CRM_SHORTCUTS.includes(id));
+
+const orderInFrame: Partial<Record<MenuGroupKey, (id: string) => number>> = { loans: loansOrder, hr: hrOrder };
+
 /**
  * ຈັດກອບ ແລະ ໄອຄອນ: ແຕ່ລະກຸ່ມເມນູ (MENU_GROUPS) ມີກອບຂອງມັນ — ໄອຄອນທີ່ຍັງບໍ່ເຄີຍລາກ ລຽງລົງທາງລຸ່ມກ່ອນ
  * ແລ້ວຂຶ້ນຖັນໃໝ່ (ຖັນ = ຈຳນວນ ÷ ແຖວທີ່ພໍດີຈໍ), ອັນທີ່ລາກແລ້ວຢູ່ຊ່ອງຂອງມັນ. ກອບວາງຈາກຊ້າຍໄປຂວາ,
@@ -512,7 +521,8 @@ const placeLayout = (list: Omit<DesktopItem, 'position'>[], cells: Cells, area: 
 
   MENU_GROUPS.forEach((group) => {
     const inGroup = list.filter((item) => item.section === group.key);
-    const members = group.key === 'loans' ? [...inGroup].sort((a, b) => loansOrder(a.id) - loansOrder(b.id)) : inGroup;
+    const order = orderInFrame[group.key];
+    const members = order ? [...inGroup].sort((a, b) => order(a.id) - order(b.id)) : inGroup;
     if (!members.length) return;
     const stored = members.flatMap((item) => (cells[item.id] && cells[item.id].row < maxRows ? [cells[item.id]] : []));
     // ຢ່າງໜ້ອຍ 2 ຖັນ (ມີ 2 ອັນຂຶ້ນໄປ) — ກອບບໍ່ເປັນເສົາສູງແຄບ ແລະ ຊື່ກອບບໍ່ຖືກຕັດ

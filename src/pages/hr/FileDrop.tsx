@@ -6,7 +6,7 @@ import { MAX_FILE, docIcon, fileSizeText } from './hrApi';
 
 /**
  * ເອກະສານຄັດຕິດຫຼາຍໄຟລ໌ (ລາກມາວາງ ຫຼື ກົດເລືອກ) — ໃຊ້ຮ່ວມ: ວຽກທີ່ມອບໝາຍ, ການປະຊຸມ.
- * ຮັບ ຮູບ, PDF, Word, Excel, PowerPoint ໄຟລ໌ລະ ≤ 5MB (ກົງກັບ multer ຂອງ api-bansi)
+ * ຮັບ ຮູບ, PDF, Word, Excel, PowerPoint ໄຟລ໌ລະ ≤ 5MB (ກົງກັບ multer ຂອງ api-bansi; CRM ໃຊ້ maxSize ຂອງຕົນເອງ)
  */
 export const OFFICE_FILE_TYPES = /\.(jpe?g|png|webp|pdf|docx?|xlsx?|pptx?)$/i;
 export const OFFICE_FILE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
@@ -17,7 +17,7 @@ export type SavedFile = { _uuid: number; original_name: string; mime_type?: stri
  * ກວດປະເພດ / ຂະໜາດ / ຈຳນວນ ແລ້ວສົ່ງໄຟລ໌ໃໝ່ໃຫ້ onAdd. dropProps ໃສ່ກ່ອງທີ່ໃຫ້ວາງໄດ້ — ກວມທັງຟອມ ດີກວ່າ:
  * ວາງພາດນອກກ່ອງ browser ຈະເປີດໄຟລ໌ນັ້ນແທນໜ້ານີ້ ແລ້ວຂໍ້ມູນທີ່ປ້ອນຫາຍ
  */
-export const useFileDrop = ({ saved, pending, max, maxWarning, disabled, onAdd }: {
+export const useFileDrop = ({ saved, pending, max, maxWarning, maxSize = MAX_FILE, sizeWarning = 'incomeFileSize', disabled, onAdd }: {
   /** ຈຳນວນໄຟລ໌ທີ່ບັນທຶກແລ້ວ */
   saved: number;
   /** ໄຟລ໌ທີ່ລໍອັບໂຫຼດ — ເລືອກອັນເກົ່າຊ້ຳ = ຂ້າມ */
@@ -25,6 +25,9 @@ export const useFileDrop = ({ saved, pending, max, maxWarning, disabled, onAdd }
   max: number;
   /** key ຂອງຄຳເຕືອນເມື່ອເກີນ max */
   maxWarning: string;
+  maxSize?: number;
+  /** key ຂອງຄຳເຕືອນເມື່ອໄຟລ໌ໃຫຍ່ເກີນ maxSize */
+  sizeWarning?: string;
   disabled?: boolean;
   onAdd: (files: File[]) => void;
 }) => {
@@ -32,7 +35,7 @@ export const useFileDrop = ({ saved, pending, max, maxWarning, disabled, onAdd }
   const add = (picked: File[]) => {
     if (disabled || !picked.length) return;
     if (picked.some((f) => !OFFICE_FILE_TYPES.test(f.name))) return Notific.warning('taskFileType');
-    if (picked.some((f) => f.size > MAX_FILE)) return Notific.warning('incomeFileSize');
+    if (picked.some((f) => f.size > maxSize)) return Notific.warning(sizeWarning);
     const added = picked.filter((f) => !pending.some((p) => p.name === f.name && p.size === f.size));
     if (saved + pending.length + added.length > max) return Notific.warning(maxWarning);
     if (added.length) onAdd(added);

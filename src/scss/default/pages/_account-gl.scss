@@ -900,6 +900,118 @@
 .acc-arap-form .rs-input-group.has-error,
 .acc-arap-form .rs-number-input.has-error { background: #fff7f7; border-color: #e5484d; }
 
+// ໂລໂກ້ຄູ່ຄ້າ (arap/PartnerLogo) — ລາຍການ, ຊ່ອງເລືອກລູກຄ້າ, CRM
+.partner-logo {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: #fff;
+  border: 1px solid #e0e8ee;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+
+  img { width: 100%; height: 100%; object-fit: contain; }
+  &.is-text { background: #8a9cab; border-color: transparent; }
+  &.is-xs { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; }
+  &.is-md { width: 100%; height: 100%; border: 0; border-radius: inherit; }
+  &.is-lg { width: 112px; height: 112px; border-radius: 20px; font-size: 46px; img { padding: 8px; } }
+}
+
+// ຟອມຄູ່ຄ້າ (arap/PartnerForm)
+.partner-form-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  margin-bottom: 20px;
+  padding: 18px;
+  background: linear-gradient(135deg, #f4faf8, #f5f8fc);
+  border: 1px solid #e3edf0;
+  border-radius: 16px;
+}
+.partner-form-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 12px; }
+.partner-logo-field { display: flex; flex: none; flex-direction: column; align-items: center; gap: 8px; small { color: #62788a; font-size: 11px; } }
+.partner-logo-pick {
+  position: relative;
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: 0 4px 14px rgba(15, 42, 61, 0.12);
+  cursor: pointer;
+
+  input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  &:has(input:focus-visible) { outline: 2px solid #0b8a6a; outline-offset: 3px; }
+  &.is-drag { outline: 3px dashed #0b8a6a; outline-offset: 3px; }
+  &.has-logo .partner-logo-edit { opacity: 0; }
+  &:is(:hover, :focus-within).has-logo .partner-logo-edit { opacity: 1; }
+}
+.partner-logo-edit {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 6px 4px;
+  color: #fff;
+  background: rgba(10, 32, 46, 0.66);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  transition: opacity 0.15s ease;
+}
+.partner-logo-clear { padding: 2px 6px; color: #b5343a; background: none; border: 0; border-radius: 6px; font-size: 12px; font-weight: 600; &:hover { background: #fdeced; } }
+// ກຸ່ມຊ່ອງເປັນ overflow-visible — ພື້ນຂາວຂອງ input ທັບມຸມຂອບ
+.partner-form .rs-input-group .rs-input { background: transparent; }
+.partner-form-section {
+  padding-top: 16px;
+  border-top: 1px solid var(--book-line);
+  & + & { margin-top: 18px; }
+
+  > header, .partner-form-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 9px;
+    color: var(--book-ink);
+    font-size: 14px;
+    font-weight: 700;
+    > i:first-child { width: 18px; color: var(--book-accent); text-align: center; }
+    em { color: var(--book-muted); font-size: 12.5px; font-style: normal; font-weight: 500; }
+  }
+  > header { margin-bottom: 12px; }
+}
+.partner-form-toggle {
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  em { margin-left: auto; }
+  > i:last-child { color: var(--book-muted); font-size: 11px; }
+  &:hover span { color: var(--book-accent-dark); }
+  & + .acc-book-grid { margin-top: 12px; }
+}
+.partner-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  > .rs-input-group, > .rs-number-input, > .rs-input-number { width: 150px; flex: none; }
+}
+.partner-credit-days {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  button { min-height: 34px; flex: 1 1 auto; padding: 0 12px; color: #35506a; background: #fff; border: 1px solid #d5dfe7; border-radius: 99px; font-size: 12.5px; font-weight: 600; &:hover { border-color: #9db3c3; } &.is-active { color: #075c47; background: #e4f5ef; border-color: #0b8a6a; } }
+}
+@media (max-width: 620px) {
+  .partner-form-hero { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
+}
+
 .acc-arap-picker-row {
   display: flex;
   align-items: center;
