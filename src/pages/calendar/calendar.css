@@ -241,6 +241,20 @@
 .day-task-badge i { font-size: 8.5px; }
 .day-task-badge.is-late { color: #fff; background: #c2410c; }
 .day-task-badge.is-done { color: #0f7a4f; background: #def4e9; }
+.day-meeting-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  color: #0b6b62;
+  border-radius: 9px;
+  background: #d9f3ef;
+  font: 700 10.5px/18px 'Open Sans', sans-serif;
+  font-style: normal;
+}
+.day-meeting-badge i { font-size: 8.5px; }
+.day-meeting-badge.is-waiting { color: #fff; background: #0e8a7d; }
 .lunar-date-row {
   display: block;
   max-width: 100%;
@@ -283,8 +297,10 @@
 .calendar-legend i.company { background: var(--calendar-company); }
 .calendar-legend i.important { background: var(--calendar-gold); }
 .calendar-legend i.festival { background: #4a997d; }
+.calendar-legend .day-meeting-badge,
 .calendar-legend .day-plan-badge,
 .calendar-legend .day-task-badge { height: 16px; padding: 0 5px; font-size: 9.5px; line-height: 16px; }
+.calendar-legend .day-meeting-badge i,
 .calendar-legend .day-plan-badge i,
 .calendar-legend .day-task-badge i { width: auto; height: auto; border-radius: 0; background: none; }
 .wan-phra-legend-icon { display: block; width: 15px; height: 15px; object-fit: contain; }
@@ -295,6 +311,33 @@
 .cal-day-section-head h6 { margin: 0; color: #14314d; font-size: 13px; font-weight: 800; }
 .cal-day-section-head h6 i { margin-right: 5px; color: #1580be; }
 .cal-day-section.is-tasks .cal-day-section-head h6 i { color: #6a3fc0; }
+.cal-day-section.is-meetings .cal-day-section-head h6 i { color: #0e8a7d; }
+.cal-meeting-list { display: grid; gap: 6px; }
+.cal-meeting {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid #e3eaf0;
+  border-left: 3px solid #0e8a7d;
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+}
+.cal-meeting:hover { border-color: #8fd0c8; border-left-color: #0e8a7d; background: #f6fbfa; }
+.cal-meeting.is-ended { border-left-color: #b9c6d1; }
+.cal-meeting-time b { display: block; color: #0b6b62; font-size: 14px; }
+.cal-meeting-time small { color: #7b8a97; font-size: 11px; }
+.cal-meeting-text { min-width: 0; }
+.cal-meeting-text b { display: block; overflow: hidden; color: #14314d; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.cal-meeting-text small { display: block; overflow: hidden; color: #7b8a97; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 575.98px) {
+  .cal-meeting { grid-template-columns: 46px minmax(0, 1fr); }
+  .cal-meeting .mtg-faces { display: none; }
+  .cal-meeting .mv-status { grid-column: 2; justify-self: start; }
+}
 .cal-day-plans-counts { display: flex; flex-wrap: wrap; gap: 5px; }
 .cal-day-plans-counts em { padding: 2px 9px; color: #12598a; border-radius: 999px; background: #e3f0f9; font-size: 11px; font-style: normal; font-weight: 700; }
 .cal-day-plans-counts em.is-late { color: #b83236; background: #fbe6e6; }

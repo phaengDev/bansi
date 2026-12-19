@@ -57,6 +57,27 @@ export type Criterion = {
   status: number;
 };
 
+/**
+ * ປັບ % ໃຫ້ລວມ 100 ຕາມສັດສ່ວນເດີມ (ແຕ່ລະອັນຢ່າງໜ້ອຍ 1) — ເສດທີ່ເຫຼືອຈາກການປັດ ໃຫ້ອັນທີ່ມີເສດຫຼາຍສຸດກ່ອນ.
+ * ທຸກອັນເປັນ 0 = ແບ່ງເທົ່າກັນ
+ */
+export const fitTo100 = (weights: number[]) => {
+  if (!weights.length) return weights;
+  const sum = weights.reduce((s, w) => s + Math.max(0, w), 0);
+  const raw = weights.map((w) => (sum > 0 ? (Math.max(0, w) * 100) / sum : 100 / weights.length));
+  const out = raw.map((v) => Math.max(1, Math.floor(v)));
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+  let left = 100 - out.reduce((s, v) => s + v, 0);
+  for (let k = 0; left !== 0 && k < 10000; k++) {
+    const i = left > 0 ? order[k % order.length] : order[order.length - 1 - (k % order.length)];
+    if (left > 0) out[i]++;
+    else if (out[i] > 1) out[i]--;
+    else continue;
+    left += left > 0 ? -1 : 1;
+  }
+  return out;
+};
+
 /** ເກນຂອງຮອບ (ສຳເນົາຕອນເປີດຮອບ) — data_score = ຄະແນນທີ່ຄິດຈາກຂໍ້ມູນ (null = ບໍ່ມີຂໍ້ມູນ / ໃຫ້ຄະແນນເອງ) */
 export type RoundCriterion = {
   id: number;

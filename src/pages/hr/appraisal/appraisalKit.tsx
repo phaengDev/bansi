@@ -8,8 +8,26 @@ import {
   type AiAnalysis, type Metrics, type PersonRef, type RoundCriterion, type TaskRow,
 } from './appraisalApi';
 
+/**
+ * ແຖບນ້ຳໜັກ: ສີຂອງແຕ່ລະເກນ + ລວມ (ບໍ່ເທົ່າ 100 = ສີແດງ ແລະ ບອກວ່າຂາດ / ເກີນຈັກ %). children = ປຸ່ມ (ເຊັ່ນ ປັບໃຫ້ຄົບ 100 %).
+ * ໃຊ້ຮ່ວມ: ເກນຂອງບໍລິສັດ ແລະ ເກນຂອງຮອບໃໝ່. ອັນທີ່ 0 % ຖືກເຊື່ອງ ແຕ່ຍັງນັບລຳດັບ — ສີຂອງແຕ່ລະເກນຈຶ່ງບໍ່ປ່ຽນ
+ */
+export const WeightBar = ({ parts, note, children }: { parts: { key: string | number; name: string; weight: number }[]; note?: ReactNode; children?: ReactNode }) => {
+  const t = useT();
+  const total = parts.reduce((s, p) => s + (Number(p.weight) || 0), 0);
+  return (
+    <div className={`apr-weight-bar${total === 100 ? ' is-ok' : ' is-bad'}`}>
+      <div className="apr-weight-track">
+        {parts.map((p) => <span key={p.key} style={Number(p.weight) > 0 ? { width: `${Math.min(100, Number(p.weight))}%` } : { display: 'none' }} title={`${p.name} ${p.weight}%`} />)}
+      </div>
+      <b>{t('aprTotalWeight')}: {total}%</b>
+      {total !== 100 && <small>{t(total < 100 ? 'aprWeightShort' : 'aprWeightOver')} {Math.abs(100 - total)}%</small>}
+      {note && <span className="apr-weight-note">{note}</span>}
+      {children && <span className="apr-weight-acts">{children}</span>}
+    </div>
+  );
+};
 
-/** ປ້າຍສະຖານະ */
 /** ປ້າຍສະຖານະ — byHr: ຄົນທີ່ບໍ່ມີຫົວໜ້າ (HR ປະເມີນເອງ) ລໍຖ້າ HR ແທນ "ລໍຫົວໜ້າ" */
 export const AppraisalStatus = ({ status, byHr = false }: { status: number; byHr?: boolean }) => {
   const t = useT();

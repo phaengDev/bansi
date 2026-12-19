@@ -10,7 +10,14 @@ import { goToLogin } from '../../utils/session';
  * ໂຫຼດທຸກນາທີ ແລະ ຕອນກັບມາເບິ່ງແທັບ ຂະນະທີ່ມີບ່ອນໃຊ້ຢູ່; ອະນຸມັດ / ອ່ານແລ້ວ → refreshMyInbox().
  * ແຈ້ງເຕືອນໃໝ່ມາທັນທີຜ່ານ /notification/me/stream — arrived = ອັນລ່າສຸດທີ່ຫາກໍ່ມາ (ປຸ່ມ "ຂອງຂ້ອຍ" ສະແດງຟອງ)
  */
-export type MyInbox = { approvals: MyApprovals | null; notifications: MyNotificationData | null; loaded: boolean; arrived: MyNotification | null };
+export type MyInbox = {
+  approvals: MyApprovals | null;
+  notifications: MyNotificationData | null;
+  /** ປະຊຸມທີ່ລໍຂ້ອຍ: ຕອບຮັບ, ຂຽນ / ອະນຸມັດບົດບັນທຶກ, ຮັບຊາບ (GET /meeting/me/pending) */
+  meetings: number;
+  loaded: boolean;
+  arrived: MyNotification | null;
+};
 
 const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'movement'];
 const POLL_MS = 60_000;
@@ -19,7 +26,9 @@ const NO_APPROVALS: MyApprovals = {
   pending: { team: 0, leave: 0, correction: 0, advance: 0, movement: 0 },
 };
 
-let state: MyInbox = { approvals: null, notifications: null, loaded: false, arrived: null };
+let state: MyInbox = { approvals: null, notifications: null, meetings: 0, loaded: false, arrived: null };
+/** API ຕອບ 4xx (ລຸ້ນເກົ່າ / ບໍລິສັດບໍ່ມີໂມດູນ HR) — ເຊົາຖາມ ຈົນກວ່າຈະໂຫຼດໜ້າໃໝ່ */
+let meetingsOff = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => {
@@ -33,7 +42,10 @@ let running: Promise<void> | null = null;
 /** ໂຫຼດໃໝ່ (ກຳລັງໂຫຼດຢູ່ = ລໍອັນເກົ່າ) — ອັນໃດລົ້ມ (ເນັດຂາດ / ບໍ່ໄດ້ຜູກ) ຄົງຄ່າເກົ່າໄວ້ */
 export const refreshMyInbox = () => {
   running ??= (async () => {
-    const [approvals, notifications] = await Promise.allSettled([getApi('/approve/me'), getApi('/notification/me')]);
+    const [approvals, notifications, meetings] = await Promise.allSettled([
+      getApi('/approve/me'), getApi('/notification/me'), meetingsOff ? Promise.resolve(null) : getApi('/meeting/me/pending'),
+    ]);
+    if (meetings.status === 'rejected' && (meetings.reason?.response?.status ?? 500) < 500) meetingsOff = true;
     // ຮັບສະເພາະຮູບແບບທີ່ຖືກ (API ເກົ່າ / ຜິດພາດ = ຄືບໍ່ມີສິດ / ບໍ່ມີແຈ້ງເຕືອນ — ບໍ່ໃຫ້ໜ້າພັງ)
     const a = approvals.status === 'fulfilled' ? approvals.value.data : undefined;
     const n = notifications.status === 'fulfilled' ? notifications.value.data : undefined;
@@ -41,6 +53,7 @@ export const refreshMyInbox = () => {
       ...state,
       approvals: a === undefined ? state.approvals : a?.rights && a?.pending ? a : NO_APPROVALS,
       notifications: n === undefined ? state.notifications : Array.isArray(n?.data) ? { data: n.data, unread: Number(n.unread) || 0 } : { data: [], unread: 0 },
+      meetings: meetingsOff ? 0 : meetings.status === 'fulfilled' ? Number(meetings.value?.data?.total) || 0 : state.meetings,
       loaded: true,
     };
     emit();
@@ -66,7 +79,7 @@ const receive = (raw: MyNotification) => {
   const n: MyNotification = { _uuid: raw._uuid, type: raw.type, title: raw.title, body: raw.body, ref: raw.ref, is_new: true, createdAt: raw.createdAt };
   state = { ...state, notifications: { data: [n, ...current.data], unread: current.unread + 1 }, arrived: n };
   emit();
-  if (n.type === 'approval' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
+  if (n.type === 'approval' || n.type === 'meeting' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
   // HR ສົ່ງວຽກມາໃຫ້ບັນຊີ → ຕົວເລກເທິງໄອຄອນ ແລະ ໜ້າຈ່າຍເງິນ ອັບເດດທັນທີ
   if (n.type === 'accounting') refreshAccountingPending();
 };
@@ -170,6 +183,9 @@ export const canApprove = (inbox: MyInbox) => (inbox.approvals ? KINDS.some((k) 
 /** ຈຳນວນທີ່ລໍຂ້ອຍອະນຸມັດ (ທຸກປະເພດທີ່ມີສິດ) */
 export const pendingApprovals = (inbox: MyInbox) =>
   inbox.approvals ? KINDS.reduce((sum, k) => sum + (inbox.approvals!.rights[k] ? Number(inbox.approvals!.pending[k]) || 0 : 0), 0) : 0;
+
+/** ປະຊຸມທີ່ລໍຂ້ອຍເຮັດ */
+export const pendingMeetings = (inbox: MyInbox) => inbox.meetings;
 
 export const unreadNotifications = (inbox: MyInbox) => inbox.notifications?.unread ?? 0;
 

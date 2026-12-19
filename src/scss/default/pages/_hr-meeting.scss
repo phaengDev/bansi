@@ -1,0 +1,798 @@
+// ===== ການປະຊຸມ (pages/hr/meeting, me/MyMeetings) — prefix mtg-; ປ້າຍສະຖານະໃຊ້ .mv-status ຂອງໜ້າການເຄື່ອນໄຫວ =====
+
+$mtg-ink: #14314d;
+$mtg-muted: #7b8a97;
+$mtg-line: #e3eaf0;
+$mtg-accent: #0e8a7d;
+$mtg-deep: #0b6b62;
+$mtg-soft: #e2f5f2;
+
+// ສີຂອງການເຂົ້າ / ຄຳຕອບ — ໃຊ້ຊຸດດຽວທັງໝົດ
+@mixin mtg-tone($color, $soft) { color: $color; background: $soft; }
+
+.mtg-status.is-live {
+  color: #fff;
+  background: $mtg-accent;
+
+  i { font-size: 7px; animation: mtg-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes mtg-pulse { 50% { opacity: 0.25; } }
+
+// ---- ລາຍການ: ແຖບເຄື່ອງມື ----
+.mtg-toolbar-gap { flex: 1; }
+.mtg-tab-mine:not(.is-active) { color: #a8620a; em { color: #fff; background: #e28b12; } }
+.mtg-range.rs-picker { width: 225px; }
+.mtg-range .rs-picker-toggle,
+.mtg-range .rs-picker-input-group { height: 38px; border-radius: 10px; }
+.mtg-rooms-btn { height: 38px; }
+
+// ---- ມື້ → ບັດ ----
+.mtg-days { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
+
+.mtg-day {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+
+  > div { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+}
+
+.mtg-date {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  width: 78px;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  color: $mtg-ink;
+  background: #f6f8fa;
+  border: 1px solid $mtg-line;
+  border-radius: 12px;
+  line-height: 1.25;
+
+  small { color: $mtg-muted; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  b { font-size: 23px; font-weight: 800; }
+  em { color: $mtg-muted; font-size: 11px; font-style: normal; }
+
+  &.is-today { color: #fff; background: linear-gradient(150deg, #17a797, $mtg-deep); border-color: $mtg-deep; small, em { color: rgba(255, 255, 255, 0.85); } }
+}
+
+.mtg-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid $mtg-line;
+  border-left: 4px solid $mtg-accent;
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover { border-color: #9fd6ce; border-left-color: $mtg-accent; box-shadow: 0 6px 18px rgba(20, 62, 80, 0.08); }
+  &.is-ended { border-left-color: #b9c6d1; }
+  &.is-due { border-left-color: #e28b12; background: linear-gradient(90deg, #fffaf0, #fff 45%); }
+  &.is-live { border-left-color: #17a797; background: linear-gradient(90deg, #f0fbf9, #fff 45%); }
+  &.is-needed { border-left-color: #e28b12; }
+  &.is-cancelled { border-left-color: #d5dde4; background: #fafbfc; h4 span { color: $mtg-muted; text-decoration: line-through; } }
+}
+// ທັງບັດກົດໄດ້ (ປຸ່ມໃນບັດຢູ່ເທິງກວ່າ)
+.mtg-card-open { position: absolute; inset: 0; background: none; border: 0; border-radius: 12px; cursor: pointer; &:focus-visible { outline: 2px solid $mtg-accent; } }
+
+.mtg-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
+
+  b { color: $mtg-ink; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  span { color: #5b6f80; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  small { margin-top: 3px; color: $mtg-muted; font-size: 11px; white-space: nowrap; }
+}
+
+.mtg-card-body {
+  min-width: 0;
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: $mtg-ink;
+    font-size: 14.5px;
+    font-weight: 700;
+
+    > i { color: #a8620a; font-size: 12px; }
+    > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    margin: 5px 0 0;
+    color: #5b6f80;
+    font-size: 12.5px;
+
+    i { width: 14px; color: #9aa8b4; font-size: 11px; text-align: center; }
+    .is-real { color: $mtg-deep; font-weight: 600; i { color: $mtg-accent; } }
+  }
+}
+
+.mtg-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  @include mtg-tone(#5b6f80, #eef2f6);
+
+  i { font-size: 10px; }
+  &.is-chair { @include mtg-tone($mtg-deep, $mtg-soft); }
+  &.is-secretary { @include mtg-tone(#1d6fb8, #e6f1fb); }
+}
+
+.mtg-needs { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; pointer-events: none; }
+.mtg-need {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  @include mtg-tone(#8a4b04, #fff1d6);
+}
+.mtg-accept {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  color: #fff;
+  background: $mtg-accent;
+  border: 0;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+
+  &:hover:not(:disabled) { background: $mtg-deep; }
+  &.is-soft { color: $mtg-deep; background: $mtg-soft; &:hover:not(:disabled) { color: #fff; } }
+  &.is-end { background: #d64550; &:hover:not(:disabled) { background: #b8343f; } }
+}
+
+.mtg-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 9px; }
+.mtg-card-people { display: inline-flex; align-items: center; gap: 10px; }
+
+.mtg-faces {
+  display: inline-flex;
+  align-items: center;
+
+  .hr-avatar { border: 2px solid #fff; box-sizing: content-box; }
+  .hr-avatar + .hr-avatar { margin-left: -8px; }
+  em { margin-left: 4px; color: #5b6f80; font-size: 11.5px; font-style: normal; font-weight: 700; }
+}
+
+.mtg-counts {
+  display: inline-flex;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  i { font-size: 10.5px; }
+  .is-ok { color: #0e9460; }
+  .is-late { color: #b7791f; }
+  .is-absent { color: #c4343a; }
+  .is-wait { color: #9aa8b4; }
+}
+
+// ---- ຟອມນັດ ----
+.rs-modal.acc-book-modal.acs-modal.mtg-form,
+.rs-modal.acc-book-modal.acs-modal.mtg-sheet,
+.rs-modal.acc-book-modal.acs-modal.mtg-rooms-modal {
+  --book-accent: #{$mtg-accent};
+  --book-accent-dark: #{$mtg-deep};
+}
+.rs-modal.acc-book-modal.acs-modal.mtg-form.is-wide { --rs-modal-size: 900px; }
+
+.mtg-lengths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+
+  button {
+    height: 28px;
+    padding: 0 12px;
+    color: #5b6f80;
+    background: #f1f5f8;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+
+    &:hover { color: $mtg-deep; background: $mtg-soft; }
+    &.is-on { color: $mtg-deep; background: $mtg-soft; border-color: #a5dcd4; }
+  }
+}
+
+.mtg-repeat-count {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 6px;
+
+  b { color: $mtg-deep; font-size: 14px; }
+  small { color: $mtg-muted; font-size: 12px; }
+}
+
+.mtg-private {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid $mtg-line;
+  border-radius: 10px;
+  cursor: pointer;
+
+  > i { width: 18px; color: #9aa8b4; text-align: center; }
+  > span { flex: 1; min-width: 0; }
+  b { display: block; color: $mtg-ink; font-size: 13px; }
+  small { color: $mtg-muted; font-size: 12px; }
+  .rs-toggle { margin-left: auto; }
+  &.is-on { background: #fff8ea; border-color: #f1d08f; > i { color: #b7791f; } }
+}
+
+.mtg-rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+
+  button {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    background: #fff;
+    border: 1px solid #dfe7ee;
+    border-radius: 11px;
+    text-align: left;
+
+    > i { margin-top: 2px; color: $mtg-accent; font-size: 17px; }
+    > span { min-width: 0; }
+    b { display: block; color: $mtg-ink; font-size: 13.5px; }
+    small { display: block; color: $mtg-muted; font-size: 12px; }
+    em { display: inline-block; margin-top: 5px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-style: normal; font-weight: 700; @include mtg-tone(#0e9460, #e3f7ee); }
+    em.is-busy { @include mtg-tone(#c4343a, #fdecec); }
+    em.is-small { @include mtg-tone(#a8620a, #fff4dc); }
+
+    &:hover:not(:disabled) { border-color: #9fd6ce; }
+    &.is-active { background: #f0fbf9; border-color: $mtg-accent; box-shadow: 0 0 0 1px $mtg-accent; }
+    &.is-busy { background: #fafbfc; > i { color: #b9c6d1; } }
+    &:disabled { cursor: not-allowed; }
+  }
+}
+
+.mtg-add-people { display: flex; flex-wrap: wrap; gap: 8px; .acc-class-add { height: 38px; } }
+
+// ຄົນ: ແຖວໃນຟອມ ແລະ ໃນແຜ່ນ
+.mtg-people,
+.mtg-attendees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid #f0f3f6; }
+  li:last-child { border-bottom: 0; }
+  .hr-avatar.is-sm { width: 32px; height: 32px; b { font-size: 13px; } }
+}
+.mtg-people {
+  max-height: 320px;
+  padding: 2px 12px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid $mtg-line;
+  border-radius: 11px;
+
+  li.is-conflict { margin: 0 -12px; padding: 8px 12px; background: #fffaf0; }
+}
+.mtg-people-name {
+  flex: 1;
+  min-width: 0;
+
+  b { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: $mtg-ink; font-size: 13px; font-weight: 700; }
+  b em { padding: 0 7px; border-radius: 10px; font-size: 10.5px; font-style: normal; @include mtg-tone(#1d6fb8, #e6f1fb); }
+  b em.is-chair { @include mtg-tone($mtg-deep, $mtg-soft); }
+  b em.is-soft { @include mtg-tone(#7b8a97, #eef2f6); }
+  small { display: block; overflow: hidden; color: $mtg-muted; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+  small.mtg-rsvp-note { color: #a8620a; white-space: normal; }
+}
+.mtg-reasons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; em { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-style: normal; font-weight: 600; @include mtg-tone(#8a4b04, #fff1d6); } }
+
+.mtg-required {
+  flex: none;
+  min-width: 78px;
+  padding: 3px 10px;
+  color: #7b8a97;
+  background: #f1f5f8;
+  border: 0;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+
+  &.is-on { @include mtg-tone(#1d6fb8, #e6f1fb); }
+}
+
+.mtg-guests {
+  > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; b { color: $mtg-ink; font-size: 13px; } small { color: $mtg-muted; font-size: 12px; } }
+}
+.mtg-guest-row { display: grid; grid-template-columns: 1.2fr 1.2fr 0.9fr 28px; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mtg-guest-icon { display: inline-grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 50%; font-size: 12px; @include mtg-tone(#a8620a, #fff4dc); }
+.hr-opt .mtg-guest-icon { width: 24px; height: 24px; font-size: 10px; }
+
+.mtg-add-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  color: $mtg-deep;
+  background: #fff;
+  border: 1px dashed #9fd6ce;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+
+  &:hover:not(:disabled) { background: #f0fbf9; }
+  &:disabled { opacity: 0.5; }
+}
+
+.mtg-agenda-edit .mtg-add-row { margin-top: 2px; }
+.mtg-agenda-row { display: grid; grid-template-columns: 26px minmax(0, 1.5fr) minmax(0, 1fr) 72px auto; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mtg-agenda-no {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  @include mtg-tone($mtg-deep, $mtg-soft);
+}
+.mtg-agenda-acts { display: inline-flex; .acc-gl-act { width: 24px; } }
+.mtg-over { color: #c4343a; }
+
+.mtg-form-summary { margin: 14px 0 0; padding: 10px 14px; color: $mtg-deep; background: $mtg-soft; border-radius: 10px; font-size: 13px; }
+
+// ---- ແຜ່ນປະຊຸມ ----
+.rs-modal.acc-book-modal.acs-modal.mtg-sheet {
+  --rs-modal-size: 1220px;
+
+  .rs-modal-body { overflow: hidden; }
+  .rs-modal-footer { flex-wrap: wrap; gap: 8px; }
+  .rs-modal-footer .acc-book-btn { margin: 0; }
+}
+.acc-book-modal-head.mtg-sheet-head {
+  > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+  > .mv-status { flex-direction: row; margin-left: auto; }
+  .rs-modal-title .fa-lock { color: #f5d08a; font-size: 13px; }
+}
+
+.mtg-session {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 20px;
+  background: #f0fbf9;
+  border-bottom: 1px solid #cfe9e5;
+
+  > i { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 11px; font-size: 15px; @include mtg-tone($mtg-deep, #d3f0eb); }
+  > span { flex: 1; min-width: 0; }
+  b { display: block; color: $mtg-ink; font-size: 14.5px; font-weight: 800; }
+  small { display: block; color: #5b6f80; font-size: 12.5px; strong { color: $mtg-ink; } }
+  em { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 1px 9px; border-radius: 20px; font-size: 11.5px; font-style: normal; font-weight: 700; @include mtg-tone(#a8620a, #ffeccb); }
+  > div { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+
+  &.is-due { background: #fffaf0; border-bottom-color: #f4dfb4; > i { @include mtg-tone(#a8620a, #ffeccb); } }
+  &.is-wait, &.is-done { background: #f6f8fa; border-bottom-color: $mtg-line; > i { @include mtg-tone(#5b6f80, #e6ecf1); } }
+  &.is-live > i { color: #fff; background: $mtg-accent; font-size: 11px; animation: mtg-ring 1.8s ease-out infinite; }
+}
+@keyframes mtg-ring { 0% { box-shadow: 0 0 0 0 rgba(14, 138, 125, 0.45); } 100% { box-shadow: 0 0 0 12px rgba(14, 138, 125, 0); } }
+
+.mtg-session-btn {
+  display: inline-flex;
+  height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 22px;
+  color: #fff;
+  background: $mtg-accent;
+  border: 0;
+  border-radius: 11px;
+  box-shadow: 0 4px 12px rgba(14, 138, 125, 0.28);
+  font-size: 14px;
+  font-weight: 800;
+
+  &:hover:not(:disabled) { background: $mtg-deep; }
+  &:disabled { opacity: 0.65; }
+  &.is-end { background: #d64550; box-shadow: 0 4px 12px rgba(214, 69, 80, 0.26); &:hover:not(:disabled) { background: #b8343f; } }
+  &.is-soft { height: 36px; padding: 0 16px; color: $mtg-deep; background: #fff; border: 1px solid #9fd6ce; box-shadow: none; font-size: 13px; &:hover:not(:disabled) { background: $mtg-soft; } }
+}
+.mtg-session-link { padding: 4px 2px; color: $mtg-deep; background: none; border: 0; font-size: 12.5px; font-weight: 700; i { font-size: 11px; } &:hover:not(:disabled) { text-decoration: underline; } }
+
+// ---- ປິດປະຊຸມ ----
+.rs-modal.acc-book-modal.acs-modal.mtg-close { --rs-modal-size: 720px; --book-accent: #{$mtg-accent}; --book-accent-dark: #{$mtg-deep}; }
+.mtg-time-gap { display: block; margin-top: 4px; color: $mtg-muted; font-size: 12px; }
+.mtg-close .mtg-attendees + .acc-rp-btn { margin-top: 10px; }
+.mtg-close-result { display: flex; flex-direction: column; gap: 10px; }
+
+.mtg-sheet-body {
+  display: grid;
+  height: calc(100vh - 230px);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+
+  > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 14px; padding: 18px 20px; overflow-y: auto; }
+  > div > * { flex: none; }
+}
+.mtg-session + .mtg-sheet-body { height: calc(100vh - 294px); }
+.mtg-sheet-side { background: #f6f8fa; border-right: 1px solid $mtg-line; }
+
+.mtg-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid $mtg-line;
+  border-radius: 12px;
+
+  .mtg-date { position: static; align-self: start; }
+  p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: 0 0 4px; color: #3d5266; font-size: 13px; }
+  p > i { width: 16px; color: #9aa8b4; font-size: 12px; text-align: center; }
+  p b { color: $mtg-ink; }
+  footer { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid #f0f3f6; }
+  footer .acc-rp-btn { height: 32px; padding: 0 12px; }
+}
+.mtg-join.acc-rp-btn { color: $mtg-deep; border-color: #9fd6ce; text-decoration: none; &.is-live { color: #fff; background: $mtg-accent; border-color: $mtg-accent; } }
+.mtg-detail { margin: 0; color: #3d5266; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.mtg-answer {
+  padding: 13px 14px;
+  background: #fff;
+  border: 1px solid $mtg-line;
+  border-radius: 12px;
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; b { color: $mtg-ink; font-size: 13.5px; } }
+  > small { display: block; margin-top: 4px; color: $mtg-muted; }
+  > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    display: inline-flex;
+    height: 34px;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 14px;
+    color: #3d5266;
+    background: #fff;
+    border: 1px solid #d5dee6;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+
+    &:hover:not(:disabled) { background: #f6f8fa; }
+    &.is-yes { color: #fff; background: $mtg-accent; border-color: $mtg-accent; &:hover:not(:disabled) { background: $mtg-deep; } }
+    &.is-no { color: #c4343a; border-color: #f3c4cc; &:hover:not(:disabled) { background: #fff5f5; } }
+  }
+  &.is-waiting { background: #fffaf0; border-color: #f1d08f; }
+}
+
+.mtg-section {
+  > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  > header h4 { margin: 0; color: #3d5266; font-size: 13.5px; font-weight: 800; i { margin-right: 6px; color: $mtg-accent; } }
+  > header h4 em { margin-left: 7px; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-style: normal; @include mtg-tone($mtg-deep, $mtg-soft); }
+  > header .acc-rp-btn { height: 30px; padding: 0 10px; font-size: 12px; }
+}
+.mtg-sheet-side .mtg-section { padding: 13px 14px; background: #fff; border: 1px solid $mtg-line; border-radius: 12px; }
+.mtg-section.is-previous { padding: 13px 14px; background: #fffaf0; border: 1px solid #f4dfb4; border-radius: 12px; }
+
+.mtg-hint { display: block; margin: 0 0 8px; color: $mtg-muted; font-size: 12px; }
+.mtg-none { margin: 0; color: $mtg-muted; font-size: 13px; }
+
+.mtg-attend-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+
+  span { padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .is-ok { @include mtg-tone(#0e7a52, #e3f7ee); }
+  .is-late { @include mtg-tone(#a8620a, #fff4dc); }
+  .is-absent { @include mtg-tone(#c4343a, #fdecec); }
+  .is-leave { @include mtg-tone(#1d6fb8, #e6f1fb); }
+}
+
+.mtg-attend {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  background: #eef3f7;
+  border-radius: 9px;
+
+  button {
+    display: inline-flex;
+    height: 28px;
+    align-items: center;
+    gap: 5px;
+    padding: 0 9px;
+    color: #5b6f80;
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+
+    i { font-size: 10.5px; }
+    &:hover { color: $mtg-ink; }
+    &.is-on { color: #fff; box-shadow: 0 1px 4px rgba(20, 49, 77, 0.2); }
+    &.is-on.is-ok { background: #0e9460; }
+    &.is-on.is-late { background: #d08a14; }
+    &.is-on.is-absent { background: #d64550; }
+    &.is-on.is-leave { background: #1d7fc4; }
+  }
+}
+.mtg-attend-tag,
+.mtg-rsvp {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  @include mtg-tone(#7b8a97, #eef2f6);
+
+  i { font-size: 10px; }
+  &.is-ok, &.is-yes { @include mtg-tone(#0e7a52, #e3f7ee); }
+  &.is-late { @include mtg-tone(#a8620a, #fff4dc); }
+  &.is-absent, &.is-no { @include mtg-tone(#c4343a, #fdecec); }
+  &.is-leave, &.is-sub { @include mtg-tone(#1d6fb8, #e6f1fb); }
+}
+.mtg-ack { color: #ccd6df; font-size: 13px; &.is-on { color: #0e9460; } }
+
+// ---- ບົດບັນທຶກ ----
+.mtg-save-state { color: $mtg-muted; font-size: 12px; &.is-saved { color: #0e9460; } &.is-failed { color: #c4343a; font-weight: 700; } }
+
+.mtg-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #f0fbf9;
+  border: 1px solid #a5dcd4;
+  border-radius: 12px;
+
+  > i { color: $mtg-accent; font-size: 22px; }
+  > span { flex: 1; min-width: 0; }
+  b { display: block; color: $mtg-ink; font-size: 13.5px; }
+  small { color: $mtg-muted; }
+}
+.mtg-approved { margin: 0; padding: 9px 13px; color: #0e7a52; background: #e3f7ee; border-radius: 10px; font-size: 12.5px; }
+
+.mtg-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li { border: 1px solid $mtg-line; border-radius: 12px; }
+  > li > header { display: flex; align-items: center; gap: 10px; padding: 10px 13px; b { color: $mtg-ink; font-size: 13.5px; } small { margin-left: auto; color: $mtg-muted; font-size: 12px; text-align: right; } }
+  > li.is-general .mtg-agenda-no { @include mtg-tone(#7b8a97, #eef2f6); }
+}
+.mtg-agenda-body { display: flex; flex-direction: column; gap: 9px; padding: 0 13px 13px; &:empty { display: none; } }
+.mtg-text.rs-input { min-height: 58px; border-radius: 9px; font-size: 13px; }
+.mtg-text-view { margin: 0; color: #2b4257; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.mtg-notes { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.mtg-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  background: #f8fafc;
+  border-left: 3px solid #b9c6d1;
+  border-radius: 8px;
+
+  > i { width: 16px; margin-top: 3px; color: #8a9aa8; font-size: 13px; text-align: center; }
+  > span:nth-child(2) { flex: 1; min-width: 0; }
+  small { color: $mtg-muted; font-size: 11.5px; font-weight: 600; }
+  p { margin: 1px 0 0; color: $mtg-ink; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  &.is-opinion { background: #f4f8fd; border-left-color: #5b9ee0; > i { color: #1d7fc4; } }
+  &.is-resolution { background: #f0fbf9; border-left-color: $mtg-accent; > i { color: $mtg-accent; } p { font-weight: 600; } }
+  &.is-action { background: #f7f4fe; border-left-color: #7c5cf0; > i { color: #5b3fc4; } }
+  &.is-overdue .mtg-due { color: #c4343a; }
+  &.is-editing { display: block; padding: 0; background: none; border: 0; }
+}
+.mtg-note-acts { display: inline-flex; flex: none; opacity: 0.55; transition: opacity 0.15s; }
+.mtg-note:hover .mtg-note-acts, .mtg-note-acts:focus-within { opacity: 1; }
+.mtg-action-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; > small { flex: 1; min-width: 0; } }
+
+.mtg-votes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; em { padding: 1px 9px; border-radius: 10px; font-size: 11.5px; font-style: normal; } .is-yes { @include mtg-tone(#0e7a52, #d9f3e7); } .is-no { @include mtg-tone(#c4343a, #fdecec); } .is-abstain { @include mtg-tone(#5b6f80, #e8eef3); } }
+
+.mtg-note-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+
+  button { display: inline-flex; height: 30px; align-items: center; gap: 6px; padding: 0 12px; color: #5b6f80; background: #fff; border: 1px dashed #c9d5df; border-radius: 20px; font-size: 12px; font-weight: 700; }
+  .is-opinion:hover { color: #1d7fc4; border-color: #5b9ee0; background: #f4f8fd; }
+  .is-resolution:hover { color: $mtg-deep; border-color: $mtg-accent; background: #f0fbf9; }
+  .is-action:hover { color: #5b3fc4; border-color: #7c5cf0; background: #f7f4fe; }
+}
+
+.mtg-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #c9d5df;
+  border-radius: 11px;
+  box-shadow: 0 4px 14px rgba(20, 49, 77, 0.07);
+
+  > header { color: $mtg-ink; font-size: 13px; font-weight: 800; i { margin-right: 5px; } }
+  > footer { display: flex; justify-content: flex-end; gap: 8px; .acc-rp-btn, .acc-class-add { height: 32px; } }
+  &.is-opinion { border-color: #a9cdf0; > header i { color: #1d7fc4; } }
+  &.is-resolution { border-color: #9fd6ce; > header i { color: $mtg-accent; } }
+  &.is-action { border-color: #c9bbf7; > header i { color: #5b3fc4; } }
+}
+.mtg-composer-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.mtg-composer-note { color: $mtg-muted; font-size: 11.5px; }
+.mtg-votes-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; label { flex: 1; min-width: 90px; margin: 0; } label span { display: block; margin-bottom: 3px; color: #5b6f80; font-size: 11.5px; font-weight: 700; } }
+
+.mtg-timeline {
+  summary { color: #5b6f80; font-size: 12.5px; font-weight: 700; cursor: pointer; em { margin-left: 4px; padding: 0 7px; background: #eef2f6; border-radius: 10px; font-size: 11px; font-style: normal; } }
+  ul { margin: 10px 0 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #edf1f4; font-size: 12.5px; }
+  li > i { width: 16px; margin-top: 3px; color: #9aa8b4; text-align: center; }
+  li > span { flex: 1; min-width: 0; color: #3d5266; }
+  li small { display: block; color: $mtg-muted; overflow-wrap: anywhere; }
+  time { flex: none; color: $mtg-muted; font-size: 11.5px; }
+}
+
+// ---- ຫ້ອງປະຊຸມ ----
+.rs-modal.acc-book-modal.acs-modal.mtg-rooms-modal { --rs-modal-size: 680px; }
+.mtg-room-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 18px 20px;
+
+  article { display: flex; align-items: center; gap: 12px; padding: 11px 14px; background: #fff; border: 1px solid $mtg-line; border-radius: 11px; }
+  article > i { color: $mtg-accent; font-size: 18px; }
+  article > span:nth-child(2) { flex: 1; min-width: 0; b { display: block; color: $mtg-ink; } small { color: $mtg-muted; font-size: 12px; } }
+  article > em { padding: 2px 9px; border-radius: 20px; font-size: 11.5px; font-style: normal; font-weight: 700; @include mtg-tone($mtg-deep, $mtg-soft); }
+  article.is-off { background: #fafbfc; > i { color: #b9c6d1; } b { color: $mtg-muted; } }
+  > .mtg-add-row { align-self: flex-start; }
+}
+.mtg-room-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  padding: 13px;
+  background: #f0fbf9;
+  border: 1px solid #a5dcd4;
+  border-radius: 11px;
+
+  > span { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 8px; .acc-rp-btn, .acc-class-add { height: 34px; } }
+}
+.mtg-late-setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid $mtg-line;
+
+  > span { flex: 1; min-width: 0; b { display: block; color: $mtg-ink; font-size: 13px; } small { color: $mtg-muted; font-size: 12px; } }
+  .rs-input-number, .rs-input-group { width: 84px; }
+}
+
+// ---- ໃບພິມ A4 ----
+.mtg-paper-modal { --rs-modal-size: 860px; .rs-modal-body { padding: 16px; background: #eef2f5; border-radius: 10px; } }
+.mtg-paper {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 34px 40px;
+  color: #16242f;
+  font-size: 13px;
+  line-height: 1.55;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(20, 40, 60, 0.12);
+
+  .acc-ivp-nation { margin: 0 0 14px; }
+  h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 5px 8px; border: 1px solid #8d9aa5; text-align: left; vertical-align: top; }
+  th { font-weight: 700; background: #f1f4f6; }
+  th:first-child, td:first-child { width: 42px; text-align: center; }
+}
+.mtg-paper-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+
+  > div { display: flex; align-items: flex-start; gap: 10px; max-width: 56%; }
+  > div:last-child { flex-direction: column; align-items: flex-end; gap: 2px; max-width: none; text-align: right; white-space: nowrap; }
+  img { width: 44px; height: 44px; object-fit: contain; }
+  b { display: block; font-size: 13.5px; }
+  small { color: #4b5a66; font-size: 11.5px; }
+  > div:last-child b { display: inline; font-size: 13px; }
+}
+.mtg-paper-title { margin: 18px 0 12px; text-align: center; h2 { margin: 0; font-size: 20px; font-weight: 800; } p { margin: 2px 0 0; font-size: 15px; font-weight: 700; } em { display: inline-block; margin-top: 4px; padding: 1px 12px; color: #a8620a; border: 1px solid #e6c07a; border-radius: 20px; font-size: 11.5px; font-style: normal; } }
+.mtg-paper-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 24px; margin: 0; > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); } > div:last-child { grid-column: 1 / -1; } dt { color: #4b5a66; font-weight: 600; } dd { margin: 0; overflow-wrap: anywhere; } }
+.mtg-paper-agenda { margin: 0; padding-left: 22px; li { margin-bottom: 8px; } ul { margin: 3px 0; padding-left: 18px; } ul li { margin: 0; } p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; } small { color: #4b5a66; } .is-resolution { padding: 3px 9px; background: #f1f6f5; border-left: 3px solid #16242f; } }
+.mtg-paper-summary { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mtg-paper-signs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 28px;
+  text-align: center;
+
+  > div { display: flex; flex-direction: column; align-items: center; }
+  span { width: 70%; height: 62px; border-bottom: 1px dotted #6c7a86; }
+  small { margin-top: 5px; font-size: 12.5px; font-weight: 600; }
+  em { margin-top: 2px; color: #6c7a86; font-size: 11px; font-style: normal; }
+}
+.mtg-paper-foot { display: block; margin-top: 18px; color: #7b8a97; font-size: 10.5px; text-align: right; }
+
+// ---- ຈໍແຄບ ----
+@media (max-width: 1080px) {
+  .mtg-attend button span { display: none; }
+}
+@media (max-width: 991.98px) {
+  .rs-modal.acc-book-modal.acs-modal.mtg-sheet .rs-modal-body { max-height: calc(100vh - 220px); overflow-y: auto; }
+  .mtg-sheet-body, .mtg-session + .mtg-sheet-body { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; > div { overflow: visible; } }
+  .mtg-sheet-side { border-right: 0; border-bottom: 1px solid $mtg-line; }
+}
+@media (max-width: 767.98px) {
+  .mtg-day { grid-template-columns: 1fr; }
+  .mtg-date { position: static; width: 100%; flex-direction: row; justify-content: center; gap: 8px; padding: 5px; b { font-size: 16px; } }
+  .mtg-info .mtg-date { width: 78px; flex-direction: column; gap: 0; b { font-size: 23px; } }
+  .mtg-card { grid-template-columns: 56px minmax(0, 1fr); gap: 10px; }
+  .mtg-card-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .mtg-toolbar-gap { display: none; }
+  .mtg-range.rs-picker { width: 100%; }
+  .mtg-agenda-row { grid-template-columns: 26px minmax(0, 1fr) 76px; > .rs-input { grid-column: 2 / -1; } > .rs-picker { grid-column: 2; } .mtg-agenda-acts { grid-column: 2 / -1; justify-content: flex-end; } }
+  .mtg-people li { flex-wrap: wrap; }
+  .mtg-people-name { flex-basis: 45%; }
+  .mtg-session { flex-wrap: wrap; padding: 11px 14px; > div { width: 100%; } .mtg-session-btn { flex: 1; justify-content: center; } }
+  .mtg-reasons { order: 5; width: 100%; justify-content: flex-start; padding-left: 42px; }
+  .mtg-page .acs-toolbar .acc-type-segment { max-width: 100%; overflow-x: auto; scrollbar-width: none; button { flex: none; white-space: nowrap; } }
+  .mtg-guest-row { grid-template-columns: 1fr 28px; > .rs-input:not(:first-child) { grid-column: 1; } }
+  .mtg-room-form, .mtg-composer-pair { grid-template-columns: 1fr; }
+  .mtg-paper { padding: 18px; }
+}

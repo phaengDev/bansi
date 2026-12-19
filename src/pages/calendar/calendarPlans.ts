@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAccountMenus, useMyEmployee } from '../account/accountMenus'
 import { planHas, useCompanyPlan } from '../account/companyPlan'
 import { useGetData, type Holiday } from '../hr/attendance/attendanceApi'
+import { HR_MEETINGS, MY_MEETINGS, meetingListUrl, type Meeting, type MeetingBase } from '../hr/meeting/meetingApi'
 import { TASK_DONE, type Task } from '../hr/task/taskApi'
 import { isPlanDone, type WorkPlan, type WorkPlanPage, type WorkPlanRange } from '../me/meApi'
 import { getApi, postApi } from '../../utils/configApi'
@@ -165,6 +166,50 @@ export const useCalendarTasks = (from: string, to: string) => {
   }, [rows, today])
 
   return { source, tasksOn, counts, loading, reload }
+}
+
+/** ປະຊຸມຂອງມື້ໜຶ່ງ — waiting = ລໍຂ້ອຍ (ຕອບຮັບ, ບົດບັນທຶກ, ຮັບຊາບ) */
+export type DayMeetings = { list: Meeting[]; waiting: number }
+const NO_MEETINGS: DayMeetings = { list: [], waiting: 0 }
+
+/**
+ * ປະຊຸມໃນປະຕິທິນ: ຜູກກັບພະນັກງານ = ປະຊຸມຂອງຂ້ອຍ (/meeting/me); ບໍ່ຜູກ ແຕ່ມີເມນູ "ການປະຊຸມ" = ທຸກປະຊຸມຂອງບໍລິສັດ.
+ * ນັດທີ່ຍົກເລີກບໍ່ສະແດງ; ໂຫຼດບໍ່ໄດ້ = ບໍ່ສະແດງ (ບໍ່ເດັ້ງແຈ້ງເຕືອນ ຄືວຽກມອບໝາຍ)
+ */
+export const useCalendarMeetings = (from: string, to: string) => {
+  const menu = useAccountMenus().some((item) => item.id === 'meetings')
+  const me = useMyEmployee()
+  const hr = planHas(useCompanyPlan(), 'hr')
+  const base: MeetingBase | null = !hr ? null : me ? MY_MEETINGS : menu ? HR_MEETINGS : null
+  const [rows, setRows] = useState<Meeting[]>([])
+
+  const reload = useCallback(async () => {
+    if (!base) return setRows([])
+    try {
+      const res = await getApi(meetingListUrl(base), { params: { from, to } })
+      setRows(res.data?.data ?? [])
+    } catch (error) {
+      console.error(error)
+    }
+  }, [base, from, to])
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  const byDay = useMemo(() => {
+    const days = new Map<string, Meeting[]>()
+    for (const meeting of rows) {
+      if (meeting.state === 'cancelled') continue
+      days.set(meeting.meeting_date, [...(days.get(meeting.meeting_date) ?? []), meeting])
+    }
+    return days
+  }, [rows])
+  const meetingsOn = useCallback((key: string): DayMeetings => {
+    const list = byDay.get(key)
+    return list ? { list, waiting: list.filter((m) => m.needs.length).length } : NO_MEETINGS
+  }, [byDay])
+
+  return { base, meetingsOn, reload }
 }
 
 /**

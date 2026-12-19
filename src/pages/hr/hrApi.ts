@@ -468,7 +468,8 @@ export const DOCUMENT_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf,
 
 /** ໄອຄອນຂອງເອກະສານ */
 export const docIcon = (doc: { mime_type?: string | null; original_name: string }) => {
-  const kind = doc.mime_type || doc.original_name;
+  // browser ທີ່ບໍ່ຮູ້ຈັກຊະນິດໄຟລ໌ ສົ່ງ octet-stream ມາ — ເບິ່ງຈາກນາມສະກຸນແທນ
+  const kind = doc.mime_type && !/octet-stream/i.test(doc.mime_type) ? doc.mime_type : doc.original_name;
   if (/pdf/i.test(kind)) return 'fa-file-pdf';
   if (/image/i.test(kind)) return 'fa-file-image';
   if (/presentation|powerpoint|\.pptx?$/i.test(kind)) return 'fa-file-powerpoint';

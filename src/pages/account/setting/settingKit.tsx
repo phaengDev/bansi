@@ -282,7 +282,7 @@ export const MetaChip = ({ icon, children, tone }: { icon?: string; children: Re
  * ກອບຟອມ popup ມາດຕະຖານ — ຫົວ (ໄອຄອນ + ຫົວຂໍ້ + ຄຳແນະນຳ), ເນື້ອໃນ, ທ້າຍ (ຍົກເລີກ / ບັນທຶກ).
  * ເນື້ອໃນແບ່ງກຸ່ມດ້ວຍ <FormSection> ທີ່ເປັນຕາລາງ 2 ຖັນ
  */
-export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, keyboard = true, resultOnly }: {
+export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly }: {
   title: string;
   hint?: string;
   icon: string;
@@ -297,6 +297,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   className?: string;
   /** ປຸ່ມຢືນຢັນແທນ "ບັນທຶກ" — ເຊັ່ນ ອະນຸມັດ / ປະຕິເສດ (danger = ສີແດງ, disabled = ກົດບໍ່ໄດ້ ເມື່ອບໍ່ມີຫຍັງໃຫ້ເຮັດ) */
   submit?: { label: string; icon?: string; danger?: boolean; disabled?: boolean };
+  /** ຄຳໃນປຸ່ມປິດ ແທນ "ຍົກເລີກ" — ເມື່ອການກະທຳເອງກໍ່ຊື່ວ່າ "ຍົກເລີກ…" (ກັນສັບສົນ) */
+  closeLabel?: string;
   /** false = Esc ບໍ່ປິດກ່ອງ — ຟອມຍາວທີ່ມີ dropdown (Esc ປິດ dropdown ແລ້ວປິດກ່ອງນຳ ຂໍ້ມູນທີ່ປ້ອນຫາຍ) */
   keyboard?: boolean;
   /** ກ່ອງສະແດງຜົນ (ບັນທຶກແລ້ວ) — ມີແຕ່ປຸ່ມ submit (ເຊັ່ນ "ປິດ"), ບໍ່ມີ "ຍົກເລີກ" ແລະ ໝາຍເຫດ * */
@@ -321,7 +323,7 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
         {resultOnly ? <span className="acc-book-footnote" /> : (
           <>
             <span className="acc-book-footnote"><span className="text-danger">*</span> {t('requiredFieldsNote')}</span>
-            <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('cancel')}</Button>
+            <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{closeLabel ?? t('cancel')}</Button>
           </>
         )}
         <Button appearance="primary" className={`acc-book-btn is-save${submit?.danger ? ' is-danger' : ''}`} loading={saving} disabled={submit?.disabled} onClick={onSubmit}>
@@ -336,12 +338,13 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
  * ຂໍເຫດຜົນກ່ອນເຮັດ (ສົ່ງຄືນ / ບໍ່ຢືນຢັນ / ປະຕິເສດ) — ກ່ອງນ້ອຍ: ສະຫຼຸບ (summary) + ຊ່ອງເຫດຜົນ (ຕ້ອງປ້ອນ).
  * onSubmit ຄືນ true = ສຳເລັດ (ປິດກ່ອງ)
  */
-export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submitLabel, danger = true, summary, onClose, onSubmit }: {
+export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submitLabel, closeLabel, danger = true, summary, onClose, onSubmit }: {
   title: string;
   hint?: string;
   icon?: string;
   label: string;
   submitLabel: string;
+  closeLabel?: string;
   danger?: boolean;
   summary?: ReactNode;
   onClose: () => void;
@@ -357,14 +360,18 @@ export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submi
     if (ok) onClose();
   };
   return (
-    <SettingModal title={title} hint={hint} icon={icon} saving={saving} onClose={onClose} onSubmit={submit} compact
+    <SettingModal title={title} hint={hint} icon={icon} saving={saving} onClose={onClose} onSubmit={submit} compact closeLabel={closeLabel}
       submit={{ label: submitLabel, icon, danger, disabled: !note.trim() }}
     >
-      {summary}
-      <Form.Group className="is-wide">
-        <Form.ControlLabel>{label}<span className="text-danger">*</span></Form.ControlLabel>
-        <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} autoFocus placeholder={t('reasonPlaceholder')} />
-      </Form.Group>
+      <Form fluid>
+        <div className="acs-reason">
+          {summary}
+          <Form.Group>
+            <Form.ControlLabel>{label}<span className="text-danger">*</span></Form.ControlLabel>
+            <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} autoFocus placeholder={t('reasonPlaceholder')} />
+          </Form.Group>
+        </div>
+      </Form>
     </SettingModal>
   );
 };

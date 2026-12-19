@@ -18,13 +18,14 @@ import MyNotes from './MyNotes';
 import MyApprovals from './MyApprovals';
 import MyTeam from './MyTeam';
 import MyAppraisals from './MyAppraisals';
+import MyMeetings from './MyMeetings';
 import MyNotifications from './MyNotifications';
-import { canApprove, pendingApprovals, unreadNotifications, useMyInbox } from './meInbox';
+import { canApprove, pendingApprovals, pendingMeetings, unreadNotifications, useMyInbox } from './meInbox';
 import { clearMyPageRequest, hasPage, openMyPage, useMyPageRequest } from './meNav';
 import type { MyIntent, MyOpen } from './meApi';
 
-/** ແຖບຂອງໂມດູນ HR (ມອບໝາຍວຽກ, ປະເມີນລູກທີມ) */
-const TASK_RAILS = ['tasks', 'assigned', 'appraisals'];
+/** ແຖບຂອງໂມດູນ HR (ມອບໝາຍວຽກ, ປະຊຸມ, ປະເມີນລູກທີມ) */
+const TASK_RAILS = ['tasks', 'assigned', 'meetings', 'appraisals'];
 
 /**
  * ໜ້າຕ່າງຂອງເມນູຂອງຂ້ອຍ (ການເຮັດວຽກ / ເງິນເດືອນ …) — ສຳລັບຜູ້ໃຊ້ທີ່ຜູກກັບພະນັກງານ: ໃຊ້ຂໍ້ມູນ ແລະ ຄຳຮ້ອງຂອງຕົນເອງຜ່ານຄອມ
@@ -39,13 +40,14 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
   const approver = canApprove(inbox);
   const approvals = pendingApprovals(inbox);
   const unread = unreadNotifications(inbox);
+  const meetings = pendingMeetings(inbox);
   // ວຽກທີ່ໄດ້ຮັບ / ມອບໝາຍ = ໂມດູນມອບໝາຍວຽກ (ແຜນວຽກ + ບັນທຶກ ຢູ່ໜ້າຕ່າງດຽວກັນ ເປັນພື້ນຖານ)
   // ແຖບວຽກທີ່ໄດ້ຮັບ / ມອບໝາຍ ເປັນຂອງໂມດູນ HR
   const tasksOn = planHas(useCompanyPlan(), 'hr');
   const railNav = useMemo(() => toRailNav(menu, t)
     .filter((item) => item.key !== 'approvals' || approver !== false)
     .filter((item) => tasksOn || !TASK_RAILS.includes(item.key))
-    .map((item) => ({ ...item, badge: item.key === 'approvals' ? approvals : item.key === 'notifications' ? unread : undefined })), [menu, t, approver, approvals, unread, tasksOn]);
+    .map((item) => ({ ...item, badge: item.key === 'approvals' ? approvals : item.key === 'notifications' ? unread : item.key === 'meetings' ? meetings : undefined })), [menu, t, approver, approvals, unread, meetings, tasksOn]);
   const active = railNav.find((item) => item.key === savedKey) ?? railNav[0];
   const activeKey = active?.key ?? savedKey;
   /** ສິ່ງທີ່ໜ້າປາຍທາງຕ້ອງເຮັດເມື່ອເປີດ (ເຊັ່ນ ເປີດຟອມຂໍໃໝ່) — ໜ້າເຮັດແລ້ວລ້າງ */
@@ -93,6 +95,7 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     approvals: () => <MyApprovals intent={intentOf('approvals')} onIntentDone={done} />,
     team: () => <MyTeam />,
     appraisals: () => <MyAppraisals />,
+    meetings: () => <MyMeetings intent={intentOf('meetings')} onIntentDone={done} />,
     notifications: () => <MyNotifications onOpen={open} />,
   };
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { Suspense, lazy, useMemo, useState } from 'react'
 import { Calendar, InputPicker } from 'rsuite'
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import './calendar.css'
@@ -9,9 +9,13 @@ import type { WorkPlan } from '../me/meApi'
 import type { Task } from '../hr/task/taskApi'
 import { markerLabel, markersForYear, type CalendarMarker } from './calendarMarkers'
 import { getLaoLunarDate, type LaoLunarDate } from './laoLunarCalendar'
-import { useCalendarHolidays, useCalendarPlans, useCalendarTasks, type DayPlans, type DayTasks } from './calendarPlans'
+import type { Meeting } from '../hr/meeting/meetingApi'
+import { useCalendarHolidays, useCalendarMeetings, useCalendarPlans, useCalendarTasks, type DayMeetings, type DayPlans, type DayTasks } from './calendarPlans'
 import CalendarDayPlans from './CalendarDayPlans'
 import CalendarTaskModal from './CalendarTaskModal'
+
+/** ແຜ່ນປະຊຸມ (ຟອມ, ບົດບັນທຶກ, ພິມ) — ໂຫຼດຕອນກົດເປີດ */
+const MeetingSheet = lazy(() => import('../hr/meeting/MeetingSheet'))
 
 const MONTHS = [
   'ມັງກອນ', 'ກຸມພາ', 'ມີນາ', 'ເມສາ', 'ພຶດສະພາ', 'ມິຖຸນາ',
@@ -96,6 +100,18 @@ const TaskBadge = ({ tasks }: { tasks: DayTasks }) => {
   )
 }
 
+/** ປ້າຍປະຊຸມຂອງມື້ — ມີອັນທີ່ລໍຂ້ອຍ (ຕອບຮັບ, ບົດບັນທຶກ) = ສີເຂັ້ມ */
+const MeetingBadge = ({ meetings }: { meetings: DayMeetings }) => {
+  const t = useT()
+  if (!meetings.list.length) return null
+  const label = [`${t('accountAppMeetings')} ${meetings.list.length}`, ...meetings.list.map((m) => `${m.start_time} ${m.restricted ? t('mtgPrivateTitle') : m.title}`)].join('\n')
+  return (
+    <span className={`day-meeting-badge${meetings.waiting ? ' is-waiting' : ''}`} title={label} aria-label={label}>
+      <i className="fa-solid fa-people-arrows" />{meetings.list.length}
+    </span>
+  )
+}
+
 const CalendarPage: React.FC = () => {
   const t = useT()
   const today = useMemo(() => new Date(), [])
@@ -107,6 +123,7 @@ const CalendarPage: React.FC = () => {
   const [planDay, setPlanDay] = useState<string | null>(null)
   /** ວຽກຂອງກະດານ ມອບໝາຍວຽກ ທີ່ເປີດລາຍລະອຽດ */
   const [viewingTask, setViewingTask] = useState<Task | null>(null)
+  const [viewingMeeting, setViewingMeeting] = useState<Meeting | null>(null)
 
   const currentYear = visibleMonth.getFullYear()
   const currentMonth = visibleMonth.getMonth()
@@ -124,6 +141,7 @@ const CalendarPage: React.FC = () => {
   const markersOn = (key: string) => markersByDay.get(key) ?? NO_MARKERS
   const plans = useCalendarPlans(from, to)
   const tasks = useCalendarTasks(from, to)
+  const meetings = useCalendarMeetings(from, to)
   const todayKey = plans.today ?? toDateKey(today)
 
   const selectedDateValue = dateFromKey(selectedDate)
@@ -142,11 +160,11 @@ const CalendarPage: React.FC = () => {
       setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1))
     }
   }
-  /** ກົດວັນໃນຕາລາງ — ມີແຜນວຽກ / ວຽກມອບໝາຍ = ເປີດ popup ຂອງວັນນັ້ນ */
+  /** ກົດວັນໃນຕາລາງ — ມີປະຊຸມ / ແຜນວຽກ / ວຽກມອບໝາຍ = ເປີດ popup ຂອງວັນນັ້ນ */
   const handleCellSelect = (date: Date) => {
     handleDateSelect(date)
     const key = toDateKey(date)
-    if (plans.plansOn(key).list.length || tasks.tasksOn(key).list.length) setPlanDay(key)
+    if (plans.plansOn(key).list.length || tasks.tasksOn(key).list.length || meetings.meetingsOn(key).list.length) setPlanDay(key)
   }
   /** ກົດວຽກໃນ popup: ກະດານ = ລາຍລະອຽດຢູ່ນີ້; ວຽກທີ່ຂ້ອຍມອບໝາຍໃນພື້ນທີ່ຂອງຂ້ອຍ = ເປີດໜ້ານັ້ນ */
   const openTask = (task: Task) => {
@@ -186,6 +204,7 @@ const CalendarPage: React.FC = () => {
       <span className="day-content">
         <span className="day-badges">
           {lunar.isWanPhra && <span className="wan-phra-mark" title="ວັນພຣະ / ວັນສິນ"><WanPhraIcon /></span>}
+          <MeetingBadge meetings={meetings.meetingsOn(key)} />
           <PlanBadge plans={dayPlans} />
           <TaskBadge tasks={tasks.tasksOn(key)} />
         </span>
@@ -205,7 +224,7 @@ const CalendarPage: React.FC = () => {
 
   const getCalendarCellClass = (date: Date) => {
     const key = toDateKey(date)
-    const busy = plans.plansOn(key).list.length || tasks.tasksOn(key).list.length
+    const busy = plans.plansOn(key).list.length || tasks.tasksOn(key).list.length || meetings.meetingsOn(key).list.length
     return [
       date.getDay() === 0 || date.getDay() === 6 ? 'rsuite-calendar-weekend' : '',
       markersOn(key).some((marker) => marker.type === 'official') ? 'rsuite-calendar-official' : '',
@@ -312,6 +331,7 @@ const CalendarPage: React.FC = () => {
           <span><i className="company" /> ວັນພັກບໍ່ເປັນທາງການ</span>
           <span><i className="important" /> ວັນສຳຄັນ</span>
           <span><i className="festival" /> ວັນບຸນປະເພນີ</span>
+          {!!meetings.base && <span><em className="day-meeting-badge"><i className="fa-solid fa-people-arrows" />1</em> {t('accountAppMeetings')}</span>}
           {plans.linked && (
             <>
               <span><em className="day-plan-badge"><i className="fa-solid fa-calendar-week" />2</em> {t('calPlansPending')}</span>
@@ -354,9 +374,14 @@ const CalendarPage: React.FC = () => {
 
       {planDay && planDate && (
         <CalendarDayPlans title={`${planDate.getDate()} ${MONTHS[planDate.getMonth()]} ${planDate.getFullYear()}`} sub={planDaySub}
-          plans={plans.plansOn(planDay)} tasks={tasks.tasksOn(planDay)} today={todayKey} showPlans={plans.linked}
+          meetings={meetings.meetingsOn(planDay)} onOpenMeeting={setViewingMeeting} plans={plans.plansOn(planDay)} tasks={tasks.tasksOn(planDay)} today={todayKey} showPlans={plans.linked}
           onOpenPlan={setViewing} onOpenTask={openTask} onAdd={() => setEditing('new')} onClose={() => setPlanDay(null)}
         />
+      )}
+      {viewingMeeting && meetings.base && (
+        <Suspense fallback={null}>
+          <MeetingSheet key={viewingMeeting._uuid} id={viewingMeeting._uuid} base={meetings.base} onClose={() => setViewingMeeting(null)} onChanged={meetings.reload} />
+        </Suspense>
       )}
       {viewingTask && <CalendarTaskModal task={viewingTask} onClose={() => setViewingTask(null)} onChanged={tasks.reload} />}
       {viewing && (

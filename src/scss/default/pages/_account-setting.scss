@@ -2232,6 +2232,13 @@
   > .is-wide { grid-column: 1 / -1; }
 }
 
+// 3 ຊ່ອງໃນແຖວດຽວ (ໃຊ້ກັບ .is-wide ໃນ .acc-book-grid) — ເຊັ່ນ ແຕ່ວັນທີ / ຫາວັນທີ / ກຳນົດສົ່ງ; ຈໍນ້ອຍເປັນຖັນດຽວ
+.acc-book-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
 // ---- ຟອມແບບຂັ້ນຕອນ (.is-steps — ບັນຊີເງິນຄັງ, ປະເພດບັນຊີ): ຂັ້ນຕອນເປັນບັດ, ຊ່ອງມົນ + focus ສີຫຼັກ ----
 // ແຍກ scope ໄວ້ — .acc-book-modal ໃຊ້ຮ່ວມກັບຟອມຕັ້ງຄ່າ (settingKit) ທີ່ຍັງເປັນແບບເສັ້ນຂັ້ນ
 .rs-modal.acc-book-modal.is-steps {
@@ -2533,7 +2540,9 @@
   .acc-book-aside { border-right: 0; border-bottom: 1px solid var(--book-line); }
   .acc-book-cp { width: 100%; max-width: 340px; align-self: center; }
   .acc-book-status { margin-top: 0; }
-  .acc-book-grid { grid-template-columns: 1fr; }
+  // minmax(0, …): ແຖວປຸ່ມທີ່ເລື່ອນຂ້າງໄດ້ (.acs-tiles) ບໍ່ດັນຟອມໃຫ້ລົ້ນຈໍ
+  .acc-book-grid,
+  .acc-book-trio { grid-template-columns: minmax(0, 1fr); }
   .acc-book-footnote { display: none; }
   // footnote ຖືກເຊື່ອງ → ປຸ່ມລຶບຍູ້ ຍົກເລີກ/ບັນທຶກ ໄປທາງຂວາແທນ
   .rs-modal.acc-book-modal .acc-book-btn.is-delete { margin-right: auto; }
@@ -3063,6 +3072,9 @@
 
 // ຕົວເລືອກແບບກ່ອງ — ແຖວດຽວສະເໝີ: ພື້ນທີ່ພໍກໍ່ກວ້າງເທົ່າກັນ, ບໍ່ພໍກໍ່ເລື່ອນທາງຂວາງ (ບໍ່ຕົກລົງແຖວໃໝ່).
 // padding ອ້ອມ 2px ໃຫ້ຂອບ focus ບໍ່ຖືກ overflow ຕັດ; ລໍ້ເມົາຂຶ້ນ-ລົງ ເລື່ອນຂ້າງໄດ້ (ChoiceTiles ໃນ settingKit)
+// ກ່ອງຂໍເຫດຜົນ (ReasonModal): ສະຫຼຸບ / ຕົວເລືອກ ຢູ່ເທິງ, ຊ່ອງເຫດຜົນຢູ່ລຸ່ມ — ເຕັມແຖວທັງໝົດ
+.acs-reason { display: flex; flex-direction: column; gap: 14px; }
+
 .acs-tiles {
   display: flex;
   gap: 8px;

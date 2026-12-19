@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CheckPicker, DatePicker, Form, Textarea } from 'rsuite';
+import { CheckPicker, DatePicker, Form, NumberInput, Textarea } from 'rsuite';
 import type { FormInstance } from 'rsuite';
 import moment from 'moment';
 import { postApi } from '../../../utils/configApi';
@@ -12,9 +12,12 @@ import { useDepartments, useEmployees } from '../../../utils/selectOption';
 import { ChoiceTiles, FormStep, SettingModal } from '../../account/setting/settingKit';
 import { toApiDate } from '../../account/setting/settingApi';
 import { employeeLabel } from '../hrKit';
-import { kindOf, type Criterion, type Round } from './appraisalApi';
+import { fitTo100, kindOf, type Criterion, type Round } from './appraisalApi';
+import { WeightBar } from './appraisalKit';
 
 type Scope = 'all' | 'departments' | 'people';
+/** ເກນໃນຮອບນີ້: ໃຊ້ບໍ ແລະ % ສະເພາະຮອບ */
+type Pick = { on: boolean; weight: number };
 
 /** ຊ່ວງທີ່ໃຊ້ເລື້ອຍ — ຕັ້ງວັນທີ ແລະ ຊື່ຮອບໃຫ້ */
 const PRESETS: { key: string; label: string; range: () => [moment.Moment, moment.Moment] }[] = [
@@ -28,7 +31,7 @@ const PRESETS: { key: string; label: string; range: () => [moment.Moment, moment
 
 /**
  * ເປີດຮອບປະເມີນ (3 ຂັ້ນ) — 1 ຊື່ + ຊ່ວງວັນທີ + ກຳນົດສົ່ງ, 2 ຄົນທີ່ຈະປະເມີນ (ທຸກຄົນ / ພະແນກ / ເລືອກຄົນ),
- * 3 ເກນຂອງບໍລິສັດ (ສຳເນົາເຂົ້າຮອບ — ແກ້ເກນພາຍຫຼັງ ບໍ່ກະທົບຮອບນີ້). ຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນໄດ້ແຈ້ງເຕືອນ
+ * 3 ເກນ: ໝາຍເອົາເກນທີ່ໃຊ້ ແລະ ປ່ຽນ % ສະເພາະຮອບນີ້ (ລວມ 100 %) — ເກນຂອງບໍລິສັດບໍ່ປ່ຽນ; ຮອບເກັບສຳເນົາໄວ້. ຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນໄດ້ແຈ້ງເຕືອນ
  */
 const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
   criteria: Criterion[];
@@ -68,8 +71,30 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
     end_date: requiredField(t('selectRequired'), 'date'),
   });
 
-  const active = criteria.filter((c) => Number(c.status) === 1);
-  const weight = active.reduce((s, c) => s + Number(c.weight), 0);
+  // ກົດ "ແກ້ເກນ" (criteria ໃໝ່) = ເລີ່ມໃໝ່ຕາມເກນຂອງບໍລິສັດ
+  const [picked, setPicked] = useState<{ of: Criterion[]; map: Record<number, Pick> }>({ of: criteria, map: {} });
+  const picks = picked.of === criteria ? picked.map : {};
+  const rows = criteria.filter((c) => Number(c.status) === 1).map((c) => {
+    const base = Number(c.weight) || 0;
+    return { ...c, base, on: picks[c._uuid]?.on ?? base > 0, weight: picks[c._uuid]?.weight ?? base };
+  });
+  const used = rows.filter((r) => r.on);
+  const weight = used.reduce((s, r) => s + r.weight, 0);
+  const criteriaOk = !!used.length && weight === 100 && used.every((r) => r.weight >= 1);
+  const changed = rows.some((r) => r.on !== r.base > 0 || r.weight !== r.base);
+  const setPick = (id: number, patch: Partial<Pick>) => {
+    const row = rows.find((r) => r._uuid === id)!;
+    setPicked({ of: criteria, map: { ...picks, [id]: { on: row.on, weight: row.weight, ...patch } } });
+  };
+  const toggle = (id: number) => {
+    const row = rows.find((r) => r._uuid === id)!;
+    // ເປີດເກນທີ່ % ເປັນ 0 = ເລີ່ມທີ່ 10 %
+    setPick(id, { on: !row.on, ...(!row.on && row.weight < 1 ? { weight: 10 } : {}) });
+  };
+  const fit = () => {
+    const next = fitTo100(used.map((r) => r.weight));
+    setPicked({ of: criteria, map: { ...picks, ...Object.fromEntries(used.map((r, i) => [r._uuid, { on: true, weight: next[i] }])) } });
+  };
   const peopleCount = scope === 'all' ? employees.length
     : scope === 'people' ? employeeIds.length
       : employees.filter((e) => !!e.department && departmentIds.includes(e.department._uuid)).length;
@@ -79,6 +104,8 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
     const start = toApiDate(inputs.start_date);
     const end = toApiDate(inputs.end_date);
     if (!start || !end || start > end) return Notific.warning(t('aprBadRange'));
+    if (!used.length) return Notific.warning(t('aprPickCriteria'));
+    if (used.some((r) => r.weight < 1)) return Notific.warning(t('aprWeightMin1'));
     if (weight !== 100) return Notific.warning(t('aprWeightNot100'));
     if (scope === 'departments' && !departmentIds.length) return Notific.warning(t('aprPickDepartments'));
     if (scope === 'people' && !employeeIds.length) return Notific.warning(t('aprPickPeople'));
@@ -92,6 +119,7 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
         note: String(inputs.note ?? '').trim(),
         department_ids: scope === 'departments' ? departmentIds : [],
         employee_ids: scope === 'people' ? employeeIds : [],
+        criteria: used.map((r) => ({ id: r._uuid, weight: r.weight })),
       });
       Notific.success(res.data.message ?? 'saveSuccessDone');
       onSaved(res.data.data);
@@ -106,7 +134,7 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
   return (
     <SettingModal title={t('aprNewRound')} hint={t('aprNewRoundHint')} icon="fa-ranking-star" saving={saving}
       onClose={onClose} onSubmit={submit} className="is-steps apr-round-form" keyboard={false} wide
-      submit={{ label: t('aprOpenRound'), icon: 'fa-flag-checkered', disabled: weight !== 100 }}
+      submit={{ label: t('aprOpenRound'), icon: 'fa-flag-checkered', disabled: !criteriaOk }}
     >
       <Form fluid ref={formRef} model={model} formValue={inputs} onChange={(v) => { setInputs(v); }}>
         <FormStep no={1} done={!!String(inputs.name).trim() && !!inputs.start_date && !!inputs.end_date} title={t('aprStepRound')} hint={t('aprStepRoundHint')}>
@@ -120,9 +148,11 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
           <div className="is-wide">
             <InputField name="name" label={t('aprRoundName')} placeholder={t('aprRoundNamePlaceholder')} {...({ maxLength: 120 } as object)} />
           </div>
-          <InputField name="start_date" label={t('aprStart')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} onChange={() => setPreset(null)} />
-          <InputField name="end_date" label={t('aprEnd')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} onChange={() => setPreset(null)} />
-          <InputField name="due_date" label={t('aprDueDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false} />
+          <div className="is-wide acc-book-trio">
+            <InputField name="start_date" label={t('aprStart')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} onChange={() => setPreset(null)} />
+            <InputField name="end_date" label={t('aprEnd')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block cleanable={false} onChange={() => setPreset(null)} />
+            <InputField name="due_date" label={t('aprDueDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy" block required={false} />
+          </div>
           <div className="is-wide">
             <InputField name="note" label={t('aprRoundNote')} accepter={Textarea} rows={2} required={false} {...({ maxLength: 500 } as object)} />
           </div>
@@ -154,25 +184,43 @@ const RoundForm = ({ criteria, onClose, onSaved, onEditCriteria }: {
           <p className="is-wide hr-note"><i className="fa-solid fa-sitemap" /> {t('aprReviewerNote')}</p>
         </FormStep>
 
-        <FormStep no={3} done={weight === 100} title={t('aprStepCriteria')} hint={t('aprStepCriteriaHint')}
+        <FormStep no={3} done={criteriaOk} title={t('aprStepCriteria')} hint={t('aprStepCriteriaHint')}
           note={<button type="button" className="acc-rp-btn" onClick={onEditCriteria}><i className="fa-solid fa-sliders" /> {t('aprEditCriteria')}</button>}
         >
-          <ul className="is-wide apr-criteria-preview">
-            {active.map((c) => (
-              <li key={c._uuid}>
-                <i className={`fa-solid ${kindOf(c.kind).icon}`} />
-                <span>
-                  <b>{c.name}</b>
-                  <small>{t(kindOf(c.kind).label)}</small>
-                </span>
-                <em>{c.weight}%</em>
+          <ul className="is-wide apr-pick-list">
+            {rows.map((r) => (
+              <li key={r._uuid} className={`apr-pick${r.on ? '' : ' is-off'}`}>
+                <button type="button" role="checkbox" aria-checked={r.on} className="apr-pick-main" onClick={() => toggle(r._uuid)}>
+                  <span className="apr-pick-box"><i className="fa-solid fa-check" /></span>
+                  <i className={`fa-solid ${kindOf(r.kind).icon}`} />
+                  <span>
+                    <b>{r.name}</b>
+                    <small>{t(kindOf(r.kind).label)}</small>
+                  </span>
+                </button>
+                {r.on ? (
+                  <span className="apr-pick-weight">
+                    <NumberInput className="apr-weight" value={r.weight} min={1} max={100} postfix="%" size="sm" aria-label={`${r.name} %`}
+                      onChange={(v) => setPick(r._uuid, { weight: Math.max(0, Math.min(100, Math.round(Number(v) || 0))) })}
+                    />
+                    {r.weight !== r.base && <small>{t('aprCompanyWeight')} {r.base}%</small>}
+                  </span>
+                ) : <span className="apr-pick-off">{t('aprNotInRound')}</span>}
               </li>
             ))}
-            <li className={`is-total${weight === 100 ? '' : ' is-bad'}`}>
-              <span><b>{t('aprTotalWeight')}</b></span>
-              <em>{weight}%</em>
-            </li>
           </ul>
+          <div className="is-wide">
+            <WeightBar parts={rows.map((r) => ({ key: r._uuid, name: r.name, weight: r.on ? r.weight : 0 }))}
+              note={t('aprCriteriaUsed').replace('{n}', String(used.length)).replace('{m}', String(rows.length))}
+            >
+              {weight !== 100 && !!used.length && (
+                <button type="button" className="acc-rp-btn" onClick={fit}><i className="fa-solid fa-scale-balanced" /> {t('aprFit100')}</button>
+              )}
+              {changed && (
+                <button type="button" className="acc-rp-btn" onClick={() => setPicked({ of: criteria, map: {} })}><i className="fa-solid fa-rotate-left" /> {t('aprUseCompany')}</button>
+              )}
+            </WeightBar>
+          </div>
         </FormStep>
       </Form>
     </SettingModal>

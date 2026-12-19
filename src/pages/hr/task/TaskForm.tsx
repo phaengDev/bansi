@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker, Form, Input, Loader } from 'rsuite';
 import moment from 'moment';
 import { deleteApi, getApi, postApi, putApi } from '../../../utils/configApi';
@@ -9,9 +9,10 @@ import { canCreate, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
-import { MAX_FILE, docIcon, downloadWithAuth, fileSizeText } from '../hrApi';
+import { downloadWithAuth } from '../hrApi';
+import FileDropField, { useFileDrop, type SavedFile } from '../FileDrop';
 import {
-  MAX_TASK_FILES, TASK_FILE_ACCEPT, TASK_FILE_TYPES, TASK_STATUSES, assigneeName, idOf, type Task, type TaskFile, type TaskPerson, type TaskProject,
+  MAX_TASK_FILES, TASK_STATUSES, assigneeName, idOf, type Task, type TaskFile, type TaskPerson, type TaskProject,
 } from './taskApi';
 import TaskAssigneePicker from './TaskAssigneePicker';
 import { QuadrantPicker, TaskChecklistEditor, TaskChoice, checklistBody, newChecklistRow, type ChecklistRow } from './TaskBits';
@@ -56,7 +57,6 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
   const [items, setItems] = useState<Row[]>([]);
   const [files, setFiles] = useState<TaskFile[]>([]);
   const [pending, setPending] = useState<File[]>([]);
-  const [dragging, setDragging] = useState(false);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const closeRef = useRef(onClose);
@@ -98,35 +98,11 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
   const lead = leadId && assigneeIds.includes(leadId) ? leadId : assigneeIds[0] ?? null;
 
   const canAttach = task ? canEdit : canCreate;
-  const addFiles = (picked: File[]) => {
-    if (!canAttach || !picked.length) return;
-    if (picked.some((f) => !TASK_FILE_TYPES.test(f.name))) return Notific.warning('taskFileType');
-    if (picked.some((f) => f.size > MAX_FILE)) return Notific.warning('incomeFileSize');
-    const added = picked.filter((f) => !pending.some((p) => p.name === f.name && p.size === f.size));
-    if (files.length + pending.length + added.length > MAX_TASK_FILES) return Notific.warning('taskFileMax');
-    setPending([...pending, ...added]);
-  };
-  const pickFiles = (e: ChangeEvent<HTMLInputElement>) => {
-    addFiles(Array.from(e.target.files ?? []));
-    e.target.value = '';
-  };
-  // ວາງໄຟລ໌ບ່ອນໃດກໍ່ໄດ້ໃນຟອມ — ວາງພາດນອກກ່ອງ browser ຈະເປີດໄຟລ໌ນັ້ນແທນໜ້ານີ້ ແລ້ວຂໍ້ມູນທີ່ປ້ອນຫາຍ
-  const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
-  const onDragOver = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    setDragging(true);
-  };
-  const onDragLeave = (e: DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-  };
-  const onDrop = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    setDragging(false);
-    addFiles(Array.from(e.dataTransfer.files));
-  };
-  const removeFile = (file: TaskFile) => Notific.confirm(`${t('hrDocumentDeleteConfirm')} ${file.original_name}`, async () => {
+  // ວາງໄຟລ໌ບ່ອນໃດກໍ່ໄດ້ໃນຟອມ (dropProps ກວມທັງຟອມ)
+  const drop = useFileDrop({
+    saved: files.length, pending, max: MAX_TASK_FILES, maxWarning: 'taskFileMax', disabled: !canAttach, onAdd: (added) => setPending([...pending, ...added]),
+  });
+  const removeFile = (file: SavedFile) => Notific.confirm(`${t('hrDocumentDeleteConfirm')} ${file.original_name}`, async () => {
     try {
       const res = await deleteApi(`/task/file/${idOf(file)}`);
       setFiles((list) => list.filter((f) => f._uuid !== file._uuid));
@@ -192,7 +168,7 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
       {!loaded ? (
         <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
       ) : (
-        <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+        <div {...drop.dropProps}>
         <Form fluid>
           <FormSection title={t('taskInfo')}>
             <div className="is-wide rs-form-group">
@@ -267,46 +243,11 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
           </FormSection>
 
           <FormSection title={`${t('hrDocuments')}${files.length + pending.length ? ` ${files.length + pending.length}` : ''}`}>
-            <div className="is-wide task-files">
-              {!!(files.length || pending.length) && (
-                <ul className="hr-docs">
-                  {files.map((file) => (
-                    <li key={file._uuid}>
-                      <i className={`fa-solid ${docIcon(file)}`} />
-                      <span>
-                        <b>{file.original_name}</b>
-                        <small>{fileSizeText(file.file_size)} · {moment(file.createdAt).format('DD/MM/YYYY')}</small>
-                      </span>
-                      <button type="button" className="acc-gl-act" title={t('hrDownload')} aria-label={t('hrDownload')}
-                        onClick={() => downloadWithAuth(`/task/file/download/${idOf(file)}`, file.original_name)}
-                      >
-                        <i className="fa-solid fa-download" />
-                      </button>
-                      <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} disabled={!canEdit} onClick={() => removeFile(file)}>
-                        <i className="fa-solid fa-trash" />
-                      </button>
-                    </li>
-                  ))}
-                  {pending.map((file) => (
-                    <li key={`${file.name}-${file.size}`}>
-                      <i className={`fa-solid ${docIcon({ mime_type: file.type, original_name: file.name })}`} />
-                      <span>
-                        <b>{file.name}</b>
-                        <small>{fileSizeText(file.size)} · <span className="task-file-new">{t('taskFileNew')}</span></small>
-                      </span>
-                      <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} onClick={() => setPending((list) => list.filter((f) => f !== file))}>
-                        <i className="fa-solid fa-xmark" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <label className={`task-drop${dragging ? ' is-over' : ''}${canAttach ? '' : ' is-disabled'}`}>
-                <i className="fa-solid fa-cloud-arrow-up" />
-                <span>{t('taskFileDrop')} <b>{t('taskFilePick')}</b></span>
-                <input type="file" multiple hidden disabled={!canAttach} accept={TASK_FILE_ACCEPT} onChange={pickFiles} />
-              </label>
-              <small className="hr-docs-note">{t('taskFileNote')}</small>
+            <div className="is-wide">
+              <FileDropField files={files} pending={pending} dragging={drop.dragging} disabled={task ? !canEdit : !canAttach} note={t('taskFileNote')} onPick={drop.add}
+                onDownload={(file) => downloadWithAuth(`/task/file/download/${idOf(file)}`, file.original_name)}
+                onRemove={removeFile} onRemovePending={(file) => setPending((list) => list.filter((f) => f !== file))}
+              />
             </div>
           </FormSection>
 

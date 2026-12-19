@@ -27,6 +27,7 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
   crm: { icon: 'fa-file-signature', tone: 'is-sky' },
   arap: { icon: 'fa-file-invoice-dollar', tone: 'is-gold' },
   appraisal: { icon: 'fa-ranking-star', tone: 'is-gold' },
+  meeting: { icon: 'fa-people-arrows', tone: 'is-emerald' },
 };
 const metaOf = (type: string) => TYPE_META[type] ?? { icon: 'fa-bell', tone: 'is-slate' };
 
@@ -67,6 +68,8 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'arap': return { key: ARAP, intent: { action: 'tab', tab: a === '2' ? '2' : '1' } };
     // ຮອບປະເມີນໃໝ່ / HR ສົ່ງຄືນ → ໜ້າປະເມີນລູກທີມ (ຜົນຂອງຕົນເອງເບິ່ງໃນ app — appraisal:<id> ອ່ານຢ່າງດຽວ)
     case 'appraisal-team': return { key: 'appraisals' };
+    // ເຊີນ / ປ່ຽນ / ຍົກເລີກ / ເຕືອນ / ບົດບັນທຶກ (meeting:<id>[:…]) → ເປີດນັດນັ້ນ
+    case 'meeting': return { key: 'meetings', intent: Number(a) > 0 ? { action: 'open', id: Number(a) } : undefined };
     default: break;
   }
   return n.type === 'attendance' ? { key: 'attendance' } : null;

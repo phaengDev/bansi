@@ -138,8 +138,6 @@ export type TaskFile = { _uuid: number; original_name: string; mime_type: string
 
 /** ເອກະສານຕໍ່ວຽກ — ກົງກັບ MAX_FILES ແລະ taskFileUpload ຂອງ api-bansi */
 export const MAX_TASK_FILES = 20;
-export const TASK_FILE_TYPES = /\.(jpe?g|png|webp|pdf|docx?|xlsx?|pptx?)$/i;
-export const TASK_FILE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
 export type Task = {
   _uuid: number;

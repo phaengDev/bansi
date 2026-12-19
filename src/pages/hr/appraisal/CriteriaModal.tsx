@@ -7,6 +7,7 @@ import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { CardAction, SettingModal } from '../../account/setting/settingKit';
 import { CRITERION_KINDS, GRADES, kindOf, type Criterion, type CriterionKind } from './appraisalApi';
+import { WeightBar } from './appraisalKit';
 
 type Row = { key: string; _uuid: number | null; name: string; description: string; kind: CriterionKind; weight: number; status: number };
 let seq = 0;
@@ -95,13 +96,7 @@ const CriteriaModal = ({ criteria, onClose, onSaved }: { criteria: Criterion[]; 
         </button>
       </div>
 
-      <div className={`apr-weight-bar${total === 100 ? ' is-ok' : ' is-bad'}`}>
-        <div className="apr-weight-track">
-          {active.map((r) => <span key={r.key} style={{ width: `${Math.min(100, Number(r.weight) || 0)}%` }} title={`${r.name} ${r.weight}%`} />)}
-        </div>
-        <b>{t('aprTotalWeight')}: {total}%</b>
-        {total !== 100 && <small>{t('aprWeightNeed100')}</small>}
-      </div>
+      <WeightBar parts={active.map((r) => ({ key: r.key, name: r.name, weight: Number(r.weight) || 0 }))} />
 
       <div className="apr-grade-legend">
         <span>{t('aprGradeScale')}</span>

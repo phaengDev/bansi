@@ -318,7 +318,7 @@ export const MY_PAY_MENU: SidebarPopupGroup[] = [
   },
 ];
 
-/** ວຽກຂອງຂ້ອຍ — ວຽກທີ່ໄດ້ຮັບ / ທີ່ມອບໝາຍ, ແຜນວຽກ ແລະ ໂນດ */
+/** ວຽກຂອງຂ້ອຍ — ວຽກທີ່ໄດ້ຮັບ / ທີ່ມອບໝາຍ, ປະຊຸມ, ແຜນວຽກ ແລະ ໂນດ */
 export const MY_TASKS_MENU: SidebarPopupGroup[] = [
   {
     group: 'myGroupTasks',
@@ -326,6 +326,10 @@ export const MY_TASKS_MENU: SidebarPopupGroup[] = [
       { key: 'tasks', icon: 'fa-solid fa-inbox', label: 'myTasksReceived' },
       { key: 'assigned', icon: 'fa-solid fa-share-from-square', label: 'myTasksAssigned' },
     ],
+  },
+  {
+    group: 'mtgMyGroup',
+    items: [{ key: 'meetings', icon: 'fa-solid fa-people-arrows', label: 'mtgMyPage' }],
   },
   {
     group: 'myGroupPlan',

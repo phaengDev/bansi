@@ -3,9 +3,12 @@ import { Button, Modal } from 'rsuite'
 import { useT } from '../../context/LanguageContext'
 import { AssigneeStack, DueRow, TaskStatusPill, dueOfTeamTask, dueRangeText } from '../hr/task/TaskBits'
 import type { Task } from '../hr/task/taskApi'
+import { personName } from '../hr/appraisal/appraisalApi'
+import { formatIcon, placeText, type Meeting } from '../hr/meeting/meetingApi'
+import { FaceStack, MeetingStatus } from '../hr/meeting/meetingKit'
 import { openMyPage } from '../me/meNav'
 import { dueOfPlan, type WorkPlan } from '../me/meApi'
-import type { DayPlans, DayTasks } from './calendarPlans'
+import type { DayMeetings, DayPlans, DayTasks } from './calendarPlans'
 
 /** ຫົວຂອງແຕ່ລະສ່ວນ: ຊື່ + ຈຳນວນ ຄ້າງ / ເກີນກຳນົດ / ສຳເລັດ */
 const SectionHead = ({ icon, title, pending, late, done }: { icon: string; title: string; pending: number; late: number; done?: number }) => {
@@ -23,17 +26,19 @@ const SectionHead = ({ icon, title, pending, late, done }: { icon: string; title
 }
 
 /**
- * ກົດວັນໃນປະຕິທິນ (popup — ປະຕິທິນບໍ່ມີແຜງຂ້າງ): ແຜນວຽກຂອງຂ້ອຍ ແລະ ວຽກທີ່ມອບໝາຍ ຂອງວັນນັ້ນ — ຄ້າງ/ເກີນກຳນົດກ່ອນ,
- * ສຳເລັດແລ້ວຢູ່ທ້າຍ. ກົດແຜນ = ລາຍລະອຽດແຜນ; ກົດວຽກ = ລາຍລະອຽດວຽກ; ເພີ່ມແຜນເລີ່ມວັນນີ້
+ * ກົດວັນໃນປະຕິທິນ (popup — ປະຕິທິນບໍ່ມີແຜງຂ້າງ): ປະຊຸມ (ຕາມເວລາ), ແຜນວຽກຂອງຂ້ອຍ ແລະ ວຽກທີ່ມອບໝາຍ ຂອງວັນນັ້ນ — ຄ້າງ/ເກີນກຳນົດກ່ອນ,
+ * ສຳເລັດແລ້ວຢູ່ທ້າຍ. ກົດປະຊຸມ / ແຜນ / ວຽກ = ລາຍລະອຽດ; ເພີ່ມແຜນເລີ່ມວັນນີ້
  */
-const CalendarDayPlans = ({ title, sub, plans, tasks, today, showPlans, onOpenPlan, onOpenTask, onAdd, onClose }: {
+const CalendarDayPlans = ({ title, sub, meetings, plans, tasks, today, showPlans, onOpenMeeting, onOpenPlan, onOpenTask, onAdd, onClose }: {
   title: string
   sub: ReactNode
+  meetings: DayMeetings
   plans: DayPlans
   tasks: DayTasks
   today: string
   /** ບັນຊີຜູກກັບພະນັກງານ (ມີແຜນວຽກຂອງຕົນເອງ) */
   showPlans: boolean
+  onOpenMeeting: (meeting: Meeting) => void
   onOpenPlan: (plan: WorkPlan) => void
   onOpenTask: (task: Task) => void
   onAdd: () => void
@@ -52,6 +57,27 @@ const CalendarDayPlans = ({ title, sub, plans, tasks, today, showPlans, onOpenPl
         </div>
       </Modal.Header>
       <Modal.Body>
+        {!!meetings.list.length && (
+          <section className="cal-day-section is-meetings">
+            <div className="cal-day-section-head">
+              <h6><i className="fa-solid fa-people-arrows" /> {t('accountAppMeetings')}</h6>
+              <span className="cal-day-plans-counts"><em>{meetings.list.length}</em></span>
+            </div>
+            <div className="cal-meeting-list">
+              {meetings.list.map((m) => (
+                <button key={m._uuid} type="button" className={`cal-meeting is-${m.state}`} onClick={() => onOpenMeeting(m)}>
+                  <span className="cal-meeting-time"><b>{m.start_time}</b><small>{m.end_time}</small></span>
+                  <span className="cal-meeting-text">
+                    <b>{m.is_private && <i className="fa-solid fa-lock" />} {m.restricted ? t('mtgPrivateTitle') : m.title}</b>
+                    <small><i className={`fa-solid ${formatIcon(m.format)}`} /> {placeText(m, t)}{m.chair ? ` · ${personName(m.chair)}` : ''}</small>
+                  </span>
+                  <FaceStack faces={m.faces} total={m.people_total + m.guests_total} max={3} />
+                  <MeetingStatus meeting={m} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {showPlans && (
           <section className="cal-day-section">
             <SectionHead icon="fa-solid fa-calendar-week" title={t('calMyPlans')} pending={plans.pending} late={plans.late} done={plans.list.length - plans.pending} />
