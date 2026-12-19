@@ -3074,6 +3074,23 @@
 // padding ອ້ອມ 2px ໃຫ້ຂອບ focus ບໍ່ຖືກ overflow ຕັດ; ລໍ້ເມົາຂຶ້ນ-ລົງ ເລື່ອນຂ້າງໄດ້ (ChoiceTiles ໃນ settingKit)
 // ກ່ອງຂໍເຫດຜົນ (ReasonModal): ສະຫຼຸບ / ຕົວເລືອກ ຢູ່ເທິງ, ຊ່ອງເຫດຜົນຢູ່ລຸ່ມ — ເຕັມແຖວທັງໝົດ
 .acs-reason { display: flex; flex-direction: column; gap: 14px; }
+// ເຫດຜົນທີ່ພົບເລື້ອຍ (ReasonModal presets) — ກົດ = ໃສ່ໃນຊ່ອງ
+.acs-reason-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.acs-reason-preset {
+  padding: 4px 11px;
+  color: #3d5466;
+  background: #f3f6f9;
+  border: 1px solid #dfe6ed;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  &:hover { background: #eaf0f5; }
+  &.is-on { color: #0d6e4f; background: #e5f6ef; border-color: #9ad8bf; }
+}
 
 .acs-tiles {
   display: flex;

@@ -487,6 +487,21 @@
   button:hover { text-decoration: underline; }
 }
 
+// ແຖວບອກຂໍ້ມູນເທິງລາຍຊື່ (note) — ເຊັ່ນ ຈຳນວນຄົນທີ່ຢູ່ໃນຮອບປະເມີນແລ້ວ
+.task-picker-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  color: #3d5466;
+  background: #f3f7fb;
+  border-radius: 10px;
+  font-size: 12.5px;
+
+  i { color: #1d7fc4; }
+}
+
 .task-pick-table {
   min-width: 0;
 
@@ -514,6 +529,7 @@
 
 .task-picker-picked { margin-right: auto; color: #1d7fc4; font-size: 13px; font-weight: 700; }
 .task-picker .rs-modal-footer { display: flex; align-items: center; }
+.task-picker .rs-modal-footer .acc-book-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 .task-person {
   display: inline-flex;

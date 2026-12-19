@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { CheckPicker, Loader } from 'rsuite';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { Loader } from 'rsuite';
 import moment from 'moment';
 import { deleteApi, getApi, postApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
@@ -7,32 +7,45 @@ import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { useEmployees } from '../../../utils/selectOption';
-import { SearchBox, SettingModal } from '../../account/setting/settingKit';
+import { SearchBox } from '../../account/setting/settingKit';
 import { refreshHrPending } from '../hrPending';
-import { employeeLabel } from '../hrKit';
-import { AP_CONFIRMED, AP_SUBMITTED, AP_WAITING, GRADES, ROUND_CLOSED, ROUND_OPEN, day, personName, rangeText, type AppraisalRow, type Criterion, type Round } from './appraisalApi';
-import { AppraisalStatus, GradeBadge, PersonCell } from './appraisalKit';
+import TaskAssigneePicker from '../task/TaskAssigneePicker';
+import type { TaskPerson } from '../task/taskApi';
+import {
+  AP_CONFIRMED, AP_SUBMITTED, AP_WAITING, GRADES, ROUND_CLOSED, ROUND_OPEN, day, isExcluded, personName, rangeText,
+  type AppraisalRow, type Criterion, type Round,
+} from './appraisalApi';
+import { AppraisalStatus, ExcludeModal, ExcludedPill, GradeBadge, PersonCell, restoreAppraisal } from './appraisalKit';
 import AppraisalSheet from './AppraisalSheet';
 import RoundForm from './RoundForm';
 import CriteriaModal from './CriteriaModal';
 
 type RoundDetail = Round & { people: AppraisalRow[] };
-type Tab = 'all' | 'waiting' | 'submitted' | 'confirmed';
+type Tab = 'all' | 'waiting' | 'submitted' | 'confirmed' | 'excluded';
+/** ແຖບ "ບໍ່ປະເມີນ" ແຍກອອກ — ແຖບອື່ນບໍ່ນັບຄົນທີ່ໝາຍບໍ່ປະເມີນ */
 const TABS: { key: Tab; label: string; match: (r: AppraisalRow) => boolean }[] = [
-  { key: 'all', label: 'all', match: () => true },
-  { key: 'waiting', label: 'aprWaitingScore', match: (r) => r.status === AP_WAITING },
-  { key: 'submitted', label: 'aprStatusSubmitted', match: (r) => r.status === AP_SUBMITTED },
-  { key: 'confirmed', label: 'aprStatusConfirmed', match: (r) => r.status === AP_CONFIRMED },
+  { key: 'all', label: 'all', match: (r) => !isExcluded(r) },
+  { key: 'waiting', label: 'aprWaitingScore', match: (r) => !isExcluded(r) && r.status === AP_WAITING },
+  { key: 'submitted', label: 'aprStatusSubmitted', match: (r) => !isExcluded(r) && r.status === AP_SUBMITTED },
+  { key: 'confirmed', label: 'aprStatusConfirmed', match: (r) => !isExcluded(r) && r.status === AP_CONFIRMED },
+  { key: 'excluded', label: 'aprExcluded', match: isExcluded },
 ];
 
-/** ເພີ່ມຄົນເຂົ້າຮອບທີ່ເປີດຢູ່ (ຄົນທີ່ມີແລ້ວບໍ່ຂຶ້ນ) */
+/**
+ * ເພີ່ມຄົນເຂົ້າຮອບທີ່ເປີດຢູ່ — ກ່ອງເລືອກຄົນອັນດຽວກັບວຽກ / ການປະຊຸມ (ຄົ້ນຫາ, ກັ່ນພະແນກ, ຕິກຫຼາຍຄົນ).
+ * ຄົນທີ່ປະເມີນຢູ່ແລ້ວບໍ່ຂຶ້ນ; ຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" ຂຶ້ນພ້ອມປ້າຍ — ເລືອກ = ເອົາກັບມາປະເມີນ
+ */
 const AddPeopleModal = ({ round, onClose, onDone }: { round: RoundDetail; onClose: () => void; onDone: () => void }) => {
   const t = useT();
   const employees = useEmployees();
   const [ids, setIds] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
-  const inRound = new Set(round.people.map((p) => p.employee?._uuid));
-  const options = employees.filter((e) => !inRound.has(e._uuid)).map((e) => ({ value: e._uuid, label: e.label, employee: e }));
+  const excludedIds = new Set(round.people.filter(isExcluded).map((p) => p.employee?._uuid));
+  const activeIds = new Set(round.people.filter((p) => !isExcluded(p)).map((p) => p.employee?._uuid));
+  const people: TaskPerson[] = employees.filter((e) => !activeIds.has(e._uuid)).map((e) => ({
+    employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null,
+    department: e.department ?? null,
+  }));
   const submit = async () => {
     if (!ids.length) return Notific.warning(t('aprPickPeople'));
     try {
@@ -48,14 +61,12 @@ const AddPeopleModal = ({ round, onClose, onDone }: { round: RoundDetail; onClos
     }
   };
   return (
-    <SettingModal title={t('aprAddPeople')} hint={round.name} icon="fa-user-plus" saving={saving} onClose={onClose} onSubmit={submit} compact
-      submit={{ label: t('aprAddPeople'), icon: 'fa-user-plus', disabled: !ids.length }}
-    >
-      <div className="rs-form-group">
-        <label className="form-label">{t('aprScopePeople')}</label>
-        <CheckPicker block data={options} value={ids} onChange={setIds} placeholder={t('select')} renderOption={employeeLabel} countable placement="autoVerticalStart" />
-      </div>
-    </SettingModal>
+    <TaskAssigneePicker people={people} value={ids} onChange={setIds} onClose={onClose} max={people.length || 1}
+      title={t('aprAddPeople')} hint={round.name}
+      note={<><i className="fa-solid fa-circle-info" /> {t('aprAddPeopleNote').replace('{n}', String(activeIds.size))}</>}
+      tagOf={(p) => excludedIds.has(p.employee_id) && <span className="apr-pick-tag"><i className="fa-solid fa-user-slash" /> {t('aprExcludedBack')}</span>}
+      submit={{ label: ids.length ? t('aprAddPeopleN').replace('{n}', String(ids.length)) : t('aprAddPeople'), icon: 'fa-user-plus', saving, onSubmit: submit }}
+    />
   );
 };
 
@@ -76,6 +87,7 @@ const RoundItem = ({ round, active, onClick }: { round: Round; active: boolean; 
       <span className="apr-round-meta">
         <span>{c.confirmed}/{c.total} {t('aprConfirmedShort')}</span>
         {c.submitted > 0 && <span className="is-submitted"><i className="fa-solid fa-paper-plane" /> {c.submitted}</span>}
+        {!!c.excluded && <span className="is-excluded" title={t('aprExcluded')}><i className="fa-solid fa-user-slash" /> {c.excluded}</span>}
         {overdue && <span className="is-overdue"><i className="fa-solid fa-clock" /> {t('aprOverdue')}</span>}
       </span>
     </button>
@@ -100,6 +112,8 @@ const AppraisalPage = () => {
   const [creating, setCreating] = useState(false);
   const [editingCriteria, setEditingCriteria] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** ແຖວທີ່ກຳລັງໝາຍ "ບໍ່ປະເມີນ" */
+  const [excluding, setExcluding] = useState<AppraisalRow | null>(null);
 
   const loadRounds = async (pick?: number) => {
     try {
@@ -171,13 +185,27 @@ const AppraisalPage = () => {
       }
     });
 
+  const restore = async (row: AppraisalRow) => {
+    if (await restoreAppraisal(row._uuid)) changed();
+  };
+  const open = (id: number) => setOpening(id);
+  const openByKey = (event: KeyboardEvent<HTMLDivElement>, id: number) => {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    open(id);
+  };
+
   const people = detail?.people ?? [];
   const q = keyword.trim().toLowerCase();
   const current = TABS.find((x) => x.key === tab)!;
   const shown = people.filter((r) => current.match(r)
     && (!q || `${r.employee?.emp_code ?? ''} ${personName(r.employee)} ${r.employee?.department ?? ''} ${personName(r.reviewer)}`.toLowerCase().includes(q)));
-  const grades = GRADES.map((g) => ({ ...g, count: people.filter((p) => p.status === AP_CONFIRMED && p.grade === g.grade).length }));
-  const confirmedCount = people.filter((p) => p.status === AP_CONFIRMED).length;
+  const grades = GRADES.map((g) => ({ ...g, count: people.filter((p) => !isExcluded(p) && p.status === AP_CONFIRMED && p.grade === g.grade).length }));
+  const confirmedCount = people.filter((p) => !isExcluded(p) && p.status === AP_CONFIRMED).length;
+  const excludedCount = people.filter(isExcluded).length;
+  const roundOpen = detail?.status === ROUND_OPEN;
+  // ແຖບ "ບໍ່ປະເມີນ" ຂຶ້ນສະເພາະຕອນມີຄົນ (ຫຼື ກຳລັງເບິ່ງຢູ່)
+  const tabs = TABS.filter((x) => x.key !== 'excluded' || excludedCount > 0 || tab === 'excluded');
 
   if (!rounds) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 
@@ -267,7 +295,7 @@ const AppraisalPage = () => {
 
             <div className="acs-toolbar">
               <div className="acc-type-segment" role="tablist">
-                {TABS.map((x) => (
+                {tabs.map((x) => (
                   <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} className={tab === x.key ? 'is-active' : ''} onClick={() => setTab(x.key)}>
                     {t(x.label)} <em>{people.filter(x.match).length}</em>
                   </button>
@@ -287,25 +315,50 @@ const AppraisalPage = () => {
                   <span>{t('aprScoreCol')}</span>
                   <span />
                 </div>
-                {shown.map((r) => (
-                  <button key={r._uuid} type="button" className={`apr-tr is-s${r.status}`} role="row" onClick={() => setOpening(r._uuid)}>
-                    <PersonCell person={r.employee} />
-                    <span className="apr-reviewer">
-                      {r.reviewer ? personName(r.reviewer) : <em><i className="fa-solid fa-user-tie" /> {t('aprByHr')}</em>}
-                    </span>
-                    <span className="apr-state">
-                      <AppraisalStatus status={r.status} byHr={!r.reviewer} />
-                      {r.analyzed && <i className="fa-solid fa-wand-magic-sparkles apr-ai-dot" title={t('aprAnalyzed')} />}
-                      {r.return_note && r.status === AP_WAITING && <i className="fa-solid fa-rotate-left apr-return-dot" title={r.return_note} />}
-                      {r.acknowledged_at && <i className="fa-solid fa-check-double apr-ack-dot" title={t('aprAcknowledged')} />}
-                    </span>
-                    <span className="apr-score-cell">
-                      <GradeBadge grade={r.grade} size="sm" />
-                      <b>{r.total ?? '—'}</b>
-                    </span>
-                    <span className="apr-open"><i className="fa-solid fa-chevron-right" /></span>
-                  </button>
-                ))}
+                {shown.map((r) => {
+                  const excluded = isExcluded(r);
+                  return (
+                    // ແຖວເປັນ div (ບໍ່ແມ່ນ button) ເພາະມີປຸ່ມ ບໍ່ປະເມີນ / ເອົາກັບຄືນ ຢູ່ໃນ
+                    <div key={r._uuid} className={`apr-tr is-click is-s${r.status}${excluded ? ' is-excluded' : ''}`} role="row" tabIndex={0}
+                      onClick={() => open(r._uuid)} onKeyDown={(e) => openByKey(e, r._uuid)}
+                    >
+                      <PersonCell person={r.employee} />
+                      <span className="apr-reviewer">
+                        {r.reviewer ? personName(r.reviewer) : <em><i className="fa-solid fa-user-tie" /> {t('aprByHr')}</em>}
+                      </span>
+                      {excluded ? (
+                        <span className="apr-state is-excluded">
+                          <ExcludedPill />
+                          <small title={r.exclude_reason ?? ''}>{r.exclude_reason}</small>
+                        </span>
+                      ) : (
+                        <span className="apr-state">
+                          <AppraisalStatus status={r.status} byHr={!r.reviewer} />
+                          {r.analyzed && <i className="fa-solid fa-wand-magic-sparkles apr-ai-dot" title={t('aprAnalyzed')} />}
+                          {r.return_note && r.status === AP_WAITING && <i className="fa-solid fa-rotate-left apr-return-dot" title={r.return_note} />}
+                          {r.acknowledged_at && <i className="fa-solid fa-check-double apr-ack-dot" title={t('aprAcknowledged')} />}
+                        </span>
+                      )}
+                      <span className="apr-score-cell">
+                        <GradeBadge grade={excluded ? null : r.grade} size="sm" />
+                        <b>{excluded ? '—' : r.total ?? '—'}</b>
+                      </span>
+                      <span className="apr-open" onClick={(e) => e.stopPropagation()}>
+                        {excluded && roundOpen && canEdit && (
+                          <button type="button" className="acc-rp-btn apr-restore-btn" onClick={() => restore(r)}>
+                            <i className="fa-solid fa-rotate-left" /> {t('aprInclude')}
+                          </button>
+                        )}
+                        {!excluded && roundOpen && canEdit && r.status !== AP_CONFIRMED && (
+                          <button type="button" className="acc-gl-act apr-exclude-btn" title={t('aprExclude')} aria-label={t('aprExclude')} onClick={() => setExcluding(r)}>
+                            <i className="fa-solid fa-user-slash" />
+                          </button>
+                        )}
+                        <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </>
@@ -323,6 +376,11 @@ const AppraisalPage = () => {
       )}
       {editingCriteria && <CriteriaModal criteria={criteria} onClose={() => setEditingCriteria(false)} onSaved={setCriteria} />}
       {adding && detail && <AddPeopleModal round={detail} onClose={() => setAdding(false)} onDone={changed} />}
+      {excluding && (
+        <ExcludeModal id={excluding._uuid} person={excluding.employee} scored={excluding.total !== null}
+          onClose={() => setExcluding(null)} onDone={changed}
+        />
+      )}
     </div>
   );
 };

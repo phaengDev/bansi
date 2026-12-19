@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Checkbox, Modal } from 'rsuite';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
@@ -9,10 +9,11 @@ import { MAX_TASK_ASSIGNEES, assigneeName, type TaskPerson } from './taskApi';
 
 /**
  * ເລືອກພະນັກງານຫຼາຍຄົນ — ຄົ້ນຫາ, ກັ່ນຕາມພະແນກ, ຕິກຫຼາຍຄົນ (ກົດແຖວໄດ້), ຕິກຫົວຕາຕະລາງ = ທຸກຄົນທີ່ກັ່ນໄດ້.
- * ໃຊ້ຮ່ວມ: ຜູ້ຮັບຜິດຊອບວຽກ (onLead = ກົດມົງກຸດຂອງຄົນທີ່ເລືອກແລ້ວ = ຫົວໜ້າວຽກ), ຜູ້ຕິດຕາມໃບສະເໜີລາຄາ (CRM — title/hint/max ຂອງຕົນ).
+ * ໃຊ້ຮ່ວມ: ຜູ້ຮັບຜິດຊອບວຽກ (onLead = ກົດມົງກຸດຂອງຄົນທີ່ເລືອກແລ້ວ = ຫົວໜ້າວຽກ), ຜູ້ຕິດຕາມໃບສະເໜີລາຄາ (CRM — title/hint/max ຂອງຕົນ),
+ * ຜູ້ເຂົ້າປະຊຸມ, ເພີ່ມຄົນເຂົ້າຮອບປະເມີນ (submit = ປຸ່ມບັນທຶກຂອງຕົນ ແທນ "ຕົກລົງ", tagOf = ປ້າຍຂ້າງຊື່).
  * ການເລືອກມີຜົນທັນທີ (ຟອມຍັງບໍ່ບັນທຶກຈົນກວ່າຈະກົດບັນທຶກ)
  */
-const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onClose, title, hint, max = MAX_TASK_ASSIGNEES, maxWarning = 'taskAssigneeMax' }: {
+const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onClose, title, hint, max = MAX_TASK_ASSIGNEES, maxWarning = 'taskAssigneeMax', tagOf, note, submit }: {
   people: TaskPerson[];
   value: number[];
   lead?: number | null;
@@ -26,6 +27,12 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
   max?: number;
   /** key ຂອງຄຳເຕືອນເມື່ອເລືອກເກີນ max */
   maxWarning?: string;
+  /** ປ້າຍຂ້າງຊື່ຂອງແຕ່ລະຄົນ (ເຊັ່ນ "ບໍ່ປະເມີນ") */
+  tagOf?: (person: TaskPerson) => ReactNode;
+  /** ແຖວບອກຂໍ້ມູນເທິງລາຍຊື່ (ເຊັ່ນ ຈຳນວນຄົນທີ່ບໍ່ສະແດງ) */
+  note?: ReactNode;
+  /** ປຸ່ມບັນທຶກແທນ "ຕົກລົງ" (+ ປຸ່ມຍົກເລີກ) — ກົດບໍ່ໄດ້ເມື່ອຍັງບໍ່ເລືອກໃຜ */
+  submit?: { label: string; icon: string; saving?: boolean; onSubmit: () => void };
 }) => {
   const t = useT();
   const [keyword, setKeyword] = useState('');
@@ -71,6 +78,7 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
           <SearchBox grow value={keyword} onChange={(v) => filterBy(() => setKeyword(v))} placeholder={t('taskPickerSearch')} />
           <DepartmentFilter departments={departments} value={department} onChange={(v) => filterBy(() => setDepartment(v))} width={200} />
         </div>
+        {note && <p className="task-picker-note">{note}</p>}
         <div className="task-picker-count">
           <span>{t('hrEmployee')} {shown.length} {t('taskPersons')}</span>
           {filtered && <button type="button" onClick={() => filterBy(() => { setKeyword(''); setDepartment(null); })}>{t('taskPickerClear')}</button>}
@@ -113,7 +121,7 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
                               <HrAvatar url={p.profile_url} name={p.first_name} />
                             </span>
                             <span>
-                              <b>{assigneeName(p)}</b>
+                              <b>{assigneeName(p)}{tagOf?.(p)}</b>
                               <small className="acc-gl-ref">{Number(p.work_status) === 2 ? t('hrResigned') : p.department?.depart_name ?? ''}</small>
                             </span>
                           </span>
@@ -130,7 +138,16 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
       </Modal.Body>
       <Modal.Footer>
         <span className="task-picker-picked"><i className="fa-solid fa-user-check" /> {t('taskSelected')} {value.length} {t('taskPersons')}</span>
-        <Button appearance="primary" className="acc-book-btn is-save" onClick={onClose}>{t('ok')}</Button>
+        {submit ? (
+          <>
+            <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('cancel')}</Button>
+            <Button appearance="primary" className="acc-book-btn is-save" loading={submit.saving} disabled={!value.length} onClick={submit.onSubmit}>
+              <i className={`fa-solid ${submit.icon}`} /> {submit.label}
+            </Button>
+          </>
+        ) : (
+          <Button appearance="primary" className="acc-book-btn is-save" onClick={onClose}>{t('ok')}</Button>
+        )}
       </Modal.Footer>
     </Modal>
   );

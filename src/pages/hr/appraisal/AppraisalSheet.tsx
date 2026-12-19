@@ -6,8 +6,8 @@ import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
 import { ReasonModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
-import { AP_CONFIRMED, gradeOf, missingOf, personName, rangeText, totalOf, type AppraisalDetail } from './appraisalApi';
-import { AiPanel, AppraisalStatus, GradeBadge, MetricsPanel, ScoreRow } from './appraisalKit';
+import { AP_CONFIRMED, day, gradeOf, isExcluded, missingOf, personName, rangeText, totalOf, type AppraisalDetail } from './appraisalApi';
+import { AiPanel, AppraisalStatus, ExcludeModal, ExcludedPill, GradeBadge, MetricsPanel, ScoreRow, restoreAppraisal } from './appraisalKit';
 
 type Draft = Record<number, { score: number | null; note: string }>;
 const draftOf = (d: AppraisalDetail): Draft =>
@@ -38,6 +38,8 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
   const [busy, setBusy] = useState<'' | 'save' | 'submit' | 'confirm' | 'unconfirm'>('');
   const [analyzing, setAnalyzing] = useState(false);
   const [returning, setReturning] = useState(false);
+  const [excluding, setExcluding] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const apply = (d: AppraisalDetail, keepDraft = false) => {
     setData(d);
@@ -144,6 +146,18 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
     }
   };
 
+  /** ເອົາກັບມາປະເມີນ (ຈາກກ່ອງ "ບໍ່ປະເມີນ") */
+  const restore = async () => {
+    if (!data) return;
+    setRestoring(true);
+    const next = await restoreAppraisal(data._uuid);
+    setRestoring(false);
+    if (next) {
+      apply(next);
+      onChanged();
+    }
+  };
+
   const close = () => {
     if (dirty && editable) return Notific.confirm(t('aprDiscardConfirm'), onClose);
     onClose();
@@ -163,7 +177,7 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
               {data && ` · ${data.round.name} (${rangeText(data.round.start_date, data.round.end_date)})`}
             </small>
           </span>
-          {data && <AppraisalStatus status={data.status} byHr={!data.reviewer} />}
+          {data && (isExcluded(data) ? <ExcludedPill /> : <AppraisalStatus status={data.status} byHr={!data.reviewer} />)}
         </div>
       </Modal.Header>
       <Modal.Body>
@@ -176,6 +190,20 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
               <MetricsPanel metrics={data.metrics} />
             </div>
             <div className="apr-sheet-assess">
+              {isExcluded(data) && (
+                <div className="apr-excluded-box">
+                  <i className="fa-solid fa-user-slash" />
+                  <span>
+                    <b>{t('aprExcludedTitle')}</b>
+                    <small>{data.exclude_reason} · {day(data.excluded_at)}</small>
+                  </span>
+                  {data.can.include && (
+                    <Button appearance="default" className="acc-rp-btn" loading={restoring} onClick={restore}>
+                      <i className="fa-solid fa-rotate-left" /> {t('aprInclude')}
+                    </Button>
+                  )}
+                </div>
+              )}
               {data.return_note && !confirmed && (
                 <p className="hr-note is-warn"><i className="fa-solid fa-rotate-left" /> {t('aprReturnedNote')}: {data.return_note}</p>
               )}
@@ -238,6 +266,11 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
             </>
           )}
         </span>
+        {data?.can.exclude && (
+          <Button appearance="default" className="acc-book-btn is-cancel apr-exclude-footer" onClick={() => setExcluding(true)}>
+            <i className="fa-solid fa-user-slash" /> {t('aprExclude')}
+          </Button>
+        )}
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={close}>{t('close')}</Button>
         {data?.can.return && (
           <Button appearance="default" className="acc-book-btn is-cancel" onClick={() => setReturning(true)}>
@@ -265,6 +298,15 @@ const AppraisalSheet = ({ id, mode, aiOn, onClose, onChanged }: {
           </Button>
         )}
       </Modal.Footer>
+      {excluding && data && (
+        <ExcludeModal id={data._uuid} person={data.employee} scored={data.total !== null}
+          onClose={() => setExcluding(false)}
+          onDone={(next) => {
+            apply(next);
+            onChanged();
+          }}
+        />
+      )}
       {returning && data && (
         <ReasonModal title={t('aprReturn')} hint={p ? personName(p) : undefined} label={t('aprReturnReason')} submitLabel={t('aprReturn')}
           onClose={() => setReturning(false)} onSubmit={sendBack}

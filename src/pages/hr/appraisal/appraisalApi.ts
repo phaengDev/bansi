@@ -88,7 +88,8 @@ export type RoundCriterion = {
   data_score?: number | null;
 };
 
-export type RoundCounts = { total: number; waiting: number; submitted: number; confirmed: number; analyzed: number };
+/** ຈຳນວນຕາມສະຖານະ — ບໍ່ນັບຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" (excluded = ຈຳນວນຄົນເຫຼົ່ານັ້ນ; API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+export type RoundCounts = { total: number; waiting: number; submitted: number; confirmed: number; analyzed: number; excluded?: number };
 
 export type Round = {
   _uuid: number;
@@ -125,7 +126,16 @@ export type AppraisalRow = {
   confirmed_at: string | null;
   acknowledged_at: string | null;
   return_note: string | null;
+  /** HR ໝາຍ "ບໍ່ປະເມີນ" — ຍັງຢູ່ໃນຮອບແຕ່ບໍ່ນັບ, ຫົວໜ້າບໍ່ເຫັນ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  excluded_at?: string | null;
+  exclude_reason?: string | null;
 };
+
+/** ຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" */
+export const isExcluded = (row: Pick<AppraisalRow, 'excluded_at'>) => !!row.excluded_at;
+
+/** ເຫດຜົນທີ່ພົບເລື້ອຍ (key ພາສາ) — ກົດແລ້ວໃສ່ໃນຊ່ອງເຫດຜົນ, ແກ້ຕໍ່ໄດ້ */
+export const EXCLUDE_REASONS = ['aprExReasonNew', 'aprExReasonLeave', 'aprExReasonMaternity', 'aprExReasonResigning', 'aprExReasonMoved'];
 
 export type Score = { criterion_id: number; score: number | null; note: string | null };
 
@@ -208,7 +218,7 @@ export type AppraisalDetail = AppraisalRow & {
   reviewer_comment: string | null;
   hr_comment: string | null;
   submitted_by: string | null;
-  can: { edit: boolean; analyze: boolean; submit: boolean; confirm: boolean; return: boolean; unconfirm: boolean };
+  can: { edit: boolean; analyze: boolean; submit: boolean; confirm: boolean; return: boolean; unconfirm: boolean; exclude?: boolean; include?: boolean };
 };
 
 /** ຮອບ + ລາຍຊື່ຂອງຫົວໜ້າ (GET /appraisal/me/team) */

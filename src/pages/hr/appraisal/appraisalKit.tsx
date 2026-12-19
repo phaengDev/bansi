@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import moment from 'moment';
 import { Input } from 'rsuite';
+import { putApi } from '../../../utils/configApi';
+import { getErrorMessage } from '../../../utils/useCRUD';
+import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
+import { ReasonModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
 import {
-  APPRAISAL_STATUSES, AP_WAITING, SCORE_LABELS, day, gradeLabel, kindOf, personName, rangeText,
-  type AiAnalysis, type Metrics, type PersonRef, type RoundCriterion, type TaskRow,
+  APPRAISAL_STATUSES, AP_WAITING, EXCLUDE_REASONS, SCORE_LABELS, day, gradeLabel, kindOf, personName, rangeText,
+  type AiAnalysis, type AppraisalDetail, type Metrics, type PersonRef, type RoundCriterion, type TaskRow,
 } from './appraisalApi';
 
 /**
@@ -34,6 +38,63 @@ export const AppraisalStatus = ({ status, byHr = false }: { status: number; byHr
   const meta = APPRAISAL_STATUSES[status] ?? APPRAISAL_STATUSES[AP_WAITING];
   const label = byHr && status === AP_WAITING ? 'aprStatusWaitingHr' : meta.label;
   return <span className={`mv-status ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /> {t(label)}</span>;
+};
+
+/** ປ້າຍ "ບໍ່ປະເມີນ" (HR ໝາຍໄວ້) */
+export const ExcludedPill = () => {
+  const t = useT();
+  return <span className="mv-status is-cancelled apr-excluded-pill"><i className="fa-solid fa-user-slash" /> {t('aprExcluded')}</span>;
+};
+
+const appraisalUrl = (id: number, action: 'exclude' | 'include') => `/appraisal/${btoa(String(id))}/${action}`;
+
+/**
+ * ໝາຍ "ບໍ່ປະເມີນ" ພ້ອມເຫດຜົນ (ເລືອກເຫດຜົນທີ່ພົບເລື້ອຍ ຫຼື ພິມເອງ) — ຄະແນນທີ່ມີຢູ່ເກັບໄວ້, ເອົາກັບຄືນໄດ້ຕອນຮອບຍັງເປີດ.
+ * ໃຊ້ຮ່ວມ: ແຖວໃນລາຍຊື່ຮອບ ແລະ ແຜ່ນປະເມີນ
+ */
+export const ExcludeModal = ({ id, person, scored, onClose, onDone }: {
+  id: number;
+  person: PersonRef | null;
+  /** ມີຄະແນນແລ້ວ — ບອກວ່າຄະແນນຍັງເກັບໄວ້ */
+  scored?: boolean;
+  onClose: () => void;
+  onDone: (data: AppraisalDetail) => void;
+}) => {
+  const t = useT();
+  const submit = async (reason: string) => {
+    try {
+      const res = await putApi(appraisalUrl(id, 'exclude'), { reason });
+      Notific.success('aprExcludedDone');
+      onDone(res.data.data);
+      return true;
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+      return false;
+    }
+  };
+  return (
+    <ReasonModal title={t('aprExclude')} hint={person ? `${person.emp_code} · ${personName(person)}` : undefined} icon="fa-user-slash"
+      label={t('aprExcludeReason')} submitLabel={t('aprExclude')} presets={EXCLUDE_REASONS.map((key) => t(key))}
+      summary={(
+        <p className="hr-note apr-exclude-note">
+          <i className="fa-solid fa-circle-info" /> {t(scored ? 'aprExcludeNoteScored' : 'aprExcludeNote')}
+        </p>
+      )}
+      onClose={onClose} onSubmit={submit}
+    />
+  );
+};
+
+/** ເອົາຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" ກັບມາປະເມີນ — ຄືນຂໍ້ມູນໃໝ່ (ຜິດພາດ = null ແລະ ແຈ້ງແລ້ວ) */
+export const restoreAppraisal = async (id: number): Promise<AppraisalDetail | null> => {
+  try {
+    const res = await putApi(appraisalUrl(id, 'include'), {});
+    Notific.success('aprIncludedDone');
+    return res.data.data;
+  } catch (error) {
+    Notific.error(getErrorMessage(error));
+    return null;
+  }
 };
 
 /** ເກຣດ A–E ເປັນວົງ (ບໍ່ມີ = ຂີດ) */

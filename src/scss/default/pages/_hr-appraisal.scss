@@ -249,7 +249,7 @@ $apr-gold: #b7791f;
 
 .apr-tr {
   display: grid;
-  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(170px, 1fr) 96px 28px;
+  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(170px, 1fr) 96px minmax(28px, auto);
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -310,6 +310,73 @@ $apr-gold: #b7791f;
 }
 
 .apr-open { color: #b4c0cb; text-align: end; }
+
+// ແຖວກົດໄດ້ (div ທີ່ມີປຸ່ມຢູ່ໃນ) + ປຸ່ມ ບໍ່ປະເມີນ / ເອົາກັບຄືນ
+.apr-tr.is-click {
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid rgba(91, 75, 219, 0.35); outline-offset: -2px; }
+  .apr-open { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .apr-exclude-btn { color: #8a9aa8; opacity: 0; transition: opacity 0.15s ease; }
+  &:hover .apr-exclude-btn, &:focus-within .apr-exclude-btn { opacity: 1; }
+  .apr-exclude-btn:hover { color: #c4343a; }
+  .apr-restore-btn { height: 30px; padding: 0 12px; font-size: 12px; }
+}
+@media (hover: none) { .apr-tr.is-click .apr-exclude-btn { opacity: 1; } }
+
+// ຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" — ສີຈາງ, ເຫດຜົນໃຕ້ປ້າຍ
+.apr-tr.is-excluded {
+  border-left-color: #c3ccd4;
+  background: #fbfcfd;
+
+  .hr-person, .apr-reviewer, .apr-score-cell { opacity: 0.6; }
+}
+.apr-state.is-excluded {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+
+  small { overflow: hidden; max-width: 100%; color: #6b7d8c; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+}
+.apr-round-meta .is-excluded { color: #8a9aa8; }
+
+// ແຜ່ນປະເມີນ: ກ່ອງ "ບໍ່ປະເມີນ" + ປຸ່ມເອົາກັບຄືນ
+.apr-excluded-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  color: #3d5466;
+  background: #f3f5f8;
+  border: 1px solid #dfe5eb;
+  border-radius: 10px;
+
+  > i { color: #8a9aa8; font-size: 16px; }
+  > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  b { font-size: 13px; }
+  small { color: #6b7d8c; font-size: 12px; }
+  .acc-rp-btn { flex: none; height: 30px; padding: 0 12px; }
+}
+.apr-exclude-footer { color: #b4234a !important; }
+.apr-exclude-note { color: #3d5466; background: #f3f7fb; }
+
+// ກ່ອງເພີ່ມຄົນ: ປ້າຍຂອງຄົນທີ່ໝາຍບໍ່ປະເມີນ (ເລືອກ = ເອົາກັບຄືນ)
+.apr-pick-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 0 8px;
+  color: #6b7d8c;
+  background: #eef2f6;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
 
 // ---- ແຜ່ນປະເມີນ (modal) ----
 .rs-modal.acc-book-modal.acs-modal.apr-sheet {

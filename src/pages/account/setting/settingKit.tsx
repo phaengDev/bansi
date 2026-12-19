@@ -338,7 +338,7 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
  * ຂໍເຫດຜົນກ່ອນເຮັດ (ສົ່ງຄືນ / ບໍ່ຢືນຢັນ / ປະຕິເສດ) — ກ່ອງນ້ອຍ: ສະຫຼຸບ (summary) + ຊ່ອງເຫດຜົນ (ຕ້ອງປ້ອນ).
  * onSubmit ຄືນ true = ສຳເລັດ (ປິດກ່ອງ)
  */
-export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submitLabel, closeLabel, danger = true, summary, onClose, onSubmit }: {
+export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submitLabel, closeLabel, danger = true, summary, presets, onClose, onSubmit }: {
   title: string;
   hint?: string;
   icon?: string;
@@ -347,6 +347,8 @@ export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submi
   closeLabel?: string;
   danger?: boolean;
   summary?: ReactNode;
+  /** ເຫດຜົນທີ່ພົບເລື້ອຍ (ຂໍ້ຄວາມທີ່ແປແລ້ວ) — ກົດ = ໃສ່ໃນຊ່ອງ, ແກ້ຕໍ່ໄດ້ */
+  presets?: string[];
   onClose: () => void;
   onSubmit: (note: string) => Promise<boolean>;
 }) => {
@@ -368,6 +370,15 @@ export const ReasonModal = ({ title, hint, icon = 'fa-rotate-left', label, submi
           {summary}
           <Form.Group>
             <Form.ControlLabel>{label}<span className="text-danger">*</span></Form.ControlLabel>
+            {!!presets?.length && (
+              <div className="acs-reason-presets">
+                {presets.map((preset) => (
+                  <button key={preset} type="button" className={`acs-reason-preset${note.trim() === preset ? ' is-on' : ''}`} onClick={() => setNote(preset)}>
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            )}
             <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} autoFocus placeholder={t('reasonPlaceholder')} />
           </Form.Group>
         </div>
