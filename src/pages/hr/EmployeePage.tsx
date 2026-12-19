@@ -18,8 +18,9 @@ import EmployeeDetail from './EmployeeDetail';
 import EmployeeImport from './import/EmployeeImport';
 import BulkEditModal from './import/BulkEditModal';
 import { useRequestedEmployeesTab, type ExpiringItem } from './hrPending';
+import { ImportedTag, MissingChip, employeeMissing, useMissingText, type MissingKey } from './employeeMissing';
 
-type StatusFilter = 'working' | 'resigned' | 'all' | 'expiring';
+type StatusFilter = 'working' | 'resigned' | 'all' | 'expiring' | 'incomplete';
 
 /** ປ້າຍເອກະສານໃກ້ໝົດອາຍຸ — ຊື່ (dict key) ຕາມປະເພດ */
 const EXPIRY_LABEL: Record<ExpiringItem['kind'], string> = {
@@ -55,6 +56,16 @@ const EmployeePage = () => {
     expiring.forEach((item) => map.set(item.employee_id, [...(map.get(item.employee_id) ?? []), item]));
     return map;
   }, [expiring]);
+  /** ສິ່ງທີ່ແຕ່ລະຄົນ (ທີ່ເຮັດວຽກຢູ່) ຍັງຂາດ — ແຖບ "ຍັງບໍ່ຄົບ" + ປ້າຍໃຕ້ຊື່ */
+  const missingOf = useMemo(() => {
+    const map = new Map<number, MissingKey[]>();
+    rows.forEach((r) => {
+      const missing = employeeMissing(r, canSeeSalary);
+      if (missing.length) map.set(r._uuid, missing);
+    });
+    return map;
+  }, [rows, canSeeSalary]);
+  const missingText = useMissingText();
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<StatusFilter>('working');
   useRequestedEmployeesTab(setStatus);
@@ -77,6 +88,7 @@ const EmployeePage = () => {
     (onlySelected
       ? selected.has(r._uuid)
       : (status === 'all' || (status === 'expiring' ? expiryOf.has(r._uuid)
+        : status === 'incomplete' ? missingOf.has(r._uuid)
         : status === 'working' ? Number(r.work_status) === WORKING : Number(r.work_status) === RESIGNED))
         && (!department || r.department_id === department))
     && (!q || `${r.emp_code} ${fullName(r)} ${r.phone ?? ''} ${r.email ?? ''} ${r.position?.position_name ?? ''} ${r.bank_account_no ?? ''}`.toLowerCase().includes(q)));
@@ -130,6 +142,8 @@ const EmployeePage = () => {
       [t('hrBankAccountName')]: r.bank_account_name ?? '',
       [t('hrAddress')]: [r.village, r.district?.district_name, r.district?.province?.province_name].filter(Boolean).join(', '),
       [t('hrWorkStatus')]: t(Number(r.work_status) === RESIGNED ? 'hrResigned' : 'hrWorking'),
+      [t('hrMissingColumn')]: missingText(missingOf.get(r._uuid) ?? []),
+      [t('hrSourceColumn')]: r.imported_at ? `Excel ${moment(r.imported_at).format('DD/MM/YYYY')}` : t('hrSourceForm'),
     })), `employees_${moment().format('YYYY-MM-DD')}`, t('hrEmployees'));
   };
 
@@ -137,6 +151,7 @@ const EmployeePage = () => {
     { key: 'working', label: 'hrWorking', count: working },
     { key: 'resigned', label: 'hrResigned', count: rows.length - working },
     { key: 'all', label: 'all', count: rows.length },
+    ...(missingOf.size || status === 'incomplete' ? [{ key: 'incomplete' as StatusFilter, label: 'hrIncomplete', count: missingOf.size }] : []),
     ...(expiryOf.size || status === 'expiring' ? [{ key: 'expiring' as StatusFilter, label: 'hrExpiring', count: expiryOf.size }] : []),
   ];
   /** "ອີກ 5 ມື້" / "ມື້ນີ້" / "ໝົດແລ້ວ 3 ມື້" */
@@ -227,7 +242,12 @@ const EmployeePage = () => {
                         <HrAvatar url={r.profile_url} name={r.first_name} />
                         <span>
                           <b>{fullName(r)}</b>
-                          <small className="acc-gl-ref">{r.emp_code}{r.documents.length ? <> · <i className="fa-solid fa-paperclip" /> {r.documents.length}</> : null}</small>
+                          <small className="acc-gl-ref">
+                            {r.emp_code}{r.documents.length ? <> · <i className="fa-solid fa-paperclip" /> {r.documents.length}</> : null}
+                            <ImportedTag at={r.imported_at} />
+                          </small>
+                          {/* ຍັງຂາດຫຍັງ — ກົດ = ເປີດຟອມແກ້ໄຂຄົນນີ້ */}
+                          <MissingChip missing={missingOf.get(r._uuid) ?? []} onClick={canEdit ? () => setEditing(r) : undefined} />
                           {expiryOf.get(r._uuid)?.map((item) => (
                             <span key={item.kind} className={`hr-expiry-chip${item.days < 0 ? ' is-over' : item.days <= 7 ? ' is-soon' : ''}`}>
                               <i className="fa-solid fa-hourglass-end" /> {t(EXPIRY_LABEL[item.kind])} {moment(item.date).format('DD/MM/YYYY')} · {daysText(item.days)}

@@ -67,7 +67,8 @@ export type EmployeeRef = {
   work_status?: number;
   phone?: string | null;
   profile_url?: string | null;
-  department?: { _uuid: number; depart_name: string } | null;
+  /** depart_code ມາກັບ /employee/fetch — WAIT = ລໍຈັດພະແນກ (employeeMissing) */
+  department?: { _uuid: number; depart_name: string; depart_code?: string } | null;
 };
 
 export type User = {
@@ -274,6 +275,8 @@ export type Employee = EmployeeRef & {
   documents: EmployeeDocument[];
   /** 1 = ຍັງໃຊ້ລະຫັດ app ເລີ່ມຕົ້ນ (123) — ພະນັກງານຍັງບໍ່ໄດ້ປ່ຽນ */
   must_change_password: number;
+  /** ນຳເຂົ້າຈາກ Excel ເມື່ອໃດ — null = ເພີ່ມທາງຟອມ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  imported_at?: string | null;
   /** ບັນຊີຜູ້ໃຊ້ທີ່ຜູກກັບພະນັກງານນີ້ */
   user: { user_uuid: number; user_name: string; phones: string; status: number } | null;
 };

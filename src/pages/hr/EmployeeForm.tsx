@@ -15,7 +15,7 @@ import { buildOrgTree, suggestBoss, useOrgData } from './org/orgModel';
 import { levelText } from './hrApi';
 import { fromApiDate } from '../account/setting/settingApi';
 import {
-  APP_PHONE, BLOOD_TYPES, MARITAL_STATUSES, MAX_FILE, WAGE_TYPES, fileSizeText, fullName, useHrOptions, type Employee,
+  APP_PHONE, BLOOD_TYPES, MARITAL_STATUSES, MAX_FILE, WAGE_TYPES, WORKING, fileSizeText, fullName, useHrOptions, type Employee,
 } from './hrApi';
 import { useBanks, useBranches, useDepartments, useDistricts, usePositions, useProvinces, useShifts } from '../../utils/selectOption';
 import { useHrFeatures } from '../account/accountSettings';
@@ -26,6 +26,7 @@ import { CurrencyAmountField } from '../../components/Elements/CurrencyPicker';
 import { useCurrency } from '../../utils/selectOption';
 import { useCanApproveMovement } from './movement/movementApi';
 import { BANK_ACCOUNT_NO, BankAccountFields, withBankCleared } from './hrKit';
+import { MissingNote, missingFields, type MissingKey } from './employeeMissing';
 
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ — ສົ່ງຕໍ່ໃຫ້ Input: ເບີ 20 + 8 ຕົວເລກ = 10 ຕົວ, ແປ້ນຕົວເລກໃນມືຖື */
 const phoneProps = { maxLength: 10, inputMode: 'numeric' } as object;
@@ -369,8 +370,17 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const photoUrl = preview ?? (removePhoto ? null : data?.profile_url);
   const currentCv = data?.documents.filter((d) => d.doc_type === 'cv' || CV_NAME.test(d.original_name)).at(-1);
 
-  const personalDone = !!String(inputs.first_name).trim();
-  const workDone = !!inputs.department_id;
+  // ແກ້ໄຂຄົນທີ່ເຮັດວຽກຢູ່ — ບອກວ່າຍັງຂາດຫຍັງ ຈາກຄ່າໃນຟອມ (ເຕີມແລ້ວລາຍການຫຼຸດລົງທັນທີ)
+  const departmentCode = departments.find((d) => d.value === inputs.department_id)?.depart_code
+    ?? (inputs.department_id === data?.department_id ? data?.department?.depart_code : undefined);
+  const missing = data && Number(data.work_status) === WORKING
+    ? missingFields({ ...inputs, department_code: departmentCode }, canSeeSalary)
+    : null;
+  /** ເຄື່ອງໝາຍ ✓ ຂອງແຕ່ລະຂັ້ນ ກົງກັບກ່ອງ "ຍັງຂາດ" (ຂັ້ນທີ່ຍັງມີລາຍການຂາດ = ບໍ່ມີ ✓) */
+  const lacks = (...keys: MissingKey[]) => !!missing && keys.some((key) => missing.includes(key));
+
+  const personalDone = !!String(inputs.first_name).trim() && !lacks('birthday');
+  const workDone = !!inputs.department_id && !lacks('department', 'position', 'start_date', 'salary');
   const bankDone = !!inputs.bank_id && !!String(inputs.bank_account_no).trim();
   const addressDone = !!inputs.district_id;
 
@@ -388,6 +398,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
 
       <Modal.Body>
         <Form fluid ref={formRef} model={model} formValue={inputs} onChange={handleChange} className="acc-book-main">
+          {missing && <MissingNote missing={missing} showDone className="hr-form-missing" />}
           {/* ---- ຂັ້ນ 1: ຮູບ (ຊ້າຍ) + ຂໍ້ມູນສ່ວນຕົວ (ຂວາ) ---- */}
           <FormStep no={1} done={personalDone} title={t('hrPersonal')} hint={t('hrPersonalHint')}>
             <div className="is-wide hr-profile">

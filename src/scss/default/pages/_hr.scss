@@ -1922,6 +1922,94 @@
   &.is-over { color: #c4343a; background: #fdecec; }
 }
 
+// ຂໍ້ມູນພະນັກງານຍັງບໍ່ຄົບ (employeeMissing) — ປ້າຍໃຕ້ຊື່ (ກົດ = ແກ້ໄຂ), ປ້າຍ Excel, ກ່ອງໃນລາຍລະອຽດ / ຟອມ
+.hr-missing-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  margin: 3px 4px 0 0;
+  padding: 1px 9px;
+  color: #b4234a;
+  background: #fdeef3;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+
+  i { font-size: 9.5px; }
+  .fa-pen { margin-left: 2px; opacity: 0.55; }
+}
+button.hr-missing-chip {
+  cursor: pointer;
+  &:hover { background: #fadbe6; .fa-pen { opacity: 1; } }
+  &:focus-visible { outline: 2px solid rgba(180, 35, 74, 0.4); outline-offset: 1px; }
+}
+
+.hr-imported-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 0 7px;
+  color: #1d6f42;
+  background: #e3f4ea;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+
+  i { font-size: 10px; }
+}
+
+.hr-missing-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  color: #8f1d3b;
+  background: #fdf2f6;
+  border: 1px solid #f6c9d8;
+  border-radius: 10px;
+  font-size: 12.5px;
+
+  > i { flex: none; color: #c4345c; font-size: 15px; }
+  > span { flex: 1; min-width: 0; }
+  b { display: block; margin-bottom: 4px; }
+  .acc-rp-btn { flex: none; height: 30px; padding: 0 12px; }
+
+  &.is-done {
+    color: #1d6f42;
+    background: #effaf3;
+    border-color: #bfe6cd;
+    > i { color: #22a05a; }
+  }
+}
+.hr-missing-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  em {
+    padding: 1px 8px;
+    color: #b4234a;
+    background: #fff;
+    border: 1px solid #f6c9d8;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+  }
+}
+// ໃນຟອມແກ້ໄຂ: ຢູ່ເທິງຂັ້ນ 1, ກວ້າງເຕັມ
+.hr-form-missing { margin-bottom: 12px; }
+
 // ເອກະສານບໍລິສັດ (CompanyDocsSection) — ລາຍການໃນບັດ: ໄອຄອນ, ຊື່ + ເລກທີ, ອອກ/ໝົດ, ປ້າຍໃກ້ໝົດ, ປຸ່ມ
 .hr-company-docs {
   > header .acc-rp-btn { margin-left: auto; height: 32px; padding: 0 12px; }

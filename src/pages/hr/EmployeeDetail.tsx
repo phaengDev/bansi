@@ -27,6 +27,7 @@ import { ShiftChip, shiftTimeText } from './attendance/shiftKit';
 import { AttModeTag } from './attendance/attendanceKit';
 import { isKip, payMoney, usePayMoney } from './payroll/payrollApi';
 import { CurrencyChip } from './payroll/payCurrencyKit';
+import { ImportedTag, MissingNote, employeeMissing } from './employeeMissing';
 
 const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—');
 
@@ -260,7 +261,7 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
           <HrAvatar url={employee.profile_url} name={employee.first_name} size="lg" />
           <span>
             <Modal.Title>{fullName(employee)} <WorkStatusPill status={employee.work_status} /></Modal.Title>
-            <small>{employee.emp_code}{employee.position ? ` · ${employee.position.position_name}` : ''}</small>
+            <small>{employee.emp_code}{employee.position ? ` · ${employee.position.position_name}` : ''} <ImportedTag at={employee.imported_at} /></small>
           </span>
         </div>
       </Modal.Header>
@@ -275,6 +276,8 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
         </div>
 
         {tab === 'info' && <>
+        {/* ຍັງຂາດຫຍັງ (ຄົນທີ່ເຮັດວຽກຢູ່) — ກົດ ແກ້ໄຂ = ເປີດຟອມ */}
+        <MissingNote missing={employeeMissing(employee, canSeeSalary)} onEdit={canEdit ? () => onEdit(employee) : undefined} />
         <dl className="hr-info">
           {rows.map(([label, value, wide]) => (
             <div key={label} className={wide ? 'is-wide' : undefined}><dt>{t(label)}</dt><dd>{value}</dd></div>
