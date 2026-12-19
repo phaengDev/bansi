@@ -661,6 +661,8 @@ const AccountShell: React.FC = () => {
                 onToggleTaskbarPinned={setTaskbarPinned}
                 keepWindows={keepWindows}
                 onToggleKeepWindows={toggleKeepWindows}
+                iconsLocked={desktopLayout.locked}
+                onToggleIconsLocked={desktopLayout.setLocked}
                 onArrangeIcons={desktopLayout.resetPositions}
                 wallpaper={wallpaper}
                 onSelectWallpaper={setWallpaper}

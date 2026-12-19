@@ -16,6 +16,9 @@ type DesktopSettingsProps = {
   /** ຈື່ໜ້າຕ່າງທີ່ເປີດໄວ້ — ໂຫຼດໜ້າເວັບໃໝ່ (F5) ແລ້ວເປີດຄືນ ແລະ ກັບໄປເມນູເກົ່າ */
   keepWindows: boolean;
   onToggleKeepWindows: (on: boolean) => void;
+  /** ລັອກໄອຄອນ — ເປີດ = ລາກຍ້າຍໄອຄອນ/ກຸ່ມເທິງ desktop ບໍ່ໄດ້ */
+  iconsLocked: boolean;
+  onToggleIconsLocked: (locked: boolean) => void;
   /** "Arrange icons" — snaps every desktop icon back to the default tidy grid. */
   onArrangeIcons: () => void;
   wallpaper: WallpaperId;
@@ -133,6 +136,8 @@ const DesktopSettings: React.FC<DesktopSettingsProps> = ({
   onToggleTaskbarPinned,
   keepWindows,
   onToggleKeepWindows,
+  iconsLocked,
+  onToggleIconsLocked,
   onArrangeIcons,
   wallpaper,
   onSelectWallpaper,
@@ -181,6 +186,25 @@ const DesktopSettings: React.FC<DesktopSettingsProps> = ({
       </div>
 
       <div className="settings-menu-section">{t('lifeSettingsIconsSection')}</div>
+      <div className="settings-menu-row">
+        <span className="settings-menu-row-label">
+          <i className={`fa-solid ${iconsLocked ? 'fa-lock' : 'fa-lock-open'}`} aria-hidden="true" />
+          <span>
+            {t('lifeSettingsLockIconsLabel')}
+            <small className="settings-menu-row-hint">{t('lifeSettingsLockIconsHint')}</small>
+          </span>
+        </span>
+        <span className="settings-menu-row-control">
+          <span className="settings-menu-row-state">
+            {iconsLocked ? t('lifeOn') : t('lifeOff')}
+          </span>
+          <Toggle
+            checked={iconsLocked}
+            onChange={onToggleIconsLocked}
+            label={<span className="visually-hidden">{t('lifeSettingsLockIconsLabel')}</span>}
+          />
+        </span>
+      </div>
       <div className="settings-menu-row">
         <span className="settings-menu-row-label">
           <i className="fa-solid fa-table-cells" aria-hidden="true" />

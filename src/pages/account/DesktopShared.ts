@@ -349,6 +349,8 @@ const LEGACY_POSITIONS_STORAGE_KEY = 'accountDesktopIconPositions';
 const FOLDERS_STORAGE_KEY = 'accountDesktopFolders';
 /** ກອບກຸ່ມທີ່ຜູ້ໃຊ້ປິດໄວ້ (ຄລິກຂວາ → ປິດກຸ່ມ) — ໄປຢູ່ເປັນປຸ່ມໃນ taskbar ທາງຊ້າຍ ກົດແລ້ວກັບມາ */
 const CLOSED_SECTIONS_STORAGE_KEY = 'accountDesktopClosedSections';
+/** ລັອກໄອຄອນ (ຕັ້ງຄ່າ Desktop) — 'true' = ລາກຍ້າຍໄອຄອນ/ກຸ່ມບໍ່ໄດ້, ກົດເປີດໄດ້ຄືເກົ່າ */
+const ICONS_LOCKED_STORAGE_KEY = 'accountDesktopIconsLocked';
 const FOLDER_ID_PREFIX = 'folder-';
 const makeFolderId = () => `${FOLDER_ID_PREFIX}${Date.now()}`;
 
@@ -593,6 +595,8 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
     drag: null,
   }));
   const [closedSections, setClosedSections] = useState<MenuGroupKey[]>(readClosedSections);
+  /** ລັອກໄອຄອນ — ເປີດ = ລາກຍ້າຍບໍ່ໄດ້ (DesktopMenu ບໍ່ເລີ່ມລາກ) */
+  const [locked, setLocked] = useState(() => localStorage.getItem(ICONS_LOCKED_STORAGE_KEY) === 'true');
   /** ພື້ນທີ່ວາງໄອຄອນ — ຄາດຄະເນໄວ້ກ່ອນ ແລ້ວ <DesktopMenu> ວັດແທ້ສົ່ງມາທັບຕອນ mount/ປ່ຽນຂະໜາດ */
   const [area, setArea] = useState<DesktopArea>(estimateArea);
   const grid = useIsTablet() ? COMPACT_GRID : WIDE_GRID;
@@ -612,6 +616,10 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   useEffect(() => {
     localStorage.setItem(CLOSED_SECTIONS_STORAGE_KEY, JSON.stringify(closedSections));
   }, [closedSections]);
+
+  useEffect(() => {
+    localStorage.setItem(ICONS_LOCKED_STORAGE_KEY, String(locked));
+  }, [locked]);
 
   /** ກອບທີ່ປິດໄວ້ບໍ່ຖືກຈັດວາງ — ກອບອື່ນເລື່ອນມາແທນບ່ອນ */
   const place = (current: DesktopLayout) =>
@@ -776,6 +784,9 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
     moveInFolder,
     renameFolder,
     resetPositions,
+    /** ລັອກໄອຄອນ (ຕັ້ງຄ່າ Desktop) — ລາກຍ້າຍ/ຈັດກຸ່ມບໍ່ໄດ້ */
+    locked,
+    setLocked,
     setArea,
     grid,
   };

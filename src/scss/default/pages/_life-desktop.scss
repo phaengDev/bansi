@@ -293,6 +293,12 @@ $account-themes: (
   transform: translateY(-2px);
 }
 
+// ລັອກໄອຄອນ (ຕັ້ງຄ່າ Desktop) — ລາກບໍ່ໄດ້ ຈຶ່ງບໍ່ສະແດງມືຈັບ
+.life-desktop-shortcuts.is-locked .life-desktop-shortcut,
+.life-desktop-folder.is-locked .life-desktop-folder-app {
+  cursor: pointer;
+}
+
 // Being dragged right now — lifted above the other icons, no transition lag chasing the pointer.
 .life-desktop-shortcut.is-dragging {
   z-index: 3;

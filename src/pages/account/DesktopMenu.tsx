@@ -49,7 +49,7 @@ const AccountDesktopMenu: React.FC = () => {
   const { openShortcut, desktopLayout, menus, openWindows, badgeOf } = useOutletContext<LifeOutletContext>();
   const [glanceHidden, setGlanceHidden] = useGlanceHidden();
   const glance = hasGlance(menus);
-  const { items, sections, framed, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection } = desktopLayout;
+  const { items, sections, framed, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection, locked } = desktopLayout;
   const t = useT();
   const containerRef = useRef<HTMLElement>(null);
   const folderPanelRef = useRef<HTMLElement>(null);
@@ -105,7 +105,8 @@ const AccountDesktopMenu: React.FC = () => {
   }, [openFolderId]);
 
   const startDrag = (event: React.PointerEvent<HTMLButtonElement>, id: string, folderId?: string) => {
-    if (event.button !== 0) return;
+    // ລັອກໄອຄອນ (ຕັ້ງຄ່າ Desktop) — ບໍ່ເລີ່ມລາກເລີຍ, ຄລິກເປີດເມນູໄດ້ຄືເກົ່າ
+    if (event.button !== 0 || locked) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const icon = event.currentTarget.querySelector('.life-desktop-shortcut-icon')!.getBoundingClientRect();
     wasDraggingRef.current = false;
@@ -280,7 +281,7 @@ const AccountDesktopMenu: React.FC = () => {
       ))}
       <nav
         ref={containerRef}
-        className={`life-desktop-shortcuts${glance && !glanceHidden ? ' has-glance' : ''}${settled ? ' is-settled' : ''}`}
+        className={`life-desktop-shortcuts${glance && !glanceHidden ? ' has-glance' : ''}${settled ? ' is-settled' : ''}${locked ? ' is-locked' : ''}`}
         aria-label={t('lifeShortcutsAriaLabel')}
         onContextMenu={openGroupMenu}
       >
@@ -383,7 +384,7 @@ const AccountDesktopMenu: React.FC = () => {
             if (event.target === event.currentTarget) setOpenFolderId(null);
           }}
         >
-          <section ref={folderPanelRef} className="life-desktop-folder" role="dialog" aria-label={folderName(openFolder)}>
+          <section ref={folderPanelRef} className={`life-desktop-folder${locked ? ' is-locked' : ''}`} role="dialog" aria-label={folderName(openFolder)}>
             <input
               className="life-desktop-folder-name"
               value={openFolder.name}
@@ -421,7 +422,9 @@ const AccountDesktopMenu: React.FC = () => {
                 );
               })}
             </div>
-            <p className="life-desktop-folder-hint">{t('desktopFolderHint')}</p>
+            <p className="life-desktop-folder-hint">
+              {locked ? <><i className="fa-solid fa-lock" aria-hidden="true" /> {t('desktopFolderLockedHint')}</> : t('desktopFolderHint')}
+            </p>
           </section>
         </div>
       )}
