@@ -15,6 +15,8 @@ export type QuoteDraft = {
   currencyId: number | null;
   /** undefined = ຍັງບໍ່ໄດ້ເລືອກ → ເອກະສານໃໝ່ເປັນຂອງຕົນເອງ (ຖ້າບັນຊີຜູກກັບພະນັກງານ) */
   ownerId: number | null | undefined;
+  /** undefined = ຍັງບໍ່ໄດ້ເລືອກ → ທີມຂອງຜູ້ຮັບຜິດຊອບ (api ເລືອກໃຫ້ — ໜ້າຟອມສະແດງທີມນັ້ນໄວ້ກ່ອນ); null = ບໍ່ມີທີມ */
+  teamId: number | null | undefined;
   followerIds: number[];
   note: string;
 };
@@ -31,6 +33,7 @@ export const draftOf = (quote?: Quote | null): QuoteDraft => ({
   total: quote ? Number(quote.total) || null : null,
   currencyId: quote?.currency_id ?? null,
   ownerId: quote ? quote.owner_id : undefined,
+  teamId: quote ? quote.team_id : undefined,
   followerIds: quote?.followers.map((f) => f.employee_id) ?? [],
   note: quote?.note ?? '',
 });
@@ -54,6 +57,8 @@ export const payloadOf = (d: QuoteDraft, myEmployeeId: number | null) => {
     total: Number(d.total) || 0,
     currency_id: d.currencyId,
     owner_id: ownerId,
+    // ບໍ່ສົ່ງ team_id = api ເອົາທີມຂອງຜູ້ຮັບຜິດຊອບ
+    ...(d.teamId === undefined ? {} : { team_id: d.teamId }),
     follower_ids: d.followerIds.filter((id) => id !== ownerId),
     note: d.note.trim() || null,
   };

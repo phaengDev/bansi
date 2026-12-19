@@ -4,8 +4,9 @@ import { formatNumber } from '../../utils/configApi';
 import { useGetData } from '../hr/attendance/attendanceApi';
 
 /**
- * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…)
- * ເຫັນສະເພາະໃບຂອງຕົນ (ສ້າງ / ຮັບຜິດຊອບ) + ທີ່ເປັນຜູ້ຕິດຕາມ; ລະດັບຜູ້ໃຊ້ "ສູງສຸດ" ເຫັນທັງໝົດ.
+ * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…), ທີມ = crmTeamController.ts
+ * ຜູ້ມີເມນູ CRM ເຫັນທຸກໃບຂອງບໍລິສັດ (shared) ແລະ ສ້າງທີມເອງໄດ້; ຄົນອື່ນເຫັນສະເພາະໃບຂອງຕົນ (ສ້າງ / ຮັບຜິດຊອບ) + ທີ່ເປັນຜູ້ຕິດຕາມ.
+ * ທຸກການປ່ຽນສະຖານະ api ບັນທຶກເສັ້ນທາງ (stages) — ຢູ່ແຕ່ລະຂັ້ນດົນປານໃດ, ໃຜຍ້າຍ, ເພາະຫຍັງ.
  * ເນື້ອໃນຂອງເອກະສານ = ໄຟລ໌ Excel ທີ່ຂຽນໃນລະບົບ (ຮູບແບບອິດສະລະ) — ລະບົບເກັບແຕ່ຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ວັນທີ, ມູນຄ່າ, ທີມ)
  */
 
@@ -97,6 +98,41 @@ export type QuoteActivity = {
   updatedAt?: string;
 };
 
+/** ທີມຂອງໃບ (ສັ້ນ) */
+export type QuoteTeam = { _uuid: number; name: string; color: string | null; status: number; leader_id: number | null };
+
+/** 1 ຊ່ວງທີ່ໃບຢູ່ໃນສະຖານະໜຶ່ງ (tbl_crm_stage_log) — left_at null = ຢູ່ຂັ້ນນີ້ປັດຈຸບັນ */
+export type QuoteStage = {
+  _uuid: number;
+  status: number;
+  /** ສະຖານະກ່ອນໜ້າ — null = ສ້າງໃໝ່ */
+  from_status: number | null;
+  entered_at: string;
+  left_at: string | null;
+  /** ເຫດຜົນ / ໝາຍເຫດຕອນຍ້າຍ */
+  note: string | null;
+  /** ການຕິດຕາມທີ່ພາຍ້າຍເອງ (ຮ່າງ + ນັດມື້ = ກຳລັງຕິດຕາມ) */
+  activity_id: number | null;
+  user?: { user_uuid: number; user_name: string } | null;
+  employee?: { _uuid: number; first_name: string; last_name: string | null } | null;
+  /** ຢູ່ຂັ້ນນີ້ດົນປານໃດ (ວິນາທີ) — ຊ່ວງປັດຈຸບັນນັບຮອດຕອນໂຫຼດ */
+  seconds: number;
+  current: boolean;
+};
+
+export const TEAM_ACTIVE = 1;
+export const TEAM_CLOSED = 2;
+/** ສີຂອງທີມ (ກົງກັບຮູບແບບ #rrggbb ທີ່ api ຮັບ) */
+export const TEAM_COLORS = ['#1d7fc4', '#12a06c', '#c9770a', '#d93a41', '#7a5af8', '#0f9fb5', '#d4489b', '#5b6f80'];
+
+export type CrmTeam = QuoteTeam & {
+  note: string | null;
+  leader: CrmPerson | null;
+  members: CrmPerson[];
+  /** ຕົວເລກ (ສະເພາະຜູ້ມີເມນູ CRM): ໃບທັງໝົດ, ເປີດຢູ່, ປິດໄດ້ 12 ເດືອນ, ຍອດທີ່ເປີດຢູ່ແຍກສະກຸນ */
+  stats: { quotes: number; open: number; won_12m: number; open_totals: Record<string, number> };
+};
+
 export type Quote = {
   _uuid: number;
   quote_no: string;
@@ -127,11 +163,15 @@ export type Quote = {
   owner_id: number | null;
   owner: CrmPerson | null;
   followers: CrmPerson[];
+  team_id: number | null;
+  team: QuoteTeam | null;
   createdbyid: number | null;
   creator?: { user_uuid: number; user_name: string } | null;
   createdAt: string;
   last_activity: Pick<QuoteActivity, '_uuid' | 'kind' | 'note' | 'outcome' | 'happened_at'> | null;
   activities?: QuoteActivity[];
+  /** ເສັ້ນທາງ ເກົ່າ → ໃໝ່ (ສະເພາະລາຍລະອຽດ) */
+  stages?: QuoteStage[];
   /** ຮອດ / ກາຍມື້ນັດຕິດຕາມແລ້ວ */
   due: boolean;
   overdue: boolean;
@@ -150,10 +190,19 @@ export type CrmSummary = {
   lost_12m: number;
   due: Quote[];
   owners: { owner: CrmPerson | null; open: number; won: number; lost: number }[];
+  /** ຕາມທີມ (team null = ບໍ່ມີທີມ) — open_totals ແຍກສະກຸນ */
+  teams: { team: QuoteTeam | null; open: number; won: number; lost: number; open_totals: Record<string, number> }[];
+  /** ເວລາສະເລ່ຍທີ່ໃບຢູ່ແຕ່ລະຂັ້ນ (ຊ່ວງທີ່ອອກແລ້ວ 12 ເດືອນ) */
+  stage_seconds: Record<string, { avg_seconds: number; count: number }>;
+  /** ສະເລ່ຍຈາກສ້າງ → ປິດໄດ້ (ວິນາທີ) */
+  avg_won_seconds: number | null;
   top: boolean;
+  shared: boolean;
 };
 
 export type Scope = 'mine' | 'all';
+/** ກັ່ນຕາມທີມ: id, 'none' = ບໍ່ມີທີມ, null = ທຸກທີມ */
+export type TeamFilter = number | 'none' | null;
 
 export const quoteIdOf = (row: { _uuid: number }) => btoa(String(row._uuid));
 export const personName = (p: Pick<CrmPerson, 'first_name' | 'last_name'> | null | undefined) =>
@@ -175,8 +224,47 @@ export const followUpTiming = (date: string | null | undefined) => {
   return { days, key: 'crmDueIn', tone: days <= 3 ? 'is-soon' : '' } as const;
 };
 
-export const useQuotes = (scope: Scope) => useGetData<{ data: Quote[]; top: boolean }>('/crm/quote/fetch', { scope });
-export const useCrmSummary = (scope: Scope) => useGetData<{ data: CrmSummary }>('/crm/summary', { scope });
+const teamParam = (team: TeamFilter) => (team === null ? {} : { team_id: team });
+export const useQuotes = (scope: Scope, team: TeamFilter = null) =>
+  useGetData<{ data: Quote[]; top: boolean; shared?: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
+export const useCrmSummary = (scope: Scope, team: TeamFilter = null) => useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team) });
+/** ທີມຂາຍ — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງ / ແກ້ທີມໄດ້ (ມີເມນູ CRM) */
+export const useCrmTeams = (all = false) => useGetData<{ data: CrmTeam[]; can_manage: boolean }>('/crm/team/fetch', all ? { all: 1 } : {});
+
+/** ໄລຍະເວລາ (ວິນາທີ) → "3 ມື້ 4 ຊມ" / "5 ຊມ 20 ນທ" / "12 ນທ" — t = ຄຳແປ (crmDurDay, crmDurHour, crmDurMin) */
+export const durationText = (seconds: number, t: (key: string) => string) => {
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  if (days) return `${days} ${t('crmDurDay')}${hours ? ` ${hours} ${t('crmDurHour')}` : ''}`;
+  if (hours) return `${hours} ${t('crmDurHour')}${mins ? ` ${mins} ${t('crmDurMin')}` : ''}`;
+  return `${Math.max(1, mins)} ${t('crmDurMin')}`;
+};
+
+export type StagePeriod = { stage: QuoteStage; activities: QuoteActivity[] };
+
+/**
+ * ການຕິດຕາມ (ທີ່ຜູ້ໃຊ້ບັນທຶກ) ແບ່ງຕາມຊ່ວງທີ່ມັນເກີດ (entered_at ≤ ເວລາ < left_at) — ໃໝ່ → ເກົ່າ ທັງຊ່ວງ ແລະ ລາຍການ.
+ * ອັນທີ່ລະບົບບັນທຶກ (create / send / status) ຄືການຍ້າຍຂັ້ນ ຈຶ່ງສະແດງເປັນຫົວຂອງຊ່ວງແທນ; ເກີດກ່ອນຊ່ວງທຳອິດ = ຢູ່ຊ່ວງທຳອິດ
+ */
+export const stagePeriods = (stages: QuoteStage[], activities: QuoteActivity[], systemKinds: string[]): StagePeriod[] => {
+  const periods = stages.map((stage) => ({ stage, activities: [] as QuoteActivity[] }));
+  if (!periods.length) return [];
+  for (const a of activities) {
+    if (systemKinds.includes(a.kind)) continue;
+    const at = moment(a.happened_at).valueOf();
+    let found = periods[0];
+    for (const p of periods) if (moment(p.stage.entered_at).valueOf() <= at) found = p;
+    found.activities.push(a);
+  }
+  for (const p of periods) p.activities.sort((a, b) => moment(b.happened_at).valueOf() - moment(a.happened_at).valueOf() || b._uuid - a._uuid);
+  return periods.reverse();
+};
+
+/** ຜູ້ຍ້າຍຂັ້ນ: ບັນຊີເວັບ ຫຼື ພະນັກງານຈາກ app */
+export const stageAuthorOf = (s: Pick<QuoteStage, 'user' | 'employee'>) =>
+  s.user?.user_name || [s.employee?.first_name, s.employee?.last_name].filter(Boolean).join(' ');
 
 // ── ຂໍເປີດໃບສະເໜີລາຄາຈາກບ່ອນອື່ນ (ກົດແຈ້ງເຕືອນ / ພາບລວມ) ─────────────────────────────
 

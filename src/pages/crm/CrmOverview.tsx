@@ -1,26 +1,37 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Loader } from 'rsuite';
 import { useCurrency } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import { openWindowPage } from '../account/windowMemory';
+import { FilterSelect } from '../account/setting/settingKit';
 import { HrAvatar } from '../hr/hrKit';
 import {
-  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_ON_HOLD, QUOTE_STATUSES, QUOTE_STATUS_ORDER, QUOTE_WON, personName, quoteMoney,
-  requestQuote, useCrmSummary, type Scope,
+  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_ON_HOLD, QUOTE_STATUSES, QUOTE_STATUS_ORDER, QUOTE_WON, durationText, personName, quoteMoney,
+  requestQuote, useCrmSummary, useCrmTeams, type Scope, type TeamFilter,
 } from './crmApi';
-import { FollowUpBadge, QuoteStatusPill } from './crmKit';
+import { FollowUpBadge, QuoteStatusPill, TeamTag } from './crmKit';
+
+/** ຂັ້ນທີ່ນັບເວລາສະເລ່ຍ (ຂັ້ນທີ່ປິດແລ້ວ ໃບຢູ່ຕະຫຼອດໄປ ບໍ່ນັບ) */
+const TIMED_STATUSES = [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD];
 
 /** ໜ້າຕ່າງໃບສະເໜີລາຄາ (ShortcutId) — ກົດໃບໃນພາບລວມ = ເປີດໜ້າເອກະສານຂອງໃບນັ້ນ */
 const QUOTES_WINDOW = 'crmQuotes';
 
 /**
  * ພາບລວມ CRM — ໃບທີ່ກຳລັງຕິດຕາມ (ຍອດແຍກສະກຸນ), ຕ້ອງຕິດຕາມມື້ນີ້ / ກາຍມື້ນັດ, ປິດໄດ້ / ຍົກເລີກ 12 ເດືອນ + ອັດຕາປິດໄດ້,
- * ລາຍການນັດຕິດຕາມ 7 ມື້ຂ້າງໜ້າ (ກົດ = ເປີດໃບນັ້ນ), ຈຳນວນໃບຕາມສະຖານະ ແລະ ຕາມພະນັກງານ
+ * ລາຍການນັດຕິດຕາມ 7 ມື້ຂ້າງໜ້າ (ກົດ = ເປີດໃບນັ້ນ), ຈຳນວນໃບຕາມສະຖານະ, ຕາມພະນັກງານ ແລະ ຕາມທີມ,
+ * ເວລາສະເລ່ຍທີ່ໃບຢູ່ແຕ່ລະຂັ້ນ (ຈາກເສັ້ນທາງຂອງໃບ). ຜູ້ມີເມນູ CRM ເລືອກ ທັງໝົດ / ຂອງຂ້ອຍ ແລະ ກັ່ນຕາມທີມໄດ້
  */
 const CrmOverview = () => {
   const t = useT();
   const [scope, setScope] = useState<Scope>('all');
-  const { data, loading } = useCrmSummary(scope);
+  const [team, setTeam] = useState<TeamFilter>(null);
+  const { data, loading } = useCrmSummary(scope, team);
+  const { data: teamData } = useCrmTeams(true);
+  const teamOptions = useMemo(() => [
+    ...(teamData?.data ?? []).map((tm) => ({ value: tm._uuid as number | string, label: tm.name })),
+    { value: 'none', label: t('crmNoTeam') },
+  ], [teamData, t]);
   const currencies = useCurrency();
   const summary = data?.data;
   const curName = (id: string) => (id ? String(currencies.find((c) => String(c.value) === id)?.label ?? 'LAK') : 'LAK');
@@ -48,7 +59,7 @@ const CrmOverview = () => {
 
   return (
     <div className={`cr-overview crm-overview${loading ? ' is-loading' : ''}`}>
-      {summary.top && (
+      {(summary.shared ?? summary.top) && (
         <div className="cr-filters">
           <div className="acc-type-segment" role="tablist" aria-label={t('crmScope')}>
             {(['all', 'mine'] as Scope[]).map((s) => (
@@ -57,6 +68,11 @@ const CrmOverview = () => {
               </button>
             ))}
           </div>
+          {teamOptions.length > 1 && (
+            <FilterSelect data={teamOptions} value={team} onChange={(v) => setTeam(v === null ? null : v === 'none' ? 'none' : Number(v))}
+              placeholder={t('crmAllTeams')} width={190}
+            />
+          )}
         </div>
       )}
 
@@ -129,6 +145,50 @@ const CrmOverview = () => {
               ))}
             </ul>
           </section>
+
+          <section className="cr-card">
+            <header><b>{t('crmStageTime')}</b><small>{t('crmStageTimeSub')}</small></header>
+            <ul className="crm-stage-time">
+              {TIMED_STATUSES.map((s) => {
+                const avg = summary.stage_seconds?.[s];
+                const max = Math.max(1, ...TIMED_STATUSES.map((x) => summary.stage_seconds?.[x]?.avg_seconds ?? 0));
+                return (
+                  <li key={s}>
+                    <QuoteStatusPill status={s} />
+                    <span className="crm-stage-time-bar"><i className={`acc-tone ${QUOTE_STATUSES[s].tone}`} style={{ width: `${avg ? Math.max(4, (avg.avg_seconds * 100) / max) : 0}%` }} /></span>
+                    <b>{avg ? durationText(avg.avg_seconds, t) : '—'}</b>
+                  </li>
+                );
+              })}
+            </ul>
+            {summary.avg_won_seconds !== null && summary.avg_won_seconds !== undefined && (
+              <p className="crm-stage-time-won"><i className="fa-solid fa-trophy" /> {t('crmAvgToWin').replace('{d}', durationText(summary.avg_won_seconds, t))}</p>
+            )}
+          </section>
+
+          {(summary.teams ?? []).some((x) => x.team) && (
+            <section className="cr-card">
+              <header><b>{t('crmByTeam')}</b><small>{t('crmKpi12m')}</small></header>
+              <table className="acc-gl-table crm-owner-table">
+                <thead>
+                  <tr><th>{t('crmTeam')}</th><th className="is-num">{t('crmFilterOpen')}</th><th className="is-num">{t('crmStatusWon')}</th><th className="is-num">{t('crmStatusLost')}</th></tr>
+                </thead>
+                <tbody>
+                  {summary.teams.map((x, i) => (
+                    <tr key={x.team?._uuid ?? `none-${i}`}>
+                      <td>
+                        <TeamTag team={x.team} showNone />
+                        {Object.keys(x.open_totals).length > 0 && <small className="acc-gl-ref">{totalsText(x.open_totals)}</small>}
+                      </td>
+                      <td className="is-num">{x.open}</td>
+                      <td className="is-num is-good">{x.won}</td>
+                      <td className="is-num">{x.lost}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
 
           <section className="cr-card">
             <header><b>{t('crmByOwner')}</b><small>{t('crmKpi12m')}</small></header>

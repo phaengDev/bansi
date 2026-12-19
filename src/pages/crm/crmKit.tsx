@@ -2,13 +2,25 @@ import { DatePicker } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { HrAvatar } from '../hr/hrKit';
-import { QUOTE_STATUSES, followUpTiming, personName, type CrmPerson } from './crmApi';
+import { QUOTE_STATUSES, TEAM_CLOSED, followUpTiming, personName, type CrmPerson, type QuoteTeam } from './crmApi';
 
 /** ປ້າຍສະຖານະຂອງໃບສະເໜີລາຄາ */
 export const QuoteStatusPill = ({ status }: { status: number }) => {
   const t = useT();
   const meta = QUOTE_STATUSES[status] ?? QUOTE_STATUSES[1];
   return <span className={`acc-gl-source acc-tone ${meta.tone} crm-status`}><i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}</span>;
+};
+
+/** ປ້າຍທີມ (ຈຸດສີ + ຊື່) — ບໍ່ມີທີມ = ບໍ່ສະແດງ (ຫຼື "ບໍ່ມີທີມ" ຖ້າ showNone) */
+export const TeamTag = ({ team, showNone }: { team: Pick<QuoteTeam, 'name' | 'color' | 'status'> | null | undefined; showNone?: boolean }) => {
+  const t = useT();
+  if (!team) return showNone ? <span className="crm-team-tag is-none">{t('crmNoTeam')}</span> : null;
+  return (
+    <span className={`crm-team-tag${team.status === TEAM_CLOSED ? ' is-closed' : ''}`} title={team.status === TEAM_CLOSED ? t('crmTeamClosed') : team.name}>
+      <i style={{ background: team.color || '#5b6f80' }} />
+      {team.name}
+    </span>
+  );
 };
 
 /** ມື້ນັດຕິດຕາມ — ກາຍແລ້ວ (ແດງ) / ມື້ນີ້ / ມື້ອື່ນ / ອີກ n ມື້ */

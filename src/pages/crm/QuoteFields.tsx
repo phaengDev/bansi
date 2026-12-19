@@ -12,17 +12,20 @@ import { useMyEmployee } from '../account/accountMenus';
 import { HrAvatar, employeeLabel } from '../hr/hrKit';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
 import type { TaskPerson } from '../hr/task/taskApi';
-import { DOC_TYPES, DOC_TYPE_ORDER, personName, type Quote } from './crmApi';
+import { DOC_TYPES, DOC_TYPE_ORDER, personName, useCrmTeams, type Quote, type QuoteTeam } from './crmApi';
+import { TeamTag } from './crmKit';
 import { validBeforeDate, type QuoteDraft } from './quoteDraft';
 
 /** ໃຊ້ໄດ້ຈັກມື້ (ປຸ່ມດ່ວນ) */
 const VALID_DAYS = [7, 15, 30, 60];
 /** ກົງກັບ MAX_FOLLOWERS ຂອງ api */
 const MAX_FOLLOWERS = 30;
+type TeamOption = { value: number; label: string; team: Pick<QuoteTeam, 'name' | 'color' | 'status'> };
 
 /**
  * ແຜງຂໍ້ມູນຕິດຕາມຂອງເອກະສານ (ດ້ານຂ້າງຂອງໜ້າ Excel): 1 ລູກຄ້າ + ຜູ້ຕິດຕໍ່, 2 ປະເພດ / ຫົວຂໍ້ / ວັນທີ,
- * 3 ມູນຄ່າ (ປ້ອນເອງ — ໄວ້ລວມຍອດ), 4 ຜູ້ຮັບຜິດຊອບ + ຜູ້ຕິດຕາມນຳ + ໝາຍເຫດພາຍໃນ
+ * 3 ມູນຄ່າ (ປ້ອນເອງ — ໄວ້ລວມຍອດ), 4 ຜູ້ຮັບຜິດຊອບ + ທີມ + ຜູ້ຕິດຕາມນຳ + ໝາຍເຫດພາຍໃນ.
+ * ທີມທີ່ຍັງບໍ່ໄດ້ເລືອກ (ເອກະສານໃໝ່) = ທີມທຳອິດຂອງຜູ້ຮັບຜິດຊອບ (ຄືກັບ api — defaultTeamOf)
  */
 const QuoteFields = ({ draft, onChange, quote, checked }: {
   draft: QuoteDraft;
@@ -36,6 +39,19 @@ const QuoteFields = ({ draft, onChange, quote, checked }: {
   const me = useMyEmployee();
   const [picking, setPicking] = useState(false);
   const ownerId = draft.ownerId === undefined ? (me?._uuid ?? null) : draft.ownerId;
+  const { data: teamData } = useCrmTeams();
+  const teams = useMemo(() => teamData?.data ?? [], [teamData]);
+  /** ທີມຂອງຜູ້ຮັບຜິດຊອບ (ຫົວໜ້າ ຫຼື ສະມາຊິກ) — id ນ້ອຍສຸດກ່ອນ ຄືກັບ api */
+  const autoTeam = useMemo(() => (ownerId
+    ? [...teams].sort((a, b) => a._uuid - b._uuid).find((tm) => tm.leader_id === ownerId || tm.members.some((m) => m.employee_id === ownerId))?._uuid ?? null
+    : null), [teams, ownerId]);
+  const teamId = draft.teamId === undefined ? autoTeam : draft.teamId;
+  const teamOptions = useMemo(() => {
+    const list: TeamOption[] = teams.map((tm) => ({ value: tm._uuid, label: tm.name, team: tm }));
+    // ທີມທີ່ປິດແລ້ວຂອງໃບເດີມ — ຍັງສະແດງ / ຮັກສາໄວ້ໄດ້
+    if (quote?.team && !list.some((o) => o.value === quote.team!._uuid)) list.push({ value: quote.team._uuid, label: quote.team.name, team: quote.team });
+    return list;
+  }, [teams, quote]);
 
   // ປ່ຽນລູກຄ້າ: ຊ່ອງຜູ້ຕິດຕໍ່ທີ່ວ່າງ ຫຼື ຍັງເປັນຂອງລູກຄ້າເກົ່າ → ເອົາຂອງລູກຄ້າໃໝ່ (ທີ່ພິມເອງບໍ່ແຕະ)
   const pickPartner = (id: number | null, picked: Partner | null) => {
@@ -144,6 +160,15 @@ const QuoteFields = ({ draft, onChange, quote, checked }: {
             renderValue={employeeLabel}
             popupClassName="acc-book-menu"
           />
+        </div>
+        <div className="is-wide rs-form-group">
+          <label className="form-label">{t('crmTeam')}</label>
+          <SelectPicker block data={teamOptions} value={teamId} onChange={(v) => onChange({ teamId: (v as number | null) ?? null })}
+            placeholder={t(teams.length ? 'crmNoTeam' : 'crmNoTeamsYet')} searchable={teamOptions.length > 8} popupClassName="acc-book-menu"
+            renderMenuItem={(_label: unknown, item: unknown) => <TeamTag team={(item as TeamOption).team} />}
+            renderValue={(_value, item) => <TeamTag team={(item as TeamOption | undefined)?.team} />}
+          />
+          {draft.teamId === undefined && autoTeam && <small className="pay-field-hint">{t('crmTeamAutoHint')}</small>}
         </div>
         <div className="is-wide rs-form-group">
           <label className="form-label">{t('crmFollowers')}</label>

@@ -11,14 +11,25 @@ import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
 import type { TaskPerson } from '../hr/task/taskApi';
 import {
   ACTIVITY_KINDS, DOC_TYPES, OUTCOMES, QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_ON_HOLD, QUOTE_STATUSES, QUOTE_WON, isOpenQuote, personName,
-  authorOf, quoteIdOf, quoteMoney, type Quote, type QuoteActivity,
+  authorOf, quoteIdOf, quoteMoney, stagePeriods, type Quote, type QuoteActivity,
 } from './crmApi';
-import { FollowUpBadge } from './crmKit';
+import { FollowUpBadge, TeamTag } from './crmKit';
+import { StageHeader, StageStrip } from './QuoteJourney';
 import FollowUpForm from './FollowUpForm';
 import QuoteStatusForm, { type QuoteAction } from './QuoteStatusForm';
 
 const MAX_FOLLOWERS = 30;
 const SYSTEM_KINDS = ['create', 'send', 'status'];
+/** ປະຫວັດ: ແບ່ງຕາມຂັ້ນ (ເສັ້ນທາງ) ຫຼື ລຽງຕາມເວລາ — ຈື່ຄ່າທີ່ເລືອກລ່າສຸດ */
+type HistoryView = 'stage' | 'time';
+const HISTORY_KEY = 'crmHistoryView';
+const readHistoryView = (): HistoryView => {
+  try {
+    return localStorage.getItem(HISTORY_KEY) === 'time' ? 'time' : 'stage';
+  } catch {
+    return 'stage';
+  }
+};
 
 /** ແກ້ໄຂພາຍຫຼັງ — ຕອນບັນທຶກ createdAt = updatedAt */
 const editedAt = (a: QuoteActivity) =>
@@ -65,7 +76,8 @@ const ActivityItem = ({ a, onEdit, onDelete }: { a: QuoteActivity; onEdit?: () =
 };
 
 /**
- * ແຜງຂ້າງຂອງເອກະສານ (ເປີດເບິ່ງ): ມື້ນັດ + ບັນທຶກການຕິດຕາມ, ປຸ່ມປ່ຽນສະຖານະ, ລູກຄ້າ / ວັນທີ / ມູນຄ່າ / ທີມ, ປະຫວັດ.
+ * ແຜງຂ້າງຂອງເອກະສານ (ເປີດເບິ່ງ): ມື້ນັດ + ບັນທຶກການຕິດຕາມ, ປຸ່ມປ່ຽນສະຖານະ, ລູກຄ້າ / ວັນທີ / ມູນຄ່າ / ທີມ,
+ * ເສັ້ນທາງ (ຢູ່ແຕ່ລະຂັ້ນດົນປານໃດ) ແລະ ປະຫວັດ — ແບ່ງຕາມຂັ້ນ (ການຕິດຕາມທີ່ເກີດໃນແຕ່ລະຂັ້ນ) ຫຼື ລຽງຕາມເວລາ.
  * ການຕິດຕາມ ແລະ ສະຖານະ ເປັນກ່ອງນ້ອຍ (FollowUpForm, QuoteStatusForm) — ເນື້ອໃນ Excel ຢູ່ທາງຊ້າຍ
  */
 const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }) => {
@@ -75,6 +87,19 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
   const [editing, setEditing] = useState<QuoteActivity | null>(null);
   const [action, setAction] = useState<QuoteAction | null>(null);
   const [picking, setPicking] = useState<number[] | null>(null);
+  const [historyView, setHistoryViewState] = useState<HistoryView>(readHistoryView);
+  const setHistoryView = (view: HistoryView) => {
+    setHistoryViewState(view);
+    try {
+      localStorage.setItem(HISTORY_KEY, view);
+    } catch {
+      // ບໍ່ມີ storage
+    }
+  };
+  const stages = quote.stages ?? [];
+  const activities = quote.activities ?? [];
+  const periods = useMemo(() => stagePeriods(quote.stages ?? [], quote.activities ?? [], SYSTEM_KINDS), [quote.stages, quote.activities]);
+  const byStage = historyView === 'stage' && periods.length > 0;
   const status = quote.status;
   const open = isOpenQuote(status);
   const cur = quote.currency?.name;
@@ -160,6 +185,7 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
         <div><dt>{t('crmAmount')}</dt><dd><b className="crm-total">{Number(quote.total) > 0 ? quoteMoney(quote.total, cur) : '—'}</b></dd></div>
         <div><dt>{t('crmQuoteDate')}</dt><dd><b>{moment(quote.quote_date).format('DD/MM/YYYY')}</b></dd></div>
         <div><dt>{t('crmValidUntil')}</dt><dd><b>{quote.valid_until ? moment(quote.valid_until).format('DD/MM/YYYY') : '—'}</b></dd></div>
+        <div className="is-wide"><dt>{t('crmTeam')}</dt><dd><b><TeamTag team={quote.team} showNone /></b></dd></div>
         <div className="is-wide">
           <dt>{t('crmOwner')}</dt>
           <dd>
@@ -182,15 +208,53 @@ const QuoteSide = ({ quote, onChanged }: { quote: Quote; onChanged: () => void }
       </dl>
       {quote.note && <div className="crm-note is-internal"><b><i className="fa-solid fa-lock" /> {t('crmInternalNote')}</b><p>{quote.note}</p></div>}
 
-      <h4>{t('crmHistory')} <small>{(quote.activities ?? []).length}</small></h4>
-      <ul className="crm-acts">
-        {(quote.activities ?? []).map((a) => (
-          <ActivityItem key={a._uuid} a={a}
-            onEdit={!SYSTEM_KINDS.includes(a.kind) && a.user_id === myUser && (canCreate || canEdit) ? () => setEditing(a) : undefined}
-            onDelete={!SYSTEM_KINDS.includes(a.kind) && (a.user_id === myUser || canDelete) ? () => removeActivity(a) : undefined}
-          />
-        ))}
-      </ul>
+      {stages.length > 0 && (
+        <>
+          <h4>{t('crmJourney')}</h4>
+          <StageStrip stages={stages} />
+        </>
+      )}
+
+      <h4 className="crm-history-head">
+        {t('crmHistory')} <small>{activities.filter((a) => !byStage || !SYSTEM_KINDS.includes(a.kind)).length}</small>
+        {periods.length > 0 && (
+          <span className="acc-type-segment crm-history-view" role="tablist" aria-label={t('crmHistory')}>
+            {(['stage', 'time'] as HistoryView[]).map((v) => (
+              <button key={v} type="button" role="tab" aria-selected={historyView === v} className={historyView === v ? 'is-active' : ''} onClick={() => setHistoryView(v)}>
+                {t(v === 'stage' ? 'crmHistoryByStage' : 'crmHistoryByTime')}
+              </button>
+            ))}
+          </span>
+        )}
+      </h4>
+      {byStage ? (
+        <div className="crm-stages">
+          {periods.map(({ stage, activities: acts }) => (
+            <section key={stage._uuid} className={`crm-stage${stage.current ? ' is-current' : ''}`}>
+              <StageHeader stage={stage} count={acts.length} />
+              {acts.length > 0 && (
+                <ul className="crm-acts">
+                  {acts.map((a) => (
+                    <ActivityItem key={a._uuid} a={a}
+                      onEdit={a.user_id === myUser && (canCreate || canEdit) ? () => setEditing(a) : undefined}
+                      onDelete={a.user_id === myUser || canDelete ? () => removeActivity(a) : undefined}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ul className="crm-acts">
+          {activities.map((a) => (
+            <ActivityItem key={a._uuid} a={a}
+              onEdit={!SYSTEM_KINDS.includes(a.kind) && a.user_id === myUser && (canCreate || canEdit) ? () => setEditing(a) : undefined}
+              onDelete={!SYSTEM_KINDS.includes(a.kind) && (a.user_id === myUser || canDelete) ? () => removeActivity(a) : undefined}
+            />
+          ))}
+        </ul>
+      )}
 
       {logging && <FollowUpForm quote={quote} onClose={() => setLogging(false)} onSaved={onChanged} />}
       {editing && (
