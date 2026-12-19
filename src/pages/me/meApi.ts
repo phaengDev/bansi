@@ -117,10 +117,15 @@ export type MyTask = Task & {
   files?: TaskFile[];
   assigned_by_employee_id?: number | null;
   assigned_by?: { employee_id: number | null; name: string; profile_url: string | null } | null;
+  /** ຜູ້ຕິດຕາມ = ຫົວໜ້າຂັ້ນ 1 ຂອງຜູ້ມອບໝາຍ (ເລືອກຕອນມອບໝາຍ / ພາຍຫຼັງ) — null = ບໍ່ມີ */
+  follower?: { employee_id: number; name: string; profile_url: string | null } | null;
 };
 /** ລູກທີມທີ່ມອບໝາຍວຽກໃຫ້ໄດ້ (ຕາມໂຄງຮ່າງ) */
 export type MyTeamMember = { _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; position: string | null; department: string | null; depth: number };
-export type MyTasksData = { data: MyTask[]; open: number; today: string; team?: MyTeamMember[] };
+/** ຫົວໜ້າຂັ້ນ 1 ຂອງຂ້ອຍຕາມໂຄງຮ່າງ — ເລືອກເປັນຜູ້ຕິດຕາມວຽກທີ່ຂ້ອຍມອບໝາຍໄດ້ */
+export type MyBoss = { _uuid: number; first_name: string; last_name: string | null; profile_url: string | null; position: string | null };
+/** /task/me/assigned ສົ່ງ team + boss + following (ວຽກທີ່ລູກທີມມອບໝາຍ ແລະ ໃຫ້ຂ້ອຍຕິດຕາມ) ນຳ */
+export type MyTasksData = { data: MyTask[]; open: number; today: string; team?: MyTeamMember[]; boss?: MyBoss | null; following?: MyTask[] };
 
 /** ແຜນວຽກຂອງຕົນເອງ (GET /employee/me/workplan) */
 export type WorkPlanUpdate = { at: string; progress: number; kind: string; note: string | null };

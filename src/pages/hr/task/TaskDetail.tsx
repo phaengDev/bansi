@@ -57,6 +57,7 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'status',
   assignees: 'taskAssignees',
   items: 'taskChecklist',
+  follower: 'myTaskFollower',
 };
 
 /** ໄທມ໌ໄລນ໌ ໃໝ່ → ເກົ່າ; ຜູ້ເຮັດທີ່ເປັນຫົວໜ້າວຽກ ມີມົງກຸດ */
@@ -238,6 +239,9 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
     [t('taskStart'), task.start_date ? moment(task.start_date, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—'],
     [t('taskDue'), <DueCell key="due" task={task} />],
     [t('taskCreated'), <>{stamp(task.createdAt)}{task.createdby_name && <small className="acc-gl-ref">{task.createdby_name}</small>}</>],
+    ...(task.follower
+      ? [[t('myTaskFollower'), <span key="follower" className="task-follower"><HrAvatar url={task.follower.profile_url} name={task.follower.name} size="sm" /> {task.follower.name}</span>] as [string, ReactNode]]
+      : []),
     ...(task.done_at ? [[t('taskDone'), stamp(task.done_at)] as [string, ReactNode]] : []),
   ];
 

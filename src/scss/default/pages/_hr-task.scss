@@ -182,6 +182,9 @@
   i { width: 8px; height: 8px; flex: none; border-radius: 50%; }
 }
 
+// ຜູ້ຕິດຕາມ (ຫົວໜ້າຂອງຜູ້ມອບໝາຍຈາກ app) ໃນຂໍ້ມູນວຽກ
+.task-follower { display: inline-flex; align-items: center; gap: 7px; color: #3d5266; }
+
 .task-project-opt { display: inline-flex; align-items: center; gap: 8px; }
 .task-project-opt i { width: 10px; height: 10px; border-radius: 50%; }
 

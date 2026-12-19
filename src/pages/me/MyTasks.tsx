@@ -17,7 +17,8 @@ import { PERSON_DONE, TASK_DONE, assigneeName, partOf, teamOf, type TaskPerson }
 import { FormStep, SettingModal } from '../account/setting/settingKit';
 import { useMyEmployee } from '../account/accountMenus';
 import MyTaskDetail from './MyTaskDetail';
-import type { MyIntent, MyOpen, MyTask, MyTasksData, MyTeamMember } from './meApi';
+import { FollowTag, FollowerSwitch } from './MyTaskFollower';
+import type { MyBoss, MyIntent, MyOpen, MyTask, MyTasksData, MyTeamMember } from './meApi';
 
 type Filter = 'open' | 'done' | 'all';
 const toDay = (value: Date | null) => (value ? moment(value).format('YYYY-MM-DD') : null);
@@ -36,10 +37,10 @@ const toPeople = (team: MyTeamMember[]): TaskPerson[] => {
 };
 
 /**
- * ມອບໝາຍວຽກໃຫ້ລູກທີມ 4 ຂັ້ນ — ວຽກ (ຊື່ + ລາຍລະອຽດ), ຄວາມສຳຄັນ + ກຳນົດ, ຜູ້ຮັບຜິດຊອບ (ສະເພາະລູກທີມຕາມໂຄງຮ່າງ, ມົງກຸດ = ຫົວໜ້າວຽກ),
- * ລາຍການຍ່ອຍ → POST /task/me/assigned (ແຈ້ງເຕືອນຜູ້ຮັບຜິດຊອບທັນທີ)
+ * ມອບໝາຍວຽກໃຫ້ລູກທີມ 4 ຂັ້ນ — ວຽກ (ຊື່ + ລາຍລະອຽດ), ຄວາມສຳຄັນ + ກຳນົດ, ຜູ້ຮັບຜິດຊອບ (ສະເພາະລູກທີມຕາມໂຄງຮ່າງ, ມົງກຸດ = ຫົວໜ້າວຽກ;
+ * ມີຫົວໜ້າ = ເລືອກໃຫ້ຫົວໜ້າຂັ້ນ 1 ຂອງຂ້ອຍຕິດຕາມນຳໄດ້), ລາຍການຍ່ອຍ → POST /task/me/assigned (ແຈ້ງເຕືອນຜູ້ຮັບຜິດຊອບ + ຜູ້ຕິດຕາມທັນທີ)
  */
-const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose: () => void; onSaved: () => void }) => {
+const AssignForm = ({ team, boss, onClose, onSaved }: { team: MyTeamMember[]; boss: MyBoss | null; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
   const people = useMemo(() => toPeople(team), [team]);
   const [title, setTitle] = useState('');
@@ -52,6 +53,7 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
   const [leadId, setLeadId] = useState<number | null>(null);
   const [items, setItems] = useState<ChecklistRow[]>([]);
   const [picking, setPicking] = useState(false);
+  const [followBoss, setFollowBoss] = useState(false);
   const [saving, setSaving] = useState(false);
   const lead = leadId && ids.includes(leadId) ? leadId : ids[0] ?? null;
 
@@ -64,6 +66,7 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
         title: title.trim(), detail: detail.trim() || null, important, urgent,
         start_date: toDay(start), due_date: toDay(due), assignee_ids: ids, lead_id: lead,
         items: checklistBody(items, ids).map(({ title, assignee_ids }) => ({ title, assignee_ids })),
+        ...(followBoss && boss ? { follow_boss: true } : {}),
       });
       Notific.success(res.data?.message ?? 'saveSuccessDone');
       onSaved();
@@ -123,6 +126,15 @@ const AssignForm = ({ team, onClose, onSaved }: { team: MyTeamMember[]; onClose:
                 <i className="fa-solid fa-user-plus" /> {t('myTaskPickPeople')}
               </button>
             </div>
+            {boss && (
+              <div className="is-wide my-follower-field">
+                <label className="form-label">{t('myTaskFollowerOptional')}</label>
+                <FollowerSwitch name={[boss.first_name, boss.last_name].filter(Boolean).join(' ')} photo={boss.profile_url}
+                  caption={[t('myTaskYourBoss'), boss.position].filter(Boolean).join(' · ')} checked={followBoss} onChange={setFollowBoss}
+                />
+                <small className="pay-field-hint">{t('myTaskFollowBossHint')}</small>
+              </div>
+            )}
           </FormStep>
           <FormStep no={4} done={items.some((i) => i.title.trim())} title={t('taskChecklist')}>
             <TaskChecklistEditor items={items} onChange={setItems} checkable={false} onAddPeople={() => setPicking(true)}
@@ -160,24 +172,42 @@ const dueOfTask = (task: MyTask, mode: Mode, meId: number): DueInput => {
   };
 };
 
-/** ຜູ້ມອບໝາຍ (ວຽກທີ່ໄດ້ຮັບ) ຫຼື ຊື່ຜູ້ຮັບຜິດຊອບ (ວຽກທີ່ຂ້ອຍມອບໝາຍ) — ແຖວນ້ອຍຂອງ ຕາມກຳນົດ */
-const whoText = (task: MyTask, mode: Mode) => (mode === 'received'
-  ? task.assigned_by?.name ?? null
-  : task.assignees.slice(0, 3).map((a) => assigneeName(a)).join(', ') + (task.assignees.length > 3 ? ` +${task.assignees.length - 3}` : ''));
+/** ຜູ້ມອບໝາຍ (ວຽກທີ່ໄດ້ຮັບ) ຫຼື ຊື່ຜູ້ຮັບຜິດຊອບ (ວຽກທີ່ຂ້ອຍມອບໝາຍ; ວຽກທີ່ຕິດຕາມ = "ຜູ້ມອບໝາຍ → ຜູ້ຮັບຜິດຊອບ") — ແຖວນ້ອຍຂອງ ຕາມກຳນົດ */
+const whoText = (task: MyTask, mode: Mode, followed = false, followLabel = '') => {
+  if (mode === 'received') return task.assigned_by?.name ?? null;
+  const people = task.assignees.slice(0, 3).map((a) => assigneeName(a)).join(', ') + (task.assignees.length > 3 ? ` +${task.assignees.length - 3}` : '');
+  return followed ? [followLabel, task.assigned_by ? `${task.assigned_by.name} → ${people}` : people].filter(Boolean).join(' · ') : people;
+};
 
 /**
  * ບັດວຽກ (ບັດແບບດຽວກັນທຸກໜ້າ — TaskBits.DueCard) + ຜູ້ມອບໝາຍ (ວຽກທີ່ໄດ້ຮັບ) / ຜູ້ຮັບຜິດຊອບ (ວຽກທີ່ຂ້ອຍມອບໝາຍ),
  * ສະຖານະສ່ວນຂອງຂ້ອຍ / ຂອງວຽກ ແລະ ຈຳນວນລາຍການຍ່ອຍ / ໄຟລ໌ / ຄຳເຫັນ
  */
-const TaskCard = ({ task, mode, meId, today, inMatrix, onOpen }: { task: MyTask; mode: Mode; meId: number; today: string; inMatrix?: boolean; onOpen: () => void }) => {
+const TaskCard = ({ task, mode, meId, today, inMatrix, followed, onOpen }: {
+  task: MyTask; mode: Mode; meId: number; today: string; inMatrix?: boolean;
+  /** ວຽກທີ່ລູກທີມມອບໝາຍ ແລະ ໃຫ້ຂ້ອຍຕິດຕາມ */
+  followed?: boolean;
+  onOpen: () => void;
+}) => {
+  const t = useT();
   const mine = task.assignees.find((a) => a.employee_id === meId);
   const part = mode === 'received' && mine ? partOf(task, mine) : null;
   return (
     <DueCard item={task} title={task.title} due={dueOfTask(task, mode, meId)} today={today} inMatrix={inMatrix} onOpen={onOpen}>
+      {followed && (
+        <span className="plan-card-foot">
+          <FollowTag />
+          {task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>}
+        </span>
+      )}
       <span className="plan-card-foot">
         {mode === 'received'
           ? task.assigned_by && <span className="my-task-by"><HrAvatar url={task.assigned_by.profile_url} name={task.assigned_by.name} size="sm" /> {task.assigned_by.name}</span>
           : <AssigneeStack assignees={task.assignees} task={task} max={4} />}
+        {/* ວຽກທີ່ຂ້ອຍມອບໝາຍ ແລະ ມີຫົວໜ້າຕິດຕາມ */}
+        {!followed && mode === 'assigned' && task.follower && (
+          <span className="my-follow-mini" title={`${t('myTaskFollower')}: ${task.follower.name}`}><i className="fa-solid fa-eye" /></span>
+        )}
         {part ? <PersonStatusPill status={part.status} reported={part.reported} /> : <TaskStatusPill status={task.status} />}
       </span>
       <TaskCounts items={task.items?.length ?? task.items_total} itemsDone={task.items?.filter((i) => i.done).length ?? task.items_done}
@@ -206,7 +236,7 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
 
   useEffect(() => {
     if (intent?.action !== 'open' || !data) return;
-    const task = data.data.find((row) => row._uuid === intent.id);
+    const task = [...data.data, ...(data.following ?? [])].find((row) => row._uuid === intent.id);
     onIntentDone?.();
     if (task) setViewing(task);
     else if (mode === 'received' && onOpen) onOpen('assigned', intent);
@@ -214,15 +244,21 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
   }, [intent, data, mode, onIntentDone, onOpen]);
   const meId = Number(me?._uuid) || 0;
   const team = data?.team ?? [];
+  // ວຽກທີ່ຂ້ອຍມອບໝາຍ + ວຽກທີ່ລູກທີມມອບໝາຍ ແລະ ໃຫ້ຂ້ອຍຕິດຕາມ (ບໍ່ຊ້ຳ)
+  const followIds = useMemo(() => {
+    const own = new Set((data?.data ?? []).map((r) => r._uuid));
+    return new Set((data?.following ?? []).map((r) => r._uuid).filter((id) => !own.has(id)));
+  }, [data]);
+  const all = useMemo(() => [...(data?.data ?? []), ...(data?.following ?? []).filter((r) => followIds.has(r._uuid))], [data, followIds]);
 
-  const rows = (data?.data ?? []).filter((r) => (filter === 'all' ? true : filter === 'done' ? r.status === TASK_DONE : r.status !== TASK_DONE));
+  const rows = all.filter((r) => (filter === 'all' ? true : filter === 'done' ? r.status === TASK_DONE : r.status !== TASK_DONE));
   // ກັ່ນຕາມຄວາມສຳຄັນ — ບັດ ແລະ ຕາມກຳນົດ (ຕາຕະລາງ 4 ຊ່ອງແບ່ງໃຫ້ແລ້ວ)
   const shown = view !== 'matrix' && quadrant ? rows.filter((r) => quadrantKeyOf(r) === quadrant) : rows;
   const today = data?.today ?? moment().format('YYYY-MM-DD');
   const counts = {
-    open: (data?.data ?? []).filter((r) => r.status !== TASK_DONE).length,
-    done: (data?.data ?? []).filter((r) => r.status === TASK_DONE).length,
-    all: data?.data.length ?? 0,
+    open: all.filter((r) => r.status !== TASK_DONE).length,
+    done: all.filter((r) => r.status === TASK_DONE).length,
+    all: all.length,
   };
 
   return (
@@ -257,7 +293,7 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
       ) : view === 'matrix' ? (
         <div className={loading ? 'is-refreshing' : ''}>
           <QuadrantBoard items={rows} getKey={(task) => task._uuid}
-            render={(task) => <TaskCard task={task} mode={mode} meId={meId} today={today} inMatrix onOpen={() => setViewing(task)} />}
+            render={(task) => <TaskCard task={task} mode={mode} meId={meId} today={today} inMatrix followed={followIds.has(task._uuid)} onOpen={() => setViewing(task)} />}
           />
         </div>
       ) : view === 'agenda' ? (
@@ -265,7 +301,9 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
           <DueAgenda items={shown} today={today} dueOf={(task) => dueOfTask(task, mode, meId)} getKey={(task) => task._uuid}
             render={(task) => (
               <DueRow item={task} title={task.title} due={dueOfTask(task, mode, meId)} today={today} onOpen={() => setViewing(task)}
-                sub={whoText(task, mode) && <><i className={`fa-solid ${mode === 'received' ? 'fa-user-pen' : 'fa-user-group'}`} /> {whoText(task, mode)}</>}
+                sub={whoText(task, mode, followIds.has(task._uuid)) && (
+                  <><i className={`fa-solid ${mode === 'received' ? 'fa-user-pen' : followIds.has(task._uuid) ? 'fa-eye' : 'fa-user-group'}`} /> {whoText(task, mode, followIds.has(task._uuid), t('myTaskFollowing'))}</>
+                )}
               />
             )}
           />
@@ -273,13 +311,17 @@ const MyTasks = ({ mode, intent, onIntentDone, onOpen }: {
         </div>
       ) : (
         <div className={`plan-cards${loading ? ' is-refreshing' : ''}`}>
-          {shown.map((task) => <TaskCard key={task._uuid} task={task} mode={mode} meId={meId} today={today} onOpen={() => setViewing(task)} />)}
+          {shown.map((task) => <TaskCard key={task._uuid} task={task} mode={mode} meId={meId} today={today} followed={followIds.has(task._uuid)} onOpen={() => setViewing(task)} />)}
           {!shown.length && <p className="task-board-empty is-wide"><i className="fa-regular fa-folder-open" /> {t('taskQEmpty')}</p>}
         </div>
       )}
 
-      {viewing && <MyTaskDetail task={viewing} mode={mode} meId={meId} onClose={() => setViewing(null)} onChanged={reload} />}
-      {assigning && <AssignForm team={team} onClose={() => setAssigning(false)} onSaved={reload} />}
+      {viewing && (
+        <MyTaskDetail task={viewing} mode={mode === 'assigned' && followIds.has(viewing._uuid) ? 'follow' : mode} meId={meId}
+          boss={data?.boss ?? null} onClose={() => setViewing(null)} onChanged={reload}
+        />
+      )}
+      {assigning && <AssignForm team={team} boss={data?.boss ?? null} onClose={() => setAssigning(false)} onSaved={reload} />}
     </div>
   );
 };

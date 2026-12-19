@@ -167,6 +167,8 @@ export type Task = {
   starred: boolean;
   overdue: boolean;
   createdby_name?: string | null;
+  /** ຜູ້ຕິດຕາມ = ຫົວໜ້າຂັ້ນ 1 ຂອງຫົວໜ້າທີ່ມອບໝາຍຈາກ app (ເລືອກໃນ app / ພື້ນທີ່ຂອງຂ້ອຍ) — null = ບໍ່ມີ */
+  follower?: { employee_id: number; name: string; profile_url: string | null } | null;
 };
 
 export type TaskSummary = { total: number; pending: number; doing: number; done: number; overdue: number; archived: number };

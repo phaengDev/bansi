@@ -10,7 +10,8 @@ import { fileSizeText } from '../hr/hrApi';
 import { ActiveTime, DueCell, ItemPeople, PersonStatusPill, ProgressBar, QuadrantChip, TaskChoice, TaskStatusPill, TaskStatusSelect } from '../hr/task/TaskBits';
 import { TaskCommentThread } from '../hr/task/TaskComments';
 import { PERSON_STATUSES, assigneeName, partOf, type TaskComment } from '../hr/task/taskApi';
-import { idOf, type MyTask } from './meApi';
+import { FollowTag, FollowerLine, FollowerSwitch } from './MyTaskFollower';
+import { idOf, type MyBoss, type MyTask } from './meApi';
 
 const PART_TODO = 1;
 const PART_DOING = 2;
@@ -19,12 +20,15 @@ const PART_DONE = 3;
 /**
  * ລາຍລະອຽດວຽກໃນພື້ນທີ່ຂອງຂ້ອຍ — ຂໍ້ມູນ, ລາຍການຍ່ອຍ, ເອກະສານ, ຄວາມຄືບໜ້າຂອງທີມ ແລະ ຄອມເມັນ (ຄືໃນ app).
  * ຜູ້ຮັບຜິດຊອບ (received): ອັບເດດສ່ວນຂອງຕົນ (ສະຖານະ + % + ບັນທຶກ) ແລະ ຕິກລາຍການຍ່ອຍ.
- * ຫົວໜ້າທີ່ມອບໝາຍ (assigned): ປ່ຽນສະຖານະວຽກ, ລຶບວຽກ, ແຈ້ງເຖິງບາງຄົນໃນຄອມເມັນ
+ * ຫົວໜ້າທີ່ມອບໝາຍ (assigned): ປ່ຽນສະຖານະວຽກ, ລຶບວຽກ, ແຈ້ງເຖິງບາງຄົນໃນຄອມເມັນ, ເປີດ / ປິດ ໃຫ້ຫົວໜ້າຂັ້ນ 1 ຂອງຕົນ (boss) ຕິດຕາມ.
+ * ຜູ້ຕິດຕາມ (follow): ເບິ່ງ + ຄອມເມັນ ເທົ່ານັ້ນ
  */
-const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
+const MyTaskDetail = ({ task: initial, mode, meId, boss, onClose, onChanged }: {
   task: MyTask;
-  mode: 'received' | 'assigned';
+  mode: 'received' | 'assigned' | 'follow';
   meId: number;
+  /** ຫົວໜ້າຂັ້ນ 1 ຂອງຂ້ອຍ — ຜູ້ມອບໝາຍເລືອກເປັນຜູ້ຕິດຕາມໄດ້ */
+  boss?: MyBoss | null;
   onClose: () => void;
   onChanged: () => void;
 }) => {
@@ -33,6 +37,7 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
   const [comments, setComments] = useState<TaskComment[] | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [savingFollower, setSavingFollower] = useState(false);
   const mine = task.assignees.find((a) => a.employee_id === meId);
   const myPart = mine ? partOf(task, mine) : null;
   const [partStatus, setPartStatus] = useState(myPart?.status ?? PART_TODO);
@@ -101,6 +106,19 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
     }
   };
   const changeStatus = (status: number) => run(() => putApi(`/task/me/assigned/${idOf(task)}/status`, { status }));
+  /** ໃຫ້ຫົວໜ້າຂັ້ນ 1 ຂອງຂ້ອຍຕິດຕາມ (ເຊີບເວີແຈ້ງເຕືອນຫົວໜ້າ) ຫຼື ເອົາອອກ */
+  const changeFollower = async (on: boolean) => {
+    try {
+      setSavingFollower(true);
+      const res = await putApi(`/task/me/assigned/${idOf(task)}/follower`, { on });
+      apply(res.data?.data);
+      Notific.success(res.data?.message ?? 'saveSuccessDone');
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+    } finally {
+      setSavingFollower(false);
+    }
+  };
   const remove = () => Notific.confirm(`${t('myTaskDeleteConfirm')} ${task.title}`, async () => {
     try {
       await deleteApi(`/task/me/assigned/${idOf(task)}`);
@@ -142,7 +160,13 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
           <span className="acc-gl-group-icon acc-tone is-blue"><i className="fa-solid fa-list-check" /></span>
           <span>
             <Modal.Title>{task.title}</Modal.Title>
-            <small>{mode === 'assigned' ? t('myTaskAssignedHint') : task.assigned_by ? `${t('myTaskFrom')} ${task.assigned_by.name}` : t('taskDetailHint')}</small>
+            <small>
+              {mode === 'assigned'
+                ? t('myTaskAssignedHint')
+                : mode === 'follow'
+                  ? [task.assigned_by && `${t('myTaskFrom')} ${task.assigned_by.name}`, t('myTaskYouFollow')].filter(Boolean).join(' · ')
+                  : task.assigned_by ? `${t('myTaskFrom')} ${task.assigned_by.name}` : t('taskDetailHint')}
+            </small>
           </span>
         </div>
       </Modal.Header>
@@ -153,10 +177,24 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
               {mode === 'assigned'
                 ? <TaskStatusSelect status={task.status} onChange={changeStatus} disabled={busy} />
                 : <TaskStatusPill status={task.status} />}
+              {mode === 'follow' && <FollowTag />}
               <QuadrantChip task={task} />
               <DueCell task={task} />
             </div>
             {task.detail && <p className="task-detail-text">{task.detail}</p>}
+
+            {mode === 'assigned' && (task.follower || boss) && (
+              <section className="my-follower-field">
+                <h6 className="task-detail-head"><i className="fa-solid fa-eye" /> {t('myTaskFollower')}</h6>
+                <FollowerSwitch
+                  name={task.follower?.name ?? [boss?.first_name, boss?.last_name].filter(Boolean).join(' ')}
+                  photo={task.follower ? task.follower.profile_url : boss?.profile_url ?? null}
+                  caption={t(task.follower ? 'myTaskFollowOn' : 'myTaskFollowOff')}
+                  checked={!!task.follower} busy={savingFollower} onChange={changeFollower}
+                />
+              </section>
+            )}
+            {mode !== 'assigned' && <FollowerLine task={task} meId={meId} />}
 
             {mine && mode === 'received' && (
               <section className="my-task-part">
@@ -220,15 +258,14 @@ const MyTaskDetail = ({ task: initial, mode, meId, onClose, onChanged }: {
                 const part = partOf(task, a);
                 return (
                   <li key={a.employee_id}>
+                    {/* ໂຄງດຽວກັບໜ້າ HR (ຮູບ | ຊື່ | ສະຖານະ | %) — ຕາລາງ 4 ຖັນຂອງ task-progress-list */}
+                    <span className={`task-avatar${a.is_lead ? ' is-lead' : ''}`}>
+                      {a.is_lead && <i className="fa-solid fa-crown" />}
+                      <HrAvatar url={a.profile_url} name={a.first_name} size="sm" />
+                    </span>
                     <span className="task-progress-who">
-                      <span className={`task-avatar${a.is_lead ? ' is-lead' : ''}`}>
-                        {a.is_lead && <i className="fa-solid fa-crown" />}
-                        <HrAvatar url={a.profile_url} name={a.first_name} size="sm" />
-                      </span>
-                      <span>
-                        <b>{assigneeName(a)}{a.employee_id === meId ? ` (${t('myMe')})` : ''}</b>
-                        <small><ActiveTime value={a.active_at} /></small>
-                      </span>
+                      <b>{assigneeName(a)}{a.employee_id === meId ? ` (${t('myMe')})` : ''}</b>
+                      <small><ActiveTime value={a.active_at} /></small>
                     </span>
                     <PersonStatusPill status={part.status} reported={part.reported} />
                     <ProgressBar value={part.progress} compact />
