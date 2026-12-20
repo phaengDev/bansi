@@ -5311,8 +5311,6 @@ export const laoDict = {
   wfSlipGroup: { la: 'ສະຫວັດດີການ', en: 'Welfare', cn: '福利' },
   // ---- CRM: ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ (src/pages/crm) ----
   crmMenuGroup: { la: 'CRM — ລູກຄ້າ ແລະ ການຂາຍ', en: 'CRM — customers & sales', cn: 'CRM — 客户与销售' },
-  accountAppCrmOverview: { la: 'ພາບລວມ CRM', en: 'CRM overview', cn: '客户关系概览' },
-  accountAppCrmOverviewDesc: { la: 'ໃບທີ່ກຳລັງຕິດຕາມ, ນັດຕິດຕາມມື້ນີ້, ອັດຕາປິດໄດ້ ແລະ ຜົນງານຕາມພະນັກງານ', en: 'Open quotes, follow-ups due, win rate and results by salesperson', cn: '跟进中报价、今日跟进、成交率与销售人员业绩' },
   accountAppCrmQuotes: { la: 'ໃບສະເໜີລາຄາ', en: 'Quotations', cn: '报价单' },
   accountAppCrmQuotesDesc: { la: 'ຂຽນໃບສະເໜີລາຄາໃຫ້ລູກຄ້າ ແລະ ຕິດຕາມຈົນໄດ້ຄຳຕອບ — ໂທ, ນັດພົບ, ແຈ້ງເຕືອນມື້ນັດ', en: 'Write quotations and follow up until the customer answers — calls, meetings, reminders', cn: '编写报价单并跟进至客户答复——电话、会面、提醒' },
   crmStatusDraft: { la: 'ຮ່າງ', en: 'Draft', cn: '草稿' },

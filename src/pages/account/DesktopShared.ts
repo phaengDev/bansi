@@ -126,7 +126,6 @@ export type ShortcutId =
   | 'creditClassification'
   | 'creditReports'
   | 'creditSettings'
-  | 'crmOverview'
   | 'crmQuotes'
   | 'employees'
   | 'movements'
@@ -159,7 +158,6 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   creditClassification: 'accountAppCreditClassification',
   creditReports: 'accountAppCreditReports',
   creditSettings: 'accountAppCreditSettings',
-  crmOverview: 'accountAppCrmOverview',
   crmQuotes: 'accountAppCrmQuotes',
   journal: 'accountAppJournal',
   chartOfAccounts: 'accountAppChartOfAccounts',
@@ -211,7 +209,6 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   creditClassification: 'accountAppCreditClassificationDesc',
   creditReports: 'accountAppCreditReportsDesc',
   creditSettings: 'accountAppCreditSettingsDesc',
-  crmOverview: 'accountAppCrmOverviewDesc',
   crmQuotes: 'accountAppCrmQuotesDesc',
   employees: 'accountAppEmployeesDesc',
   tasks: 'accountAppTasksDesc',
@@ -257,7 +254,6 @@ export const shortcuts: ReadonlyArray<{
   { id: 'creditReports', icon: 'fa-chart-column', tone: 'cyan', path: '/credit/reports', popup: true },
   { id: 'creditSettings', icon: 'fa-sliders', tone: 'slate', path: '/credit/settings', popup: true },
   // CRM (/crm/…) — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມລູກຄ້າ
-  { id: 'crmOverview', icon: 'fa-chart-line', tone: 'coral', path: '/crm/overview', popup: true },
   { id: 'crmQuotes', icon: 'fa-file-signature', tone: 'sky', path: '/crm/quotations', popup: true },
   { id: 'employees', icon: 'fa-id-card', tone: 'cyan', path: '/hr/employees', popup: true },
   { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },

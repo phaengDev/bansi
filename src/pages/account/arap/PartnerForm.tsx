@@ -142,8 +142,9 @@ export const PartnerForm = ({ kind, data, initialName = '', partners, onClose, o
     }
   };
 
+  // ລູກຄ້າ ຫຼື ຜູ້ສະໜອງຢ່າງດຽວ = ມີຊ່ອງບັນຊີດຽວ → ເຕັມແຖວ (ບໍ່ໃຫ້ເຄິ່ງຂວາຫວ່າງ); ທັງສອງ = ຄູ່ກັນຄົນລະເຄິ່ງ
   const accountPicker = (label: string, options: typeof arOptions, value: number | null, onChange: (id: number | null) => void) => (
-    <div className="rs-form-group">
+    <div className={`rs-form-group${type === 3 ? '' : ' is-wide'}`}>
       <label className="form-label">{t(label)}</label>
       <SelectPicker block data={options} value={value} onChange={(v) => onChange(v as number | null)} placeholder={t('glUseDefault')}
         renderOption={accountOptionLabel} renderValue={(_, item) => accountOptionLabel(_, item)} popupClassName="acc-book-menu"

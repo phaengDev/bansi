@@ -2,16 +2,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Loader } from 'rsuite';
 import { useCurrency } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
-import { openWindowPage } from '../account/windowMemory';
 import { FilterSelect } from '../account/setting/settingKit';
 import {
-  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUS_ORDER, durationText, isOpenQuote, quoteMoney, requestQuote, useCrmProjects, useCrmSummary, useCrmTeams,
+  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUS_ORDER, durationText, isOpenQuote, quoteMoney, useCrmProjects, useCrmSummary, useCrmTeams,
   type CrmStage, type Quote, type Scope, type TeamFilter,
 } from './crmApi';
 import { ActivityClock, Money, PersonAvatar, PersonChip, StageBadge, TeamBadge } from './crmKit';
 
-/** ໜ້າຕ່າງຂອງໂປຣແກຣມ CRM (ShortcutId) — ກົດໃບໃນລາຍງານທີ່ເປີດແຍກ = ໄປເປີດຢູ່ບ່ອນນັ້ນ */
-const QUOTES_WINDOW = 'crmQuotes';
 /** ຂັ້ນທີ່ນັບເວລາສະເລ່ຍ (ຂັ້ນທີ່ປິດແລ້ວ ໃບຢູ່ຕະຫຼອດໄປ ບໍ່ນັບ) */
 const TIMED = [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD];
 
@@ -36,9 +33,9 @@ const winRateText = (won: number, lost: number) => (won + lost ? `${Math.round((
 
 /**
  * ລາຍງານ CRM: ຍອດທີ່ກຳລັງຕິດຕາມ, ຕ້ອງຕິດຕາມ, ປິດໄດ້ + ອັດຕາປິດໄດ້ 12 ເດືອນ, ໃບໃນແຕ່ລະຂັ້ນ, ເວລາສະເລ່ຍໃນແຕ່ລະຂັ້ນ (ຈາກເສັ້ນທາງຂອງໃບ),
- * ນັດຕິດຕາມ 7 ມື້ຂ້າງໜ້າ, ຕາມທີມ ແລະ ຕາມຜູ້ຮັບຜິດຊອບ. ເປີດເປັນໜ້າຕ່າງຂອງມັນເອງ (ພາບລວມ CRM) ຫຼື ແທັບໃນໂປຣແກຣມ CRM (onOpen = ເປີດໃບໃນບ່ອນ)
+ * ນັດຕິດຕາມ 7 ມື້ຂ້າງໜ້າ, ຕາມທີມ ແລະ ຕາມຜູ້ຮັບຜິດຊອບ. ເປັນແທັບ ລາຍງານການຂາຍ ໃນໂປຣແກຣມ CRM (onOpen = ເປີດໃບໃນບ່ອນ)
  */
-const CrmOverview = ({ onOpen }: { onOpen?: (id: number) => void }) => {
+const CrmOverview = ({ onOpen }: { onOpen: (id: number) => void }) => {
   const t = useT();
   const [scope, setScope] = useState<Scope>('all');
   const [team, setTeam] = useState<TeamFilter>(null);
@@ -78,11 +75,7 @@ const CrmOverview = ({ onOpen }: { onOpen?: (id: number) => void }) => {
   const timed = bars.filter((b) => isOpenQuote(b.status));
   const maxAvg = Math.max(1, ...timed.map((b) => b.avg ?? 0));
   const closed = summary.won_12m + summary.lost_12m;
-  const open = (q: Quote) => {
-    if (onOpen) return onOpen(q._uuid);
-    requestQuote(q._uuid);
-    openWindowPage(QUOTES_WINDOW, '');
-  };
+  const open = (q: Quote) => onOpen(q._uuid);
 
   return (
     <div className={`crm-report${loading ? ' is-loading' : ''}`}>

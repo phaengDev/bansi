@@ -150,7 +150,6 @@ const AccountShell: React.FC = () => {
   const creditClassificationWindow = usePopupWindow();
   const creditReportsWindow = usePopupWindow();
   const creditSettingsWindow = usePopupWindow();
-  const crmOverviewWindow = usePopupWindow();
   const crmQuotesWindow = usePopupWindow();
   const employeesWindow = usePopupWindow();
   const movementsWindow = usePopupWindow();
@@ -190,7 +189,6 @@ const AccountShell: React.FC = () => {
     creditClassification: creditClassificationWindow,
     creditReports: creditReportsWindow,
     creditSettings: creditSettingsWindow,
-    crmOverview: crmOverviewWindow,
     crmQuotes: crmQuotesWindow,
     employees: employeesWindow,
     movements: movementsWindow,

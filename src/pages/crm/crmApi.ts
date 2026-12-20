@@ -279,7 +279,7 @@ export type Quote = {
   doc: DocType | null;
   currency_id: number | null;
   currency?: { _id: number; name: string } | null;
-  /** ມູນຄ່າທີ່ປ້ອນເອງ (ລວມຍອດໃນພາບລວມ) */
+  /** ມູນຄ່າທີ່ປ້ອນເອງ (ລວມຍອດໃນລາຍງານການຂາຍ) */
   total: string | number;
   note: string | null;
   /** ຈຳນວນໄຟລ໌ທີ່ສົ່ງໃຫ້ລູກຄ້າ */
@@ -434,7 +434,7 @@ export const stagePeriods = (stages: QuoteStage[], activities: QuoteActivity[], 
 export const stageAuthorOf = (s: Pick<QuoteStage, 'user' | 'employee'>) =>
   s.user?.user_name || [s.employee?.first_name, s.employee?.last_name].filter(Boolean).join(' ');
 
-// ── ຂໍເປີດໃບສະເໜີລາຄາຈາກບ່ອນອື່ນ (ກົດແຈ້ງເຕືອນ / ພາບລວມ) ─────────────────────────────
+// ── ຂໍເປີດໃບສະເໜີລາຄາຈາກບ່ອນອື່ນ (ກົດແຈ້ງເຕືອນ) ─────────────────────────────
 
 /** ຄຳຂໍທີ່ຍັງບໍ່ມີໃຜຮັບ (ໜ້າຕ່າງຍັງບໍ່ເປີດ) — ຮັບແລ້ວລຶບ ບໍ່ໃຫ້ເປີດຊ້ຳຕອນເປີດໜ້າຕ່າງເທື່ອໜ້າ */
 let pending: number | null = null;
