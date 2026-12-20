@@ -1,6 +1,6 @@
 export const CONFIG = {
   // api-bansi — dev (npm run dev) = localhost:8888, build = server ຈິງ; ຕັ້ງ VITE_API_URL ໃນ .env ເພື່ອຊີ້ໄປ server ອື່ນ
-  URLAPI: import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:8888/api" : "https://api-bansi.info-oac-centre.net/api"),
+  URLAPI: import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:8888/api" : "https://api.esl-ones.com/api"),
 };
 
 import axios, { type AxiosRequestConfig } from "axios";
