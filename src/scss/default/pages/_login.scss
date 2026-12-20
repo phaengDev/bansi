@@ -315,9 +315,81 @@
   }
 }
 
-@media (max-width: 480px) {
+// ໂທລະສັບ — ຫົວສີຂຽວ (ຄື້ນ + ໂລໂກ້) ຢູ່ເທິງ, ກາດເປັນແຜ່ນຂາວເຕັມກວ້າງຈົນຮອດລຸ່ມຈໍ (ທ້າຍໜ້າຢູ່ໃນແຜ່ນນຳ)
+@media (max-width: 599.98px) {
+  .bansi-login {
+    --top: clamp(124px, 27vh, 240px);
+    --mark: 84px;
+  }
+
+  // ຄື້ນຢູ່ໃນຫົວທັງໝົດ (ລົ້ນລົງຫຼັງມຸມມົນຂອງແຜ່ນໜ້ອຍໜຶ່ງ)
+  .bansi-login-waves {
+    bottom: auto;
+    height: calc(var(--top) + 32px);
+  }
+
+  .bansi-login-main {
+    place-items: stretch;
+    padding: var(--top) 0 0;
+  }
+
   .bansi-login-card {
-    padding: 28px 22px 22px;
+    position: relative;
+    max-width: none;
+    padding: 30px 24px 20px;
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.18);
+
+    h1 {
+      margin-top: 0;
+      font-size: 26px;
+    }
+  }
+
+  // ກາງຫົວສີຂຽວ
+  .bansi-login-logo {
+    position: absolute;
+    bottom: calc(100% + (var(--top) - var(--mark)) / 2);
+    left: calc(50% - var(--mark) / 2);
+    width: var(--mark);
+    height: var(--mark);
+    padding: 12px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26);
+  }
+
+  .bansi-login-input input,
+  .bansi-login-eye {
+    height: 52px;
+  }
+
+  .bansi-login-submit {
+    height: 54px;
+  }
+
+  // relative = ທັບເງົາຂອງກາດ ໃຫ້ເປັນແຜ່ນດຽວກັນ
+  .bansi-login-footer {
+    position: relative;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    background: #fff;
+    color: var(--login-muted);
+  }
+
+  .bansi-login-lang button {
+    height: 40px;
+
+    &:hover {
+      color: var(--login-ink);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--login-accent-strong);
+    }
+
+    &:focus-visible {
+      outline-color: var(--login-accent);
+    }
   }
 }
 
