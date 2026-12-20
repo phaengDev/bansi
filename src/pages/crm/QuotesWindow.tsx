@@ -212,7 +212,7 @@ const QuotesWindow = () => {
             />
           </Suspense>
         ) : tab === 'report' ? (
-          <Suspense fallback={<Waiting />}><CrmOverview onOpen={(id) => openPage(id)} /></Suspense>
+          <Suspense fallback={<Waiting />}><CrmOverview quotes={rows} onOpen={(id) => openPage(id)} onLog={setLogging} /></Suspense>
         ) : (
           <>
             <div className="crm-cp">

@@ -3,6 +3,7 @@ import moment from 'moment';
 import { laoDict, type LaoDictKey } from '../../i18n/lao-dict';
 import { formatNumber, postApi, putApi } from '../../utils/configApi';
 import { useGetData } from '../hr/attendance/attendanceApi';
+import { celebrate } from '../../utils/celebrate';
 
 /**
  * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…), ທີມ = crmTeamController.ts, ໂປຣເຈັກ + ຂັ້ນຕອນ = crmProjectController.ts
@@ -77,8 +78,12 @@ export const moveKind = (from: number, to: number): QuoteAction | 'direct' | nul
 /** ຂັ້ນທຳອິດຂອງປະເພດນັ້ນໃນໂປຣເຈັກ */
 export const firstStage = (project: CrmProject | null | undefined, status: number) => project?.stages.find((s) => s.status === status) ?? null;
 /** ຍ້າຍໃບໄປຂັ້ນ (PUT /crm/quote/:id/status) */
-export const moveQuote = (quote: Pick<Quote, '_uuid'>, stage: Pick<CrmStage, '_uuid'>, extra: { reason?: string | null; next_follow_up?: string | null } = {}) =>
-  putApi(`/crm/quote/${quoteIdOf(quote)}/status`, { stage_id: stage._uuid, ...extra });
+export const moveQuote = async (quote: Pick<Quote, '_uuid' | 'status'>, stage: Pick<CrmStage, '_uuid' | 'status'>, extra: { reason?: string | null; next_follow_up?: string | null } = {}) => {
+  const res = await putApi(`/crm/quote/${quoteIdOf(quote)}/status`, { stage_id: stage._uuid, ...extra });
+  // ປິດໄດ້ = ສະຫຼອງ (confetti) — ຍ້າຍລະຫວ່າງຂັ້ນ ປິດໄດ້ ດ້ວຍກັນ ບໍ່ນັບ
+  if (stage.status === QUOTE_WON && quote.status !== QUOTE_WON) celebrate();
+  return res;
+};
 
 /** ສະຖານະການນັດຕິດຕາມ (ແບບ activity ຂອງ Odoo): ກາຍກຳນົດ / ມື້ນີ້ / ນັດລ່ວງໜ້າ / ບໍ່ມີນັດ */
 export type ActivityState = 'overdue' | 'today' | 'planned' | 'none';
@@ -319,26 +324,62 @@ export type Quote = {
   following: boolean;
 };
 
-export type CrmSummary = {
-  by_status: Record<string, { count: number; totals: Record<string, number> }>;
+/** ກຸ່ມໃບ: ຈຳນວນ, ຍອດແຍກສະກຸນ (currency_id → ຍອດ), _uuid ຂອງໃບ (ກົດເບິ່ງລາຍຊື່) */
+export type SummaryBucket = { count: number; totals: Record<string, number>; ids: number[] };
+/** ຕົວເລກຂອງໄລຍະໜຶ່ງ: ໃບໃໝ່ (ຕາມວັນທີຂອງໃບ), ປິດໄດ້ / ຍົກເລີກ (ຕາມມື້ປິດ), ອັດຕາປິດໄດ້, ເວລາຮອດປິດໄດ້, ຈຳນວນການຕິດຕາມ */
+export type PeriodStats = {
+  created: SummaryBucket;
+  won: SummaryBucket;
+  lost: SummaryBucket;
   win_rate: number | null;
-  won_12m: number;
-  /** ຍອດປິດໄດ້ 12 ເດືອນ ແຍກສະກຸນ (currency_id → ຍອດ) */
-  won_totals_12m: Record<string, number>;
-  lost_12m: number;
+  avg_won_seconds: number | null;
+  activities: number;
+};
+export type FunnelStep = { key: string; status: number; stage: CrmStage | null; count: number; ids: number[] };
+export type LeaderRow = {
+  owner: CrmPerson | null;
+  /** ເປີດຢູ່ປັດຈຸບັນ */
+  open: SummaryBucket;
+  /** ປິດໄດ້ / ຍົກເລີກ ໃນໄລຍະ */
+  won: SummaryBucket;
+  lost: SummaryBucket;
+  /** ການຕິດຕາມທີ່ຄົນນີ້ບັນທຶກໃນໄລຍະ ແຍກຕາມປະເພດ (call, meeting…) */
+  activities: Record<string, number>;
+  activity_total: number;
+};
+export type QuietQuote = Quote & { silent_days: number; last_touch: string | null };
+export type ExpiringQuote = Quote & { days_left: number };
+
+/** GET /crm/summary — api: controllers/crm/crmReport.ts */
+export type CrmSummary = {
+  period: { start: string; end: string; prev_start: string; prev_end: string };
+  /** ປັດຈຸບັນ ຕາມສະຖານະ */
+  by_status: Record<string, SummaryBucket>;
+  /** ເລືອກໂປຣເຈັກ = ແຕ່ລະຂັ້ນຕອນຂອງໂປຣເຈັກນັ້ນ (ປັດຈຸບັນ) */
+  stages?: { stage: CrmStage; count: number; totals: Record<string, number>; ids: number[]; avg_seconds: number | null }[];
+  kpi: { now: PeriodStats; prev: PeriodStats };
+  /** 12 ເດືອນ ຮອດເດືອນທ້າຍໄລຍະ */
+  trend: { month: string; created: SummaryBucket; won: SummaryBucket; lost: SummaryBucket }[];
+  /** ໃບທີ່ສ້າງໃນໄລຍະ ໄປຮອດແຕ່ລະຂັ້ນ (ຫຼື ໄກກວ່າ) */
+  funnel: FunnelStep[];
+  leaders: LeaderRow[];
+  /** ຕາມທີມ (team null = ບໍ່ມີທີມ) — ເປີດຢູ່ = ປັດຈຸບັນ, ປິດໄດ້ / ຍົກເລີກ = ໃນໄລຍະ */
+  teams: { team: QuoteTeam | null; open: number; open_totals: Record<string, number>; open_ids: number[]; won: number; won_ids: number[]; lost: number; lost_ids: number[] }[];
+  /** ການຕິດຕາມຕໍ່ອາທິດ (12 ອາທິດ, weeks = ມື້ຈັນ) */
+  heat: { weeks: string[]; rows: { person: CrmPerson | null; counts: number[]; total: number; kinds: Record<string, number> }[] };
   due: Quote[];
-  owners: { owner: CrmPerson | null; open: number; won: number; lost: number }[];
-  /** ຕາມທີມ (team null = ບໍ່ມີທີມ) — open_totals ແຍກສະກຸນ */
-  teams: { team: QuoteTeam | null; open: number; won: number; lost: number; open_totals: Record<string, number> }[];
+  /** ກຳລັງຕິດຕາມ ແຕ່ງຽບ ≥ 14 ມື້ (ງຽບດົນສຸດກ່ອນ) */
+  silent: QuietQuote[];
+  /** ເປີດຢູ່ ແລະ ໝົດອາຍຸພາຍໃນ 7 ມື້ (days_left < 0 = ໝົດແລ້ວ) */
+  expiring: ExpiringQuote[];
   /** ເວລາສະເລ່ຍທີ່ໃບຢູ່ແຕ່ລະຂັ້ນ (ຊ່ວງທີ່ອອກແລ້ວ 12 ເດືອນ) */
   stage_seconds: Record<string, { avg_seconds: number; count: number }>;
-  /** ສະເລ່ຍຈາກສ້າງ → ປິດໄດ້ (ວິນາທີ) */
-  avg_won_seconds: number | null;
-  /** ເລືອກໂປຣເຈັກ = ແຕ່ລະຂັ້ນຕອນຂອງໂປຣເຈັກນັ້ນ */
-  stages?: { stage: CrmStage; count: number; totals: Record<string, number>; avg_seconds: number | null }[];
   top: boolean;
   shared: boolean;
 };
+
+/** ໄລຍະຂອງລາຍງານ (YYYY-MM-DD) + ໄລຍະທີ່ເອົາມາທຽບ */
+export type SummaryRange = { start: string; end: string; prev_start: string; prev_end: string };
 
 export type Scope = 'mine' | 'all';
 /** ກັ່ນຕາມທີມ: id, 'none' = ບໍ່ມີທີມ, null = ທຸກທີມ */
@@ -373,8 +414,8 @@ export const dueText = (date: string | null | undefined, t: (key: string) => str
 const teamParam = (team: TeamFilter) => (team === null ? {} : { team_id: team });
 export const useQuotes = (scope: Scope, team: TeamFilter = null) =>
   useGetData<{ data: Quote[]; top: boolean; shared?: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
-export const useCrmSummary = (scope: Scope, team: TeamFilter = null, projectId: number | null = null) =>
-  useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}) });
+export const useCrmSummary = (scope: Scope, team: TeamFilter, projectId: number | null, range: SummaryRange) =>
+  useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}), ...range });
 /** ທີມຂາຍ — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງ / ແກ້ທີມໄດ້ (ມີເມນູ CRM) */
 export const useCrmTeams = (all = false) => useGetData<{ data: CrmTeam[]; can_manage: boolean }>('/crm/team/fetch', all ? { all: 1 } : {});
 

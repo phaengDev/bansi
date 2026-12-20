@@ -1328,32 +1328,534 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
 .crm-team-note { margin: -4px 0 0; color: #4a6377; font-size: 13px; }
 .crm-team-people { display: flex; align-items: center; justify-content: space-between; gap: 10px; .fa-crown { color: #e0a100; font-size: 11px; } > span:first-child { display: inline-flex; min-width: 0; align-items: center; gap: 6px; } }
 
-// ---- ລາຍງານ ----
-.crm-report { container: crm-report / inline-size; padding: 4px; color: $ink; transition: opacity 0.2s; &.is-loading { opacity: 0.6; } .crm-home > & { min-height: 0; flex: 1; padding: 14px; overflow: auto; } }
-.crm-report-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-.crm-tiles { display: grid; gap: 12px; grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
-.crm-tile, .crm-panel { min-width: 0; background: #fff; border: 1px solid $line; border-radius: 14px; }
+// ---- ລາຍງານການຂາຍ (CrmOverview + CrmReportCharts + CrmReportLists) ----
+// ເປີດແທັບ = ບັດ / ກຣາບ ຄ່ອຍໆຂຶ້ນ (--i = ລຳດັບ); hover ໃຊ້ translate (ບໍ່ຕີກັບ transform ຂອງ animation)
+@keyframes crm-rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes crm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crm-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes crm-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes crm-pop { 0% { opacity: 0; transform: scale(0.3); } 70% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: none; } }
+@keyframes crm-float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-18px, 14px); } }
+@keyframes crm-sheen { from { transform: translateX(-140%) skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
+@keyframes crm-crown {
+  0% { opacity: 0; transform: translate(-50%, -16px) rotate(-25deg) scale(0.4); }
+  60% { opacity: 1; transform: translate(-50%, 3px) rotate(10deg) scale(1.15); }
+  100% { opacity: 1; transform: translate(-50%, 0) rotate(0) scale(1); }
+}
+@keyframes crm-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+
+.crm-report-shell { position: relative; display: flex; min-width: 0; min-height: 0; flex: 1; overflow: clip; }
+.crm-report {
+  --rp-muted: #{$muted};
+  --rp-text: #{$ink};
+  --rp-line: #{$line};
+  --rp-font: 'Open Sans', 'NotoSerifLao', sans-serif;
+
+  container: crm-report / inline-size;
+  min-width: 0;
+  flex: 1;
+  padding: 14px;
+  overflow: auto;
+  color: $ink;
+  background: radial-gradient(900px 260px at 0% 0%, rgba($crm, 0.07), transparent 65%), $soft;
+  transition: opacity 0.2s;
+
+  &.is-loading { opacity: 0.65; }
+}
+.crm-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+  animation: crm-fade 0.4s ease both;
+}
+.crm-report-filters-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.crm-range { width: 230px; }
+.crm-report-refresh { width: 34px; padding: 0; background: #fff; border: 1px solid $line; }
+
+// ---- ບັດຕົວເລກ ----
+.crm-tiles { display: grid; gap: 12px; grid-template-columns: 1.6fr repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+.crm-tile, .crm-panel { min-width: 0; background: #fff; border: 1px solid $line; border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 42, 61, 0.04); }
 .crm-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  animation: crm-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+  transition: translate 0.18s, box-shadow 0.18s, border-color 0.18s;
 
   small { color: #4a6377; font-size: 12.5px; font-weight: 600; i { margin-right: 3px; color: #8a9cab; } }
-  > b { font-size: 23px; line-height: 1.3; overflow-wrap: anywhere; }
-  > em { margin-top: auto; color: $muted; font-size: 12px; font-style: normal; }
-  &.is-hero { color: #fff; background: $crm-dark; border-color: $crm-dark; small, em, small i { color: #cdeade; } > b { font-size: 30px; } }
+  > b { font-size: 25px; font-variant-numeric: tabular-nums; line-height: 1.3; overflow-wrap: anywhere; }
+  > em { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: auto; color: $muted; font-size: 12px; font-style: normal; }
+  .crm-tile-unit, .crm-tile-cur { color: $muted; font-size: 13px; font-weight: 600; }
+
+  &.is-click {
+    cursor: pointer;
+    &:hover { translate: 0 -3px; border-color: #cddbe5; box-shadow: 0 12px 26px rgba(15, 42, 61, 0.1); }
+    &:focus-visible { @include focus-ring; }
+  }
+  &.is-won > b { color: #0b7a55; }
   &.is-bad { > b, > em { color: $bad; } }
+
+  // ບັດຫຼັກ: ຂຽວເຂັ້ມ + ວົງແສງລອຍ + ແສງວາບຜ່ານເທື່ອດຽວ + ເສັ້ນແນວໂນ້ມ
+  &.is-hero {
+    padding-bottom: 52px;
+    color: #fff;
+    background:
+      radial-gradient(circle at 85% 120%, rgba(63, 208, 164, 0.45) 0%, transparent 55%),
+      linear-gradient(135deg, #053d33 0%, #08735f 55%, #0e9f86 100%);
+    border-color: transparent;
+    box-shadow: 0 12px 30px rgba(6, 78, 59, 0.25);
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: -80px;
+      right: 18%;
+      width: 200px;
+      height: 200px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: crm-float 9s ease-in-out infinite;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 30%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+      pointer-events: none;
+      animation: crm-sheen 1.4s ease-out 0.55s both;
+    }
+    > * { position: relative; z-index: 1; }
+    small, em, small i, .crm-tile-cur { color: #cdeade; }
+    > b { font-size: 32px; letter-spacing: -0.01em; }
+    &.is-click:hover { box-shadow: 0 16px 34px rgba(6, 78, 59, 0.32); }
+    .acc-jo-spark { position: absolute; z-index: 0; --jo-tone: rgba(255, 255, 255, 0.85); --jo-soft: rgba(255, 255, 255, 0.12); }
+  }
 }
-.crm-winbar { display: flex; height: 8px; gap: 2px; overflow: hidden; border-radius: 99px; i { flex: 1 1 0; } .is-won { background: #12a06c; } .is-lost { background: #d93a41; } }
-.crm-tile > em.crm-winkey { display: flex; flex-wrap: wrap; gap: 2px 12px; i { font-size: 10px; } .is-won i { color: #12a06c; } .is-lost i { color: #d93a41; } }
-.crm-report-grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crm-winkey { display: inline-flex; gap: 10px; i { font-size: 10px; } .is-won i { color: #12a06c; } .is-lost i { color: #d93a41; } }
+
+// ວົງອັດຕາປິດໄດ້
+.crm-ring {
+  position: relative;
+  display: inline-grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+
+  svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 8; }
+  .is-track { stroke: #f6d3d5; }
+  .is-value { stroke: #12a06c; stroke-linecap: round; }
+  &.is-none .is-track { stroke: #e3eaf0; }
+  b { font-size: 15px; font-variant-numeric: tabular-nums; }
+}
+
+// ---- ກອບ ----
+.crm-report-grid { display: grid; gap: 12px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .crm-panel {
+  grid-column: span 6;
   padding: 14px 16px;
   overflow-x: auto;
-  > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 8px; b { font-size: 14.5px; } small { color: $muted; font-size: 12px; } }
-  &.is-tall { grid-row: span 2; }
+  animation: crm-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+
+  &.is-4 { grid-column: span 4; }
+  &.is-5 { grid-column: span 5; }
+  &.is-7 { grid-column: span 7; }
+  &.is-8 { grid-column: span 8; }
+
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+
+    b { font-size: 14.5px; > i { margin-right: 4px; color: $crm; font-size: 13px; } }
+    small { color: $muted; font-size: 12px; }
+  }
 }
+.crm-panel-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.acc-type-segment.crm-mini-switch button { padding: 4px 10px; font-size: 12px; i { font-size: 11px; } }
+.crm-legend {
+  display: inline-flex;
+  gap: 12px;
+  span { display: inline-flex; align-items: center; gap: 5px; color: #4a6377; font-size: 12px; }
+  i { width: 10px; height: 10px; border-radius: 3px; }
+  .is-new i { background: #1d7fc4; }
+  .is-won i { background: #12a06c; }
+  .is-lost i { background: repeating-linear-gradient(135deg, #d93a41 0 2px, #ef9a9e 2px 4px); }
+}
+.crm-chip-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 3px 10px;
+  color: #7a5200;
+  background: #fff6dc;
+  border-radius: 99px;
+  font-size: 12px;
+  i { color: #e0a100; }
+  b { font-size: 12.5px; }
+}
+.crm-empty-line > i { margin-right: 4px; color: #9fb0bd; }
+
+// ---- ແນວໂນ້ມ 12 ເດືອນ ----
+.crm-trend { position: absolute; inset: 0; display: grid; gap: 6px; }
+.crm-trend-month {
+  position: relative;
+  display: flex;
+  height: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 5px;
+  &:hover { background: rgba(20, 49, 77, 0.04); }
+}
+.crm-trend-bar {
+  position: relative;
+  width: 27%;
+  min-width: 3px;
+  max-width: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  transform-origin: bottom;
+  animation: crm-grow-y 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms + 250ms);
+
+  &.is-new { background: linear-gradient(180deg, #4aa3e0 0%, #1d7fc4 100%); }
+  &.is-won { background: linear-gradient(180deg, #3fd0a4 0%, #12a06c 100%); }
+  &.is-lost { background: repeating-linear-gradient(135deg, #d93a41 0 3px, #ec8a8f 3px 5px); }
+  &:disabled { cursor: default; }
+  &:hover:not(:disabled), &:focus-visible { z-index: 3; filter: brightness(1.12); outline: none; }
+
+  &:hover::before,
+  &:focus-visible::before {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    padding: 4px 8px;
+    color: #fff;
+    background: #14314d;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .is-late > &:hover::before, .is-late > &:focus-visible::before { right: 0; left: auto; }
+}
+
+// ---- ກວຍການຂາຍ ----
+.crm-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li { animation: crm-rise 0.5s ease both; animation-delay: calc(var(--i, 0) * 110ms + 300ms); }
+  button {
+    display: grid;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    grid-template-columns: minmax(0, 130px) minmax(0, 1fr) 48px;
+    padding: 6px 4px;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    text-align: left;
+    cursor: pointer;
+    &:hover:not(:disabled) { background: #f1f6f9; }
+    &:disabled { cursor: default; }
+    &:focus-visible { @include focus-ring; }
+  }
+}
+.crm-funnel-name { @include ellipsis; font-size: 12.5px; font-weight: 600; i { width: 16px; margin-right: 3px; color: var(--step); text-align: center; } }
+.crm-funnel-track { display: flex; height: 30px; justify-content: center; }
+.crm-funnel-bar {
+  height: 100%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--step) 72%, #fff) 0%, var(--step) 100%);
+  border-radius: 8px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.08);
+  animation: crm-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 420ms);
+}
+.crm-funnel-num { text-align: right; b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; } small { color: $muted; font-size: 11px; } }
+.crm-funnel-rate {
+  display: block;
+  margin: -1px 0;
+  padding: 0 62px 0 144px;
+  color: $muted;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  i { font-size: 10px; }
+}
+
+// ---- ອັນດັບນັກຂາຍ ----
+.crm-leaders { display: flex; flex-direction: column; gap: 14px; }
+.crm-podium {
+  display: flex;
+  min-height: 214px;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 0 0;
+  list-style: none;
+
+  li {
+    --medal: #8d9cab;
+    --medal-hi: #d5dde4;
+
+    min-width: 0;
+    flex: 0 1 172px;
+    animation: crm-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 170ms + 300ms);
+
+    &.is-1 { --medal: #e0a100; --medal-hi: #ffd36b; }
+    &.is-3 { --medal: #c27a3a; --medal-hi: #f0b27a; }
+  }
+  button {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    text-align: center;
+    cursor: pointer;
+    &:hover .crm-podium-block { filter: brightness(1.06); }
+    &:hover .crm-podium-face { translate: 0 -3px; }
+    &:focus-visible { @include focus-ring; border-radius: 12px; }
+  }
+}
+.crm-podium-face {
+  position: relative;
+  display: grid;
+  width: 60px;
+  height: 60px;
+  place-items: center;
+  margin-bottom: 4px;
+  background: conic-gradient(var(--medal-hi), var(--medal), var(--medal-hi));
+  border-radius: 50%;
+  box-shadow: 0 6px 14px rgba(15, 42, 61, 0.16);
+  transition: translate 0.18s;
+  .crm-avatar { transform: scale(1.35); }
+}
+.crm-podium-crown {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  color: #f5b400;
+  font-size: 20px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.18));
+  transform: translateX(-50%);
+  animation: crm-crown 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s both;
+}
+.crm-podium-name { max-width: 100%; @include ellipsis; font-size: 13.5px; }
+.crm-podium-value { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; small { color: $muted; font-size: 11px; font-weight: 600; } }
+.crm-podium-sub { color: $muted; font-size: 11.5px; }
+.crm-podium-block {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: flex-start;
+  justify-content: center;
+  margin-top: 6px;
+  padding-top: 6px;
+  color: #fff;
+  background: linear-gradient(180deg, var(--medal-hi) 0%, var(--medal) 100%);
+  border-radius: 12px 12px 4px 4px;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.08);
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transform-origin: bottom;
+  animation: crm-grow-y 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 170ms + 380ms);
+  .is-1 & { height: 92px; }
+  .is-2 & { height: 68px; }
+}
+.crm-leader-table, .crm-report .crm-mini-table {
+  tbody tr[tabindex] {
+    cursor: pointer;
+    &:hover td { background: #f6f9fb; }
+    &:focus-visible { outline: 2px solid rgba($crm, 0.55); outline-offset: -2px; }
+  }
+  td small { color: $muted; font-size: 11.5px; }
+}
+.crm-leader-table {
+  th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th:first-child, td:first-child { width: 30px; }
+}
+.crm-leader-who { display: inline-flex; align-items: center; gap: 8px; }
+.crm-rank { display: inline-block; min-width: 18px; color: $muted; font-weight: 700; text-align: center; &.is-1 { color: #e0a100; } &.is-2 { color: #8d9cab; } &.is-3 { color: #c27a3a; } }
+.crm-kinds { small { margin-left: 6px; i { font-size: 10px; } } }
+
+// ---- ຕ້ອງເອົາໃຈໃສ່ ----
+.crm-att-tabs { margin-left: auto; }
+.crm-att-count {
+  margin-left: 2px;
+  padding: 0 6px;
+  color: #4a6377;
+  background: #e3eaf0;
+  border-radius: 99px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  &.is-due { color: #b3261e; background: #fdecec; }
+  &.is-silent, &.is-expiring { color: #8a5a00; background: #fff1cc; }
+}
+.crm-att-hint { margin: -4px 0 6px; color: $muted; font-size: 12px; }
+.crm-att-list {
+  max-height: 420px;
+  margin: 0 -8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: 4px; padding-right: 4px; animation: crm-fade 0.3s ease both; }
+  span > b, span > small { display: block; @include ellipsis; }
+  span > b { font-size: 13px; }
+  small { color: $muted; font-size: 12px; }
+  .crm-money { font-size: 13px; font-weight: 600; }
+}
+.crm-att-open {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: 128px minmax(0, 1fr) auto auto;
+  padding: 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  text-align: left;
+  &:hover { background: #f1f6f9; }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
+  .crm-clock { justify-self: start; }
+}
+.crm-att-log {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: $crm;
+  background: #fff;
+  border: 1px solid $line;
+  border-radius: 50%;
+  transition: background 0.15s, color 0.15s;
+  &:hover { color: #fff; background: $crm; border-color: $crm; }
+  &:focus-visible { @include focus-ring; }
+}
+.crm-att-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  &.is-warn { color: #8a5a00; background: #fff1cc; }
+  &.is-bad { color: #b3261e; background: #fdecec; }
+}
+
+// ---- ການຕິດຕາມລາຍອາທິດ ----
+.crm-heat {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+  grid-template-columns: minmax(110px, 180px) repeat(var(--weeks, 12), minmax(14px, 1fr)) auto;
+}
+.crm-heat-week { color: $muted; font-size: 10.5px; text-align: center; white-space: nowrap; &.is-now { color: $crm; font-weight: 700; } }
+.crm-heat-row { display: grid; grid-column: 1 / -1; align-items: center; grid-template-columns: subgrid; }
+.crm-heat-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; b { @include ellipsis; font-size: 12.5px; font-weight: 600; } }
+.crm-heat-cell {
+  position: relative;
+  display: block;
+  height: 22px;
+  background: #eef3f6;
+  border-radius: 5px;
+  outline: none;
+  animation: crm-pop 0.4s ease both;
+  animation-delay: calc(var(--i, 0) * 22ms + 300ms);
+
+  &.is-l1 { background: #c6ead9; }
+  &.is-l2 { background: #8dd3b4; }
+  &.is-l3 { background: #3fae80; }
+  &.is-l4 { background: #0b7a5c; }
+  &[tabindex='0']:hover, &:focus-visible { z-index: 2; box-shadow: 0 0 0 2px #fff, 0 0 0 3px $ink; }
+
+  &[data-tip]:hover::before,
+  &[data-tip]:focus-visible::before {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    padding: 4px 8px;
+    color: #fff;
+    background: #14314d;
+    border-radius: 6px;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  &.is-late[data-tip]:hover::before, &.is-late[data-tip]:focus-visible::before { right: 0; left: auto; }
+}
+.crm-heat-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+  white-space: nowrap;
+  b { min-width: 22px; font-size: 13px; text-align: right; }
+  small { color: $muted; font-size: 11px; i { font-size: 10px; } }
+}
+.crm-heat-scale {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: $muted;
+  font-size: 11px;
+  .crm-heat-cell { width: 14px; height: 14px; animation: none; }
+}
+
+// ---- ແຖວຕາມຂັ້ນ ----
 .crm-bars {
   display: grid;
   gap: 0 12px;
@@ -1361,23 +1863,38 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   margin: 0;
   padding: 0;
   list-style: none;
-  li { display: grid; min-height: 36px; align-items: center; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  li > button {
+    display: grid;
+    min-height: 36px;
+    align-items: center;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    text-align: left;
+    &:not(:disabled) { cursor: pointer; &:hover { background: #f4f8fb; } }
+    &:focus-visible { @include focus-ring; }
+  }
   .crm-stage-badge { justify-self: start; }
   b { min-width: 34px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 }
-.crm-bar { display: block; height: 14px; border-left: 1px solid #c9d5de; i { display: block; height: 100%; background: #1d7fc4; border-radius: 0 4px 4px 0; } }
-.crm-due-list {
-  max-height: 460px;
-  margin: 0 -8px;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-  button { display: grid; width: 100%; align-items: center; gap: 10px; grid-template-columns: 104px minmax(0, 1fr) auto auto; padding: 8px; background: none; border: 0; border-radius: 9px; color: inherit; text-align: left; &:hover { background: #f1f6f9; } &:focus-visible { @include focus-ring; outline-offset: -2px; } }
-  span > b, span > small { display: block; @include ellipsis; }
-  span > b { font-size: 13px; }
-  small { color: $muted; font-size: 12px; }
-  .crm-clock { justify-self: start; }
-  .crm-money { font-size: 13px; font-weight: 600; }
+.crm-bar {
+  display: block;
+  height: 14px;
+  border-left: 1px solid #c9d5de;
+  i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #1d7fc4 0%, #4aa3e0 100%);
+    border-radius: 0 4px 4px 0;
+    transform-origin: left;
+    animation: crm-grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 60ms + 450ms);
+  }
 }
 .crm-mini-table {
   width: 100%;
@@ -1386,6 +1903,74 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   th { color: #4a6377; font-size: 12px; font-weight: 600; white-space: nowrap; }
   th:first-child, td:first-child { padding-left: 0; text-align: left; }
   tr:last-child td { border-bottom: 0; }
+}
+
+// ---- ແຖບຂ້າງ ລາຍຊື່ໃບ ----
+.crm-drawer-layer { position: absolute; z-index: 30; inset: 0; display: flex; justify-content: flex-end; }
+.crm-drawer-backdrop { position: absolute; inset: 0; padding: 0; background: rgba(15, 42, 61, 0.28); border: 0; cursor: default; animation: crm-fade 0.2s ease both; }
+.crm-drawer {
+  position: relative;
+  display: flex;
+  width: min(460px, 92%);
+  flex-direction: column;
+  background: #fff;
+  box-shadow: -18px 0 40px rgba(15, 42, 61, 0.18);
+  animation: crm-drawer-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid $line;
+    b { display: block; font-size: 15.5px; }
+    small { color: $muted; font-size: 12.5px; }
+    > button {
+      width: 34px;
+      height: 34px;
+      flex: none;
+      color: $ink;
+      background: $soft;
+      border: 0;
+      border-radius: 9px;
+      &:hover { background: #e7eef3; }
+      &:focus-visible { @include focus-ring; }
+    }
+  }
+}
+.crm-drawer-body {
+  min-height: 0;
+  flex: 1;
+  padding: 8px 10px 16px;
+  overflow: auto;
+
+  h5 { margin: 12px 8px 4px; color: #4a6377; font-size: 12.5px; small { color: $muted; font-weight: 600; } }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { animation: crm-rise 0.35s ease both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
+  li > button {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    text-align: left;
+    &:hover { background: #f1f6f9; }
+    &:focus-visible { @include focus-ring; outline-offset: -2px; }
+    > small { @include ellipsis; color: $muted; font-size: 12px; }
+  }
+}
+.crm-drawer-top { display: flex; justify-content: space-between; gap: 10px; b { @include ellipsis; font-size: 13.5px; } .crm-money { flex: none; font-size: 13px; font-weight: 700; } }
+.crm-drawer-meta { display: flex; align-items: center; gap: 8px; small { color: $muted; font-size: 11.5px; } .crm-avatar { margin-left: auto; } }
+
+.crm-report-shell {
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 }
 
 // ---- ໜ້າຕ່າງແຄບ ----
@@ -1417,13 +2002,21 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   .crm-search-panel { grid-template-columns: minmax(0, 1fr); section:not(:first-child) { margin-top: 10px; padding-top: 10px; border-top: 1px solid $line; border-left: 0; } }
   .crm-col:not(.is-folded) { min-width: 84%; }
 }
+@container crm-report (max-width: 1180px) {
+  .crm-report-grid > .crm-panel { grid-column: 1 / -1; }
+  .crm-report-grid > .crm-panel.is-6 { grid-column: span 6; }
+}
 @container crm-report (max-width: 1000px) {
   .crm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); .is-hero { grid-column: 1 / -1; } }
 }
 @container crm-report (max-width: 760px) {
-  .crm-report-grid { grid-template-columns: minmax(0, 1fr); }
+  .crm-report-grid > .crm-panel, .crm-report-grid > .crm-panel.is-6 { grid-column: 1 / -1; }
+  .crm-report-filters-end { margin-left: 0; }
   .crm-bars { grid-template-columns: fit-content(150px) minmax(0, 1fr) auto; }
-  .crm-due-list button { grid-template-columns: minmax(0, 1fr) auto; .crm-clock { grid-column: 1 / -1; } .crm-avatar { display: none; } }
+  .crm-att-open { grid-template-columns: minmax(0, 1fr) auto; > :first-child { grid-column: 1 / -1; } .crm-avatar { display: none; } }
+  .crm-podium { gap: 8px; }
+  .crm-funnel button { grid-template-columns: minmax(0, 96px) minmax(0, 1fr) 44px; }
+  .crm-funnel-rate { padding: 0 54px 0 110px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .crm-card, .crm-col, .crm-btn, .crm-report, .crm-paper { transition: none; }
