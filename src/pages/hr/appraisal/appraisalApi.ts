@@ -88,8 +88,11 @@ export type RoundCriterion = {
   data_score?: number | null;
 };
 
-/** ຈຳນວນຕາມສະຖານະ — ບໍ່ນັບຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" (excluded = ຈຳນວນຄົນເຫຼົ່ານັ້ນ; API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
-export type RoundCounts = { total: number; waiting: number; submitted: number; confirmed: number; analyzed: number; excluded?: number };
+/**
+ * ຈຳນວນຕາມສະຖານະ — ບໍ່ນັບຄົນທີ່ໝາຍ "ບໍ່ປະເມີນ" (excluded = ຈຳນວນຄົນເຫຼົ່ານັ້ນ); started = ໃຫ້ຄະແນນແລ້ວ ລວມຮ່າງຂອງຫົວໜ້າ.
+ * excluded, started: API ລຸ້ນເກົ່າ = ບໍ່ມີ
+ */
+export type RoundCounts = { total: number; waiting: number; submitted: number; confirmed: number; analyzed: number; excluded?: number; started?: number };
 
 export type Round = {
   _uuid: number;
@@ -103,6 +106,9 @@ export type Round = {
   counts: RoundCounts;
   createdAt: string;
 };
+
+/** ຈຳນວນຄົນທີ່ໃຫ້ຄະແນນແລ້ວ — ມີ = ແກ້ຊ່ວງວັນທີ / ເກນຂອງຮອບບໍ່ໄດ້ (ກົດດຽວກັບ API updateRound) */
+export const startedCount = (round: Round) => round.counts.started ?? round.counts.submitted + round.counts.confirmed;
 
 export type PersonRef = {
   _uuid: number;

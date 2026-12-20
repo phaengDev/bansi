@@ -110,6 +110,7 @@ const AppraisalPage = () => {
   const [keyword, setKeyword] = useState('');
   const [opening, setOpening] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editingRound, setEditingRound] = useState(false);
   const [editingCriteria, setEditingCriteria] = useState(false);
   const [adding, setAdding] = useState(false);
   /** ແຖວທີ່ກຳລັງໝາຍ "ບໍ່ປະເມີນ" */
@@ -261,9 +262,14 @@ const AppraisalPage = () => {
               </div>
               <span className="mv-actions">
                 {detail.status === ROUND_OPEN && (
-                  <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAdding(true)}>
-                    <i className="fa-solid fa-user-plus" /> {t('aprAddPeople')}
-                  </button>
+                  <>
+                    <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setEditingRound(true)}>
+                      <i className="fa-solid fa-pen" /> {t('edit')}
+                    </button>
+                    <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAdding(true)}>
+                      <i className="fa-solid fa-user-plus" /> {t('aprAddPeople')}
+                    </button>
+                  </>
                 )}
                 <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setRoundStatus(detail, detail.status === ROUND_OPEN ? ROUND_CLOSED : ROUND_OPEN)}>
                   <i className={`fa-solid ${detail.status === ROUND_OPEN ? 'fa-lock' : 'fa-lock-open'}`} /> {t(detail.status === ROUND_OPEN ? 'aprCloseRound' : 'aprReopenRound')}
@@ -373,6 +379,9 @@ const AppraisalPage = () => {
             refreshHrPending();
           }}
         />
+      )}
+      {editingRound && detail && (
+        <RoundForm round={detail} criteria={criteria} onClose={() => setEditingRound(false)} onEditCriteria={() => setEditingCriteria(true)} onSaved={changed} />
       )}
       {editingCriteria && <CriteriaModal criteria={criteria} onClose={() => setEditingCriteria(false)} onSaved={setCriteria} />}
       {adding && detail && <AddPeopleModal round={detail} onClose={() => setAdding(false)} onDone={changed} />}
