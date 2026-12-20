@@ -1,18 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import axios from 'axios';
 import { CONFIG, isTokenExpired } from '../../utils/configApi';
 import { type LangCode, useLanguage, useT } from '../../context/LanguageContext';
-import { langLabels, localeByLanguage } from '../account/DesktopShared';
+import { langLabels } from '../account/DesktopShared';
 import { BRAND } from '../../utils/brand';
-import LoginScene from './LoginScene';
-
-// Intl ຂອງ browser ສ່ວນໃຫຍ່ບໍ່ມີຂໍ້ມູນພາສາລາວ (lo-LA ຕົກເປັນອັງກິດ) — ວັນທີລາວຈຶ່ງປະກອບເອງ
-const LAO_WEEKDAYS = ['ວັນອາທິດ', 'ວັນຈັນ', 'ວັນອັງຄານ', 'ວັນພຸດ', 'ວັນພະຫັດ', 'ວັນສຸກ', 'ວັນເສົາ'];
-const LAO_MONTHS = [
-    'ມັງກອນ', 'ກຸມພາ', 'ມີນາ', 'ເມສາ', 'ພຶດສະພາ', 'ມິຖຸນາ',
-    'ກໍລະກົດ', 'ສິງຫາ', 'ກັນຍາ', 'ຕຸລາ', 'ພະຈິກ', 'ທັນວາ',
-];
+import LoginWaves from './LoginWaves';
 
 interface FormValues {
     phones: string;
@@ -39,8 +32,6 @@ const PHONE = /^\d{6,20}$/;
 /** ພິມລະຫັດດ້ວຍແປ້ນພິມລາວ / ໄທ */
 const NOT_ENGLISH = /[\u0E00-\u0EFF]/;
 
-const greetingKey = (hour: number) => (hour < 12 ? 'login.morning' : hour < 17 ? 'login.afternoon' : 'login.evening');
-
 /** key ຂອງຂໍ້ຄວາມຜິດພາດ — ບໍ່ມີ response = ເຊື່ອມຕໍ່ api-bansi ບໍ່ໄດ້ (ບໍ່ແມ່ນລະຫັດຜິດ) */
 const errorKey = (err: unknown) => {
     if (!axios.isAxiosError(err) || !err.response) return 'login.network';
@@ -48,10 +39,7 @@ const errorKey = (err: unknown) => {
     return err.response.status >= 500 ? 'login.server' : 'login.error';
 };
 
-/**
- * ໜ້າເຂົ້າສູ່ລະບົບ — ກາດລອກອິນຢູ່ກາງ ອ້ອມດ້ວຍໜ້າຕ່າງຂອງລະບົບທີ່ລອຍຢູ່ (LoginScene), ແຖບລຸ່ມຄື taskbar ຂອງ desktop.
- * ຈໍນ້ອຍ: ໜ້າຕ່າງຢູ່ເທິງ ກາດເປັນແຜ່ນຢູ່ລຸ່ມ. login ແລ້ວ → ໜ້າຕ່າງແຍກອອກ → `/` (desktop).
- */
+/** ໜ້າເຂົ້າສູ່ລະບົບ — ກາດດຽວຢູ່ກາງຈໍ: ໂລໂກ້, ເບີໂທ, ລະຫັດ; ພື້ນຫຼັງເສັ້ນຄື້ນໄຫຼຊ້າໆ, ພາສາຢູ່ລຸ່ມ. login ແລ້ວ → `/` (desktop). */
 const LoginPage: React.FC = () => {
     const api = CONFIG.URLAPI;
     const { lang, setLang } = useLanguage();
@@ -65,47 +53,11 @@ const LoginPage: React.FC = () => {
     /** ຊ່ອງທີ່ຍັງປ້ອນບໍ່ຖືກ (ກວດຕອນກົດເຂົ້າສູ່ລະບົບ) */
     const [invalid, setInvalid] = useState<Partial<Record<keyof FormValues, boolean>>>({});
     const [capsLock, setCapsLock] = useState(false);
-    const [onPassword, setOnPassword] = useState(false);
-    /** ລະຫັດຖືກແລ້ວ — ໜ້າຕ່າງແຍກອອກ ລະຫວ່າງໂຫຼດ desktop */
-    const [leaving, setLeaving] = useState(false);
-    const rootRef = useRef<HTMLDivElement>(null);
     const phoneRef = useRef<HTMLInputElement>(null);
     const passwordRef = useRef<HTMLInputElement>(null);
-    const [now, setNow] = useState(() => new Date());
-
-    // ໂມງສະແດງແຕ່ ຊົ່ວໂມງ:ນາທີ — 10 ວິນາທີຕໍ່ເທື່ອກໍ່ພໍ
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(new Date()), 10_000);
-        return () => window.clearInterval(timer);
-    }, []);
-
-    // ຕຳແໜ່ງເມົ້າ −1…1 → CSS (--mx, --my) — ໜ້າຕ່າງ ແລະ ຕາຂະຫຍັບຕາມ ໂດຍບໍ່ render ໃໝ່
-    useEffect(() => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        let frame = 0;
-        const move = (e: PointerEvent) => {
-            if (e.pointerType === 'touch') return;
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-                rootRef.current?.style.setProperty('--mx', ((e.clientX / window.innerWidth) * 2 - 1).toFixed(3));
-                rootRef.current?.style.setProperty('--my', ((e.clientY / window.innerHeight) * 2 - 1).toFixed(3));
-            });
-        };
-        window.addEventListener('pointermove', move, { passive: true });
-        return () => {
-            cancelAnimationFrame(frame);
-            window.removeEventListener('pointermove', move);
-        };
-    }, []);
 
     // login ຢູ່ແລ້ວ (token ຍັງບໍ່ໝົດອາຍຸ) — ບໍ່ຕ້ອງເຂົ້າໃໝ່
-    if (!leaving && !isTokenExpired()) return <Navigate to="/" replace />;
-
-    const locale = localeByLanguage[lang];
-    const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-    const date = lang === 'la'
-        ? `${LAO_WEEKDAYS[now.getDay()]}, ${now.getDate()} ${LAO_MONTHS[now.getMonth()]} ${now.getFullYear()}`
-        : new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+    if (!isTokenExpired()) return <Navigate to="/" replace />;
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -130,7 +82,6 @@ const LoginPage: React.FC = () => {
             localStorage.setItem('updates', user.updates);
             localStorage.setItem('creates', user.creates);
             // ໂຫຼດໃໝ່ທັງໜ້າ — ສິດ canCreate/canEdit/canDelete ອ່ານຄັ້ງດຽວຕອນໂຫຼດໂມດູນ (ປຸ່ມໝຸນຕໍ່ຈົນກວ່າໜ້າໃໝ່ຂຶ້ນ)
-            setLeaving(true);
             window.location.href = '/';
         } catch (err) {
             setError(errorKey(err));
@@ -148,14 +99,12 @@ const LoginPage: React.FC = () => {
     const passwordHint = NOT_ENGLISH.test(values.password) ? 'login.keyboard' : capsLock ? 'login.capsLock' : null;
 
     return (
-        <div ref={rootRef} className={`bansi-login${leaving ? ' is-leaving' : ''}`}>
-            <LoginScene eyes={!onPassword ? 'open' : showPassword ? 'peek' : 'closed'} />
-
+        <div className="bansi-login">
+            <LoginWaves />
             <main className="bansi-login-main">
                 <form className="bansi-login-card" onSubmit={handleLogin} aria-busy={loading} noValidate>
                     <img className="bansi-login-logo" src={BRAND.logo} alt={BRAND.name} />
-                    <h1>{t(greetingKey(now.getHours()))}</h1>
-                    <p className="bansi-login-subtitle">{t('login.subtitle')}</p>
+                    <h1>{t('login.submit')}</h1>
 
                     <div className="bansi-login-field">
                         <label htmlFor="phones">{t('login.phone')}</label>
@@ -192,11 +141,7 @@ const LoginPage: React.FC = () => {
                                 onChange={(e) => change('password', e.target.value)}
                                 onKeyDown={readCapsLock}
                                 onKeyUp={readCapsLock}
-                                onFocus={() => setOnPassword(true)}
-                                onBlur={() => {
-                                    setCapsLock(false);
-                                    setOnPassword(false);
-                                }}
+                                onBlur={() => setCapsLock(false)}
                                 autoComplete="current-password"
                                 aria-invalid={invalid.password}
                                 aria-describedby={invalid.password ? 'password-error' : passwordHint ? 'password-hint' : undefined}
@@ -205,7 +150,6 @@ const LoginPage: React.FC = () => {
                             <button
                                 type="button"
                                 className="bansi-login-eye"
-                                // ຢູ່ໃນຊ່ອງລະຫັດຕໍ່ (focus ບໍ່ຍ້າຍ) — ພິມຕໍ່ໄດ້ທັນທີ
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => setShowPassword((show) => !show)}
                                 aria-label={showPassword ? t('login.hidePass') : t('login.showPass')}
@@ -235,9 +179,7 @@ const LoginPage: React.FC = () => {
                                 <span className="bansi-login-spinner" aria-hidden="true" /> {t('login.loading')}
                             </>
                         ) : (
-                            <>
-                                {t('login.submit')} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-                            </>
+                            t('login.submit')
                         )}
                     </button>
 
@@ -245,8 +187,7 @@ const LoginPage: React.FC = () => {
                 </form>
             </main>
 
-            <footer className="bansi-login-bar">
-                <span className="bansi-login-company">{BRAND.company} <small>&copy; {now.getFullYear()} · v2.0</small></span>
+            <footer className="bansi-login-footer">
                 <nav className="bansi-login-lang" aria-label="Language">
                     {(Object.keys(langLabels) as LangCode[]).map((code) => (
                         <button key={code} type="button" aria-pressed={code === lang} onClick={() => setLang(code)}>
@@ -254,10 +195,7 @@ const LoginPage: React.FC = () => {
                         </button>
                     ))}
                 </nav>
-                <time className="bansi-login-clock" dateTime={now.toISOString()}>
-                    <b>{time}</b>
-                    <span>{date}</span>
-                </time>
+                <span>{BRAND.company} &copy; {new Date().getFullYear()}</span>
             </footer>
         </div>
     );

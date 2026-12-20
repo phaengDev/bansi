@@ -1,7 +1,6 @@
 export const translations = {
     la: {
         login: {
-            subtitle: 'ກະລຸນາປ້ອນເບີໂທລະສັບ ແລະ ລະຫັດເຂົ້າງານ',
             phone: 'ເບີໂທລະສັບ',
             password: 'ລະຫັດເຂົ້າງານ',
             passwordError: 'ກະລຸນາປ້ອນລະຫັດເຂົ້າງານ',
@@ -14,10 +13,6 @@ export const translations = {
             network: 'ເຊື່ອມຕໍ່ເຊີບເວີບໍ່ໄດ້ — ກະລຸນາລອງໃໝ່',
             server: 'ເຊີບເວີມີບັນຫາ — ກະລຸນາລອງໃໝ່ອີກຈັກໜ້ອຍ',
             suspended: 'ບັນຊີນີ້ບໍ່ໄດ້ຢູ່ໃນບໍລິສັດໃດ ຫຼື ບໍລິສັດຖືກລະງັບ',
-            morning: 'ສະບາຍດີຕອນເຊົ້າ',
-            afternoon: 'ສະບາຍດີຕອນບ່າຍ',
-            evening: 'ສະບາຍດີຕອນແລງ',
-            sales: 'ການຂາຍ',
             capsLock: 'Caps Lock ເປີດຢູ່',
             keyboard: 'ແປ້ນພິມບໍ່ແມ່ນພາສາອັງກິດ',
             forgot: 'ລືມລະຫັດເຂົ້າງານ? ຕິດຕໍ່ຜູ້ດູແລລະບົບ',
@@ -81,7 +76,6 @@ export const translations = {
     },
     en: {
         login: {
-            subtitle: 'Please enter your phone number and password',
             phone: 'Phone Number',
             password: 'Password',
             passwordError: 'Please enter your password',
@@ -94,10 +88,6 @@ export const translations = {
             network: "Can't reach the server — please try again",
             server: 'The server has a problem — please try again shortly',
             suspended: 'This account has no company, or the company is suspended',
-            morning: 'Good morning',
-            afternoon: 'Good afternoon',
-            evening: 'Good evening',
-            sales: 'Sales',
             capsLock: 'Caps Lock is on',
             keyboard: 'Your keyboard is not set to English',
             forgot: 'Forgot your password? Contact your administrator',
@@ -151,7 +141,6 @@ export const translations = {
     },
     cn: {
         login: {
-            subtitle: '请输入您的手机号码和密码',
             phone: '手机号码',
             password: '密码',
             passwordError: '请输入密码',
@@ -164,10 +153,6 @@ export const translations = {
             network: '无法连接服务器，请重试',
             server: '服务器出现问题，请稍后重试',
             suspended: '该账户未关联公司，或公司已被停用',
-            morning: '早上好',
-            afternoon: '下午好',
-            evening: '晚上好',
-            sales: '销售',
             capsLock: '大写锁定已开启',
             keyboard: '当前键盘不是英文输入',
             forgot: '忘记密码？请联系管理员',
