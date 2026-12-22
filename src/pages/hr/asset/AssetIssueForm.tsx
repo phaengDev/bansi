@@ -13,12 +13,12 @@ import { FormStep, PickerField, SettingModal } from '../../account/setting/setti
 import { fromApiDate, toApiDate } from '../../account/setting/settingApi';
 import { employeeLabel } from '../hrKit';
 import { CategoryIcon, day } from './assetKit';
-import { ITEM_ACTIVE, categoryOf, idOf, type AssetIssue, type AssetRequest, type AssetRow } from './assetApi';
+import { ITEM_ACTIVE, categoryMeta, idOf, type AssetIssue, type AssetRequest, type AssetRow } from './assetApi';
 
 /** ລາຍການໃນ picker — ໄອຄອນປະເພດ + ຊື່ + ລະຫັດ / ເລກເຄື່ອງ + ຈຳນວນທີ່ຫວ່າງ */
 const itemLabel = (_: unknown, item: any) => item?.row && (
   <span className="ast-item-opt">
-    <CategoryIcon category={item.row.category} size="sm" />
+    <CategoryIcon of={item.row} size="sm" />
     <span>
       <b>{item.row.name}</b>
       <small>{[item.row.code, item.row.serial_no].filter(Boolean).join(' · ') || item.cat}</small>
@@ -60,9 +60,9 @@ const AssetIssueForm = ({ items, data, itemId, employeeId, request, onClose, onS
       value: r._uuid,
       label: `${r.name} ${r.code ?? ''} ${r.serial_no ?? ''}`,
       row: r,
-      cat: t(categoryOf(r.category).label),
+      cat: categoryMeta(r, t).label,
       free: `${t('astFree')} ${r.available}/${r.quantity}`,
-      group: t(categoryOf(r.category).label),
+      group: categoryMeta(r, t).label,
     })), [items, data, itemId, t]);
   const people = useMemo(() => employees.map((e) => ({ value: e._uuid, label: e.label, employee: e })), [employees]);
   const picked = items.find((r) => r._uuid === inputs.item_id) ?? null;
@@ -104,7 +104,7 @@ const AssetIssueForm = ({ items, data, itemId, employeeId, request, onClose, onS
       <Form fluid ref={formRef} model={model} formValue={inputs} onChange={setInputs}>
         {request && (
           <div className="ast-req-banner">
-            <CategoryIcon category={request.category} />
+            <CategoryIcon of={request} />
             <span>
               <small>{t('astFromRequest')}</small>
               <b>{request.title}{request.qty > 1 ? ` × ${request.qty}` : ''}</b>

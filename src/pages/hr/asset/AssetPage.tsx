@@ -10,8 +10,8 @@ import {
   AssetPersonLine, AssetSettingModal, CategoryIcon, ConditionBadge, DeductionText, ReceivedBadge, RequestStatus, day,
 } from './assetKit';
 import {
-  ASSET_CATEGORIES, ISSUE_HOLDING, ISSUE_RETURNED, ITEM_ACTIVE, REQ_APPROVED, REQ_PENDING, availabilityOf, categoryOf, useAssetIssues,
-  useAssetRequests, useAssets, type AssetCategory, type AssetIssue, type AssetPerson, type AssetRow,
+  ISSUE_HOLDING, ISSUE_RETURNED, ITEM_ACTIVE, REQ_APPROVED, REQ_PENDING, availabilityOf, categoryMeta, useAssetIssues,
+  useAssetRequests, useAssets, type AssetIssue, type AssetPerson, type AssetRow,
 } from './assetApi';
 
 type Tab = 'items' | 'people' | 'requests' | 'history';
@@ -57,12 +57,18 @@ const AssetPage = () => {
   const actions = useAssetActions({ items, handover, reload });
   const [tab, setTab] = useState<Tab>('items');
   const [keyword, setKeyword] = useState('');
-  const [category, setCategory] = useState<AssetCategory | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [showRetired, setShowRetired] = useState(false);
   const [editing, setEditing] = useState<AssetRow | null | undefined>(undefined);
   const [setting, setSetting] = useState(false);
   const q = keyword.trim().toLowerCase();
+  /** ປະເພດທີ່ໃຊ້ຢູ່ + ປະເພດທີ່ຖືກລຶບແລ້ວ ແຕ່ລາຍການເກົ່າຍັງໃຊ້ */
+  const categoryFilter = useMemo(() => {
+    const options = (list?.categories ?? []).map((c) => ({ value: c.key, label: categoryMeta({ category: c.key, category_name: c.name }, t).label }));
+    for (const r of items) if (!options.some((o) => o.value === r.category)) options.push({ value: r.category, label: categoryMeta(r, t).label });
+    return options;
+  }, [list, items, t]);
 
   const allIssues = issues.data ?? [];
   const holding = allIssues.filter((i) => i.status === ISSUE_HOLDING);
@@ -141,7 +147,7 @@ const AssetPage = () => {
           ))}
         </div>
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('astSearch')} />
-        <FilterSelect data={ASSET_CATEGORIES.map((c) => ({ value: c.value, label: t(c.label) }))} value={category} onChange={setCategory}
+        <FilterSelect data={categoryFilter} value={category} onChange={setCategory}
           placeholder={t('astAllCategories')} width={170}
         />
         <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setSetting(true)} title={t('astSettingTitle')}>
@@ -180,11 +186,11 @@ const AssetPage = () => {
                         const avail = availabilityOf(r);
                         return (
                           <article key={r._uuid} className={`ast-row${r.status !== ITEM_ACTIVE ? ' is-retired' : ''}`}>
-                            <CategoryIcon category={r.category} />
+                            <CategoryIcon of={r} />
                             <div className="ast-row-main">
                               <b>{r.name}</b>
                               <small>
-                                {[r.code, r.serial_no && `S/N ${r.serial_no}`, t(categoryOf(r.category).label)].filter(Boolean).join(' · ')}
+                                {[r.code, r.serial_no && `S/N ${r.serial_no}`, categoryMeta(r, t).label].filter(Boolean).join(' · ')}
                                 {r.from_register && <em className="ast-reg"><i className="fa-solid fa-building" /> {t('astRegisterChip')}</em>}
                               </small>
                             </div>
@@ -251,7 +257,7 @@ const AssetPage = () => {
                         <ul>
                           {held.map((i) => (
                             <li key={i._uuid}>
-                              <CategoryIcon category={i.item?.category ?? 'other'} size="sm" />
+                              <CategoryIcon of={i.item} size="sm" />
                               <span className="ast-line-main">
                                 <b>{i.item?.name ?? '—'}{i.qty > 1 ? ` × ${i.qty}` : ''}</b>
                                 <small>{[i.item?.serial_no && `S/N ${i.item.serial_no}`, `${t('astSince')} ${day(i.issued_date)}`, i.issue_note].filter(Boolean).join(' · ')}</small>
@@ -294,10 +300,10 @@ const AssetPage = () => {
                             <RequestStatus status={r.status} />
                           </header>
                           <div className="ast-req-body">
-                            <CategoryIcon category={r.category} />
+                            <CategoryIcon of={r} />
                             <span>
                               <b>{r.title}{r.qty > 1 ? ` × ${r.qty}` : ''}</b>
-                              <small>{t(categoryOf(r.category).label)}{r.needed_date ? ` · ${t('astNeededBy')} ${day(r.needed_date)}` : ''}</small>
+                              <small>{categoryMeta(r, t).label}{r.needed_date ? ` · ${t('astNeededBy')} ${day(r.needed_date)}` : ''}</small>
                             </span>
                           </div>
                           {r.reason && <div className="mv-card-doc"><p>{r.reason}</p></div>}
@@ -357,7 +363,7 @@ const AssetPage = () => {
                           <tr key={i._uuid} className="is-line">
                             <td>
                               <span className="ast-cell-item">
-                                <CategoryIcon category={i.item?.category ?? 'other'} size="sm" />
+                                <CategoryIcon of={i.item} size="sm" />
                                 <span>
                                   <b>{i.item?.name ?? '—'}{i.qty > 1 ? ` × ${i.qty}` : ''}</b>
                                   <small>{[i.item?.code, i.item?.serial_no].filter(Boolean).join(' · ')}</small>
@@ -410,7 +416,7 @@ const AssetPage = () => {
         </div>
       )}
       {actions.modals}
-      {editing !== undefined && <AssetItemForm data={editing} onClose={() => setEditing(undefined)} onSaved={reload} />}
+      {editing !== undefined && <AssetItemForm data={editing} items={items} categories={list?.categories ?? []} onClose={() => setEditing(undefined)} onSaved={reload} />}
       {setting && list && <AssetSettingModal value={handover} onClose={() => setSetting(false)} onSaved={assets.reload} />}
     </div>
   );

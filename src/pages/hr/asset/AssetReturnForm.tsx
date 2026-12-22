@@ -105,7 +105,7 @@ const AssetReturnForm = ({ issue, onClose, onSaved }: { issue: AssetIssue; onClo
     >
       <Form fluid ref={formRef} model={model} formValue={inputs} onChange={setInputs}>
         <div className="ast-return-head">
-          {item && <CategoryIcon category={item.category} />}
+          {item && <CategoryIcon of={item} />}
           <span className="ast-return-item">
             <b>{item?.name ?? '—'}{issue.qty > 1 ? ` × ${issue.qty}` : ''}</b>
             <small>{[item?.code, item?.serial_no].filter(Boolean).join(' · ')}{` · ${t('astIssuedOn')} ${day(issue.issued_date)}`}</small>

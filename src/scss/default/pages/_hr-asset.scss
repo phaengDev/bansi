@@ -412,16 +412,62 @@ $ast-line: #e3eaf0;
 .ast-return-item { flex: 1; }
 .ast-return-head .hr-person { flex: none; }
 
-// 8 ປະເພດ: 4 ຖັນ × 2 ແຖວ ແທນແຖວເລື່ອນຂ້າງ
-.ast-cat-tiles .acs-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow: visible;
-  mask-image: none;
+// ປະເພດໃນຊ່ອງເລືອກ: ໄອຄອນ + ຊື່
+.ast-cat-opt {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  vertical-align: middle;
 
-  button { min-width: 0; }
+  > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ast-cat-icon.acc-tone.is-sm { width: 24px; height: 24px; border-radius: 7px; font-size: 11.5px; }
+}
 
-  @media (max-width: 640px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+// ລະຫັດຊ້ຳ: ຂອບແດງ + ແຖບເຕືອນໃຕ້ຊ່ອງລະຫັດ + ປຸ່ມ "ເລີ່ມທີ່ …"
+.ast-form .rs-input.has-error { background: #fff7f7; border-color: #e5484d; }
+.ast-code-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 9px 12px;
+  color: #8e2440;
+  background: #ffeceb;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+
+  > i { color: #d94867; }
+  > span { flex: 1 1 220px; }
+  .acc-rp-btn { margin-left: auto; }
+}
+
+// ເຄື່ອງແຕ່ລະອັນ: # | ລະຫັດ | S/N
+.ast-units {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid $ast-line;
+  border-radius: 12px;
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    color: $ast-muted;
+    background: #f6f9fb;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    small { font-weight: 500; }
+  }
+  td { padding: 5px 10px; border-top: 1px solid $ast-line; vertical-align: middle; }
+  th:first-child, td:first-child { width: 44px; color: $ast-muted; text-align: right; font-variant-numeric: tabular-nums; }
+  td:nth-child(2) { width: 34%; white-space: nowrap; b { color: $ast-ink; font-variant-numeric: tabular-nums; } small { margin-left: 8px; color: #d94867; font-weight: 600; } }
+  tr.is-taken td { background: #fff6f5; }
 }
 
 .ast-cond-tiles .acs-tiles button {

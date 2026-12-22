@@ -10,14 +10,15 @@ import { HrAvatar } from '../hrKit';
 import { payMoney } from '../payroll/payrollApi';
 import { periodLabel } from '../attendance/attendanceApi';
 import {
-  REQUEST_STATUSES, REQ_PENDING, categoryOf, conditionOf, idOf, type AssetCategory, type AssetIssue, type AssetPerson, type AssetRequest,
+  REQUEST_STATUSES, REQ_PENDING, categoryMeta, conditionOf, idOf, type AssetIssue, type AssetPerson, type AssetRequest, type CategoryRef,
 } from './assetApi';
 
 export const day = (value: string | null | undefined) => (value ? moment(value).format('DD/MM/YYYY') : '—');
 
-/** ກ່ອງໄອຄອນຂອງປະເພດ (ສີຕາມປະເພດ) */
-export const CategoryIcon = ({ category, size = 'md' }: { category: AssetCategory | string; size?: 'sm' | 'md' }) => {
-  const meta = categoryOf(category);
+/** ກ່ອງໄອຄອນຂອງປະເພດ (ສີຕາມປະເພດ) — of = ລາຍການ / ຄຳຂໍ ທີ່ມີ category, category_icon */
+export const CategoryIcon = ({ of, size = 'md' }: { of: CategoryRef | null | undefined; size?: 'sm' | 'md' }) => {
+  const t = useT();
+  const meta = categoryMeta(of, t);
   return <span className={`ast-cat-icon acc-tone is-${meta.tone} is-${size}`}><i className={`fa-solid ${meta.icon}`} /></span>;
 };
 
@@ -102,10 +103,10 @@ export const RequestDecideModal = ({ item, approve, onClose, onDone }: {
     >
       <div className="mv-decide">
         <div className="ast-req-sum">
-          <CategoryIcon category={item.category} />
+          <CategoryIcon of={item} />
           <span>
             <b>{item.title}{item.qty > 1 ? ` × ${item.qty}` : ''}</b>
-            <small>{t(categoryOf(item.category).label)}{item.needed_date ? ` · ${t('astNeededBy')} ${day(item.needed_date)}` : ''}</small>
+            <small>{categoryMeta(item, t).label}{item.needed_date ? ` · ${t('astNeededBy')} ${day(item.needed_date)}` : ''}</small>
           </span>
         </div>
         {item.reason && <p className="ast-req-reason">“{item.reason}”</p>}

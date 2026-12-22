@@ -3,6 +3,7 @@ import { getApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import type { PayCurrency } from '../payroll/payrollApi';
+import { laoDict, type LaoDictKey } from '../../../i18n/lao-dict';
 
 /**
  * ຊັບສິນ / ອຸປະກອນ ທີ່ເບີກໃຫ້ພະນັກງານ — api-bansi /asset/*. ລາຍການ = ຂອງທີ່ HR ເພີ່ມ + ທະບຽນຊັບສົມບັດຄົງທີ່ (ລະບົບສ້າງໃຫ້ເອງ);
@@ -22,20 +23,44 @@ export const REQ_REJECTED = 3;
 export const REQ_CANCELLED = 4;
 export const REQ_FULFILLED = 5;
 
-export type AssetCategory = 'it' | 'phone' | 'vehicle' | 'furniture' | 'uniform' | 'key' | 'tool' | 'other';
+/**
+ * ປະເພດຂອງບໍລິສັດ (api tbl_asset_category) — key = code ຂອງ 8 ປະເພດເລີ່ມຕົ້ນ ຫຼື "c<id>" ຂອງປະເພດທີ່ HR ເພີ່ມເອງ.
+ * ຊື່ / ໄອຄອນ ມາຈາກ server; ປະເພດເລີ່ມຕົ້ນທີ່ຍັງໃຊ້ຊື່ເດີມ ແປຕາມພາສາ, ສີ (.acc-tone) ຕາມ key
+ */
+export type AssetCategoryView = { key: string; code: string | null; name: string; icon: string };
+/** ແຖວທີ່ມີປະເພດ (ລາຍການ / ຄຳຂໍ) */
+export type CategoryRef = { category: string; category_name?: string | null; category_icon?: string | null };
 
-/** ປະເພດ — key ພາສາ, ໄອຄອນ, ສີ (.acc-tone) */
-export const ASSET_CATEGORIES: { value: AssetCategory; label: string; icon: string; tone: string }[] = [
-  { value: 'it', label: 'astCatIt', icon: 'fa-laptop', tone: 'sky' },
-  { value: 'phone', label: 'astCatPhone', icon: 'fa-mobile-screen', tone: 'violet' },
-  { value: 'vehicle', label: 'astCatVehicle', icon: 'fa-motorcycle', tone: 'coral' },
-  { value: 'furniture', label: 'astCatFurniture', icon: 'fa-chair', tone: 'gold' },
-  { value: 'uniform', label: 'astCatUniform', icon: 'fa-shirt', tone: 'emerald' },
-  { value: 'key', label: 'astCatKey', icon: 'fa-key', tone: 'gold' },
-  { value: 'tool', label: 'astCatTool', icon: 'fa-screwdriver-wrench', tone: 'slate' },
-  { value: 'other', label: 'astCatOther', icon: 'fa-box', tone: 'blue' },
+const BUILT_IN: Record<string, { label: LaoDictKey; icon: string; tone: string }> = {
+  it: { label: 'astCatIt', icon: 'fa-laptop', tone: 'sky' },
+  phone: { label: 'astCatPhone', icon: 'fa-mobile-screen', tone: 'violet' },
+  vehicle: { label: 'astCatVehicle', icon: 'fa-motorcycle', tone: 'coral' },
+  furniture: { label: 'astCatFurniture', icon: 'fa-chair', tone: 'gold' },
+  uniform: { label: 'astCatUniform', icon: 'fa-shirt', tone: 'emerald' },
+  key: { label: 'astCatKey', icon: 'fa-key', tone: 'gold' },
+  tool: { label: 'astCatTool', icon: 'fa-screwdriver-wrench', tone: 'slate' },
+  other: { label: 'astCatOther', icon: 'fa-box', tone: 'blue' },
+};
+const CUSTOM_TONES = ['blue', 'emerald', 'violet', 'gold', 'coral', 'sky', 'slate'];
+export const DEFAULT_CATEGORY_ICON = 'fa-box';
+/** ໄອຄອນທີ່ເລືອກໄດ້ຕອນຕັ້ງປະເພດ */
+export const CATEGORY_ICONS = [
+  'fa-laptop', 'fa-desktop', 'fa-print', 'fa-mobile-screen', 'fa-sim-card', 'fa-camera', 'fa-headset', 'fa-wifi', 'fa-car', 'fa-motorcycle', 'fa-truck',
+  'fa-gas-pump', 'fa-chair', 'fa-couch', 'fa-shirt', 'fa-helmet-safety', 'fa-key', 'fa-id-card', 'fa-screwdriver-wrench', 'fa-toolbox', 'fa-briefcase',
+  'fa-book', 'fa-kit-medical', 'fa-umbrella', 'fa-box', 'fa-boxes-stacked',
 ];
-export const categoryOf = (value: string | null | undefined) => ASSET_CATEGORIES.find((c) => c.value === value) ?? ASSET_CATEGORIES[7];
+
+/** ປະເພດ: ຊື່ທີ່ສະແດງ, ໄອຄອນ, ສີ */
+export const categoryMeta = (ref: CategoryRef | null | undefined, t: (key: string) => string) => {
+  const key = ref?.category ?? 'other';
+  const built = BUILT_IN[key];
+  const name = ref?.category_name?.trim() || '';
+  const label = built && (!name || laoDict[built.label].la === name) ? t(built.label) : name || t('astCatOther');
+  const hash = [...key].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  return { label, icon: ref?.category_icon || built?.icon || DEFAULT_CATEGORY_ICON, tone: built?.tone ?? CUSTOM_TONES[hash % CUSTOM_TONES.length] };
+};
+/** ລາຍການ { category, category_name, category_icon } ຂອງປະເພດທີ່ server ສົ່ງມາ */
+export const categoryRef = (c: AssetCategoryView): CategoryRef => ({ category: c.key, category_name: c.name, category_icon: c.icon });
 
 /** ສະພາບຕອນຮັບຄືນ */
 export const CONDITIONS: { value: number; label: string; icon: string; tone: string }[] = [
@@ -68,8 +93,9 @@ export type AssetItem = {
   _uuid: number;
   code: string | null;
   name: string;
-  category: AssetCategory;
+  category: string;
   category_name: string;
+  category_icon: string;
   serial_no: string | null;
   quantity: number;
   unit: string | null;
@@ -93,7 +119,8 @@ export type AssetRow = AssetItem & {
 
 export type AssetList = {
   data: AssetRow[];
-  categories: { code: AssetCategory; name: string }[];
+  /** ປະເພດທີ່ໃຊ້ຢູ່ ຕາມລຳດັບ */
+  categories: AssetCategoryView[];
   setting: { handover_form: boolean };
   can_approve: boolean;
   self_employee_id: number | null;
@@ -131,8 +158,9 @@ export type AssetIssue = {
 export type AssetRequest = {
   _uuid: number;
   employee: AssetPerson | null;
-  category: AssetCategory;
+  category: string;
   category_name: string;
+  category_icon: string;
   title: string;
   qty: number;
   reason: string | null;
@@ -155,6 +183,30 @@ export type ReturnInfo = {
 };
 
 export const idOf = (id: number) => btoa(String(id));
+
+/** ລະຫັດຕໍ່ກັນ n ອັນ ຈາກລະຫັດທຳອິດ: IT-001 → IT-001, IT-002… (ເລກທ້າຍຮັກສາຈຳນວນຫຼັກ); ບໍ່ມີເລກທ້າຍ = ຕໍ່ -01, -02… */
+export const codeSeries = (start: string, n: number) => {
+  const match = start.match(/^(.*?)(\d+)$/);
+  if (!match) return Array.from({ length: n }, (_, i) => `${start}-${String(i + 1).padStart(2, '0')}`);
+  const [, prefix, digits] = match;
+  const base = Number(digits);
+  return Array.from({ length: n }, (_, i) => `${prefix}${String(base + i).padStart(digits.length, '0')}`);
+};
+
+/** ລະຫັດທຳອິດອັນໃໝ່ ທີ່ n ລະຫັດຕໍ່ກັນບໍ່ຊ້ຳກັບ taken (ຕົວພິມນ້ອຍ) — null = ຫາບໍ່ພົບ */
+export const freeSeriesStart = (start: string, n: number, taken: Set<string>) => {
+  const match = start.match(/^(.*?)(\d+)$/);
+  const prefix = match ? match[1] : `${start}-`;
+  const digits = match ? match[2].length : 2;
+  let next = match ? Number(match[2]) : 1;
+  for (let tries = 0; tries < 5000; tries++) {
+    const code = `${prefix}${String(next).padStart(digits, '0')}`;
+    const clash = codeSeries(code, n).findIndex((c) => taken.has(c.toLowerCase()));
+    if (clash < 0) return code;
+    next += clash + 1;
+  }
+  return null;
+};
 
 /** "ຫວ່າງ 3/5 ອັນ" ແລະ ສີ */
 export const availabilityOf = (row: Pick<AssetRow, 'available' | 'quantity' | 'status' | 'lost' | 'held'>) => {

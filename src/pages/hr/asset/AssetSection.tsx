@@ -52,7 +52,7 @@ const AssetSection = ({ employee }: { employee: Employee }) => {
         <ul className="ast-section-list">
           {holding.map((i) => (
             <li key={i._uuid}>
-              <CategoryIcon category={i.item?.category ?? 'other'} size="sm" />
+              <CategoryIcon of={i.item} size="sm" />
               <span className="ast-line-main">
                 <b>{i.item?.name ?? '—'}{i.qty > 1 ? ` × ${i.qty}` : ''}</b>
                 <small>{[i.item?.serial_no && `S/N ${i.item.serial_no}`, `${t('astSince')} ${day(i.issued_date)}`].filter(Boolean).join(' · ')}</small>
@@ -65,7 +65,7 @@ const AssetSection = ({ employee }: { employee: Employee }) => {
           ))}
           {returned.map((i) => (
             <li key={i._uuid} className="is-returned">
-              <CategoryIcon category={i.item?.category ?? 'other'} size="sm" />
+              <CategoryIcon of={i.item} size="sm" />
               <span className="ast-line-main">
                 <b>{i.item?.name ?? '—'}{i.qty > 1 ? ` × ${i.qty}` : ''}</b>
                 <small>{day(i.issued_date)} → {day(i.returned_date)}</small>

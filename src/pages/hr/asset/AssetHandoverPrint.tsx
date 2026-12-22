@@ -5,7 +5,7 @@ import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
 import { useCompany } from '../../account/companyStore';
 import { ConditionBadge, day } from './assetKit';
-import { categoryOf, type AssetIssue } from './assetApi';
+import { categoryMeta, type AssetIssue } from './assetApi';
 
 /** ພິມສະເພາະໃບ — A5 ຕັ້ງ (ຮູບແບບດຽວກັບໃບລາພັກ .lv-paper) */
 const PRINT_CSS = `
@@ -82,7 +82,7 @@ const AssetHandoverPrint = ({ issues, mode = 'issue', onClose }: { issues: Asset
                   <td>{index + 1}</td>
                   <td>
                     <b>{issue.item?.name ?? '—'}</b>
-                    <small>{[issue.item?.code, t(categoryOf(issue.item?.category).label)].filter(Boolean).join(' · ')}</small>
+                    <small>{[issue.item?.code, issue.item && categoryMeta(issue.item, t).label].filter(Boolean).join(' · ')}</small>
                   </td>
                   <td>{issue.item?.serial_no ?? '—'}</td>
                   <td className="is-num">{issue.qty} {issue.item?.unit ?? ''}</td>
