@@ -163,6 +163,7 @@ const AccountShell: React.FC = () => {
   const calendarWindow = usePopupWindow();
   const myWorkWindow = usePopupWindow();
   const myPayWindow = usePopupWindow();
+  const myMoneyWindow = usePopupWindow();
   const myTasksWindow = usePopupWindow();
   const myTeamWindow = usePopupWindow();
   const myInboxWindow = usePopupWindow();
@@ -202,6 +203,7 @@ const AccountShell: React.FC = () => {
     calendar: calendarWindow,
     myWork: myWorkWindow,
     myPay: myPayWindow,
+    myMoney: myMoneyWindow,
     myTasks: myTasksWindow,
     myTeam: myTeamWindow,
     myInbox: myInboxWindow,

@@ -20,6 +20,9 @@ import MyTeam from './MyTeam';
 import MyAppraisals from './MyAppraisals';
 import MyMeetings from './MyMeetings';
 import MyNotifications from './MyNotifications';
+import MyMoney from './MyMoney';
+import MyMoneyEntries from './MyMoneyEntries';
+import MyMoneyReport from './MyMoneyReport';
 import { canApprove, pendingApprovals, pendingMeetings, unreadNotifications, useMyInbox } from './meInbox';
 import { clearMyPageRequest, hasPage, openMyPage, useMyPageRequest } from './meNav';
 import type { MyIntent, MyOpen } from './meApi';
@@ -97,6 +100,9 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     appraisals: () => <MyAppraisals />,
     meetings: () => <MyMeetings intent={intentOf('meetings')} onIntentDone={done} />,
     notifications: () => <MyNotifications onOpen={open} />,
+    money: () => <MyMoney onOpen={open} />,
+    moneyEntries: () => <MyMoneyEntries intent={intentOf('moneyEntries')} onIntentDone={done} />,
+    moneyReport: () => <MyMoneyReport intent={intentOf('moneyReport')} onIntentDone={done} />,
   };
 
   // ໜ້າຕ່າງທີ່ມີໜ້າດຽວ (ແຈ້ງເຕືອນ) — ບໍ່ຕ້ອງມີແຖບຊ້າຍ

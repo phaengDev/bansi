@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- ທະບຽນໜ້າຂອງໜ້າຕ່າງ (lazy): ບໍ່ມີ component ຂອງຕົນເອງໃຫ້ fast refresh */
 import { lazy, type ReactNode } from 'react';
 import AppPage from '../../components/Elements/AppPage';
-import { MY_INBOX_MENU, MY_PAY_MENU, MY_TASKS_MENU, MY_TEAM_MENU, MY_WORK_MENU } from './config/SidebarPopup';
+import { MY_INBOX_MENU, MY_MONEY_MENU, MY_PAY_MENU, MY_TASKS_MENU, MY_TEAM_MENU, MY_WORK_MENU } from './config/SidebarPopup';
 import type { ShortcutId } from './DesktopShared';
 
 /**
@@ -42,7 +42,7 @@ const tasks = page(['tasks'], () => import('../hr/task/TaskPage'));
 const hr = page(['hr'], () => import('../hr/HrWindow'));
 const attendance = page(['attendance'], () => import('../hr/attendance/AttendanceWindow'));
 const payroll = page(['payroll'], () => import('../hr/payroll/PayrollWindow'));
-const my = page(['myWork', 'myPay', 'myTasks', 'myTeam', 'myInbox'], () => import('../me/MyWindow'));
+const my = page(['myWork', 'myPay', 'myMoney', 'myTasks', 'myTeam', 'myInbox'], () => import('../me/MyWindow'));
 const platform = page(['platform'], () => import('../platform/PlatformWindow'));
 const calendar = page(['calendar'], () => import('../calendar'));
 const settings = page(['settings'], () => import('./setting/AccountSettingPage'));
@@ -118,6 +118,7 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   payroll: <PayrollWindow />,
   myWork: <MyWindow id="myWork" menu={MY_WORK_MENU} />,
   myPay: <MyWindow id="myPay" menu={MY_PAY_MENU} />,
+  myMoney: <MyWindow id="myMoney" menu={MY_MONEY_MENU} />,
   myTasks: <MyWindow id="myTasks" menu={MY_TASKS_MENU} />,
   myTeam: <MyWindow id="myTeam" menu={MY_TEAM_MENU} />,
   myInbox: <MyWindow id="myInbox" menu={MY_INBOX_MENU} />,

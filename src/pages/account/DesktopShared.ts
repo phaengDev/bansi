@@ -139,6 +139,7 @@ export type ShortcutId =
   | 'calendar'
   | 'myWork'
   | 'myPay'
+  | 'myMoney'
   | 'myTasks'
   | 'myTeam'
   | 'myInbox'
@@ -180,6 +181,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   calendar: 'calendar',
   myWork: 'accountAppMyWork',
   myPay: 'accountAppMyPay',
+  myMoney: 'accountAppMyMoney',
   myTasks: 'accountAppMyTasks',
   myTeam: 'accountAppMyTeam',
   myInbox: 'accountAppMyInbox',
@@ -217,6 +219,7 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   payroll: 'accountAppPayrollDesc',
   myWork: 'accountAppMyWorkDesc',
   myPay: 'accountAppMyPayDesc',
+  myMoney: 'accountAppMyMoneyDesc',
   myTasks: 'accountAppMyTasksDesc',
   myTeam: 'accountAppMyTeamDesc',
   myInbox: 'accountAppMyInboxDesc',
@@ -268,6 +271,8 @@ export const shortcuts: ReadonlyArray<{
   // ຂອງຂ້ອຍ (/me/…) — ບໍ່ຢູ່ໃນ tbl_main_menu: ຂຶ້ນເອງສະເພາະຜູ້ໃຊ້ທີ່ຜູກກັບພະນັກງານ (useAccountMenus); ສ່ວນທີ່ຕໍ່ເນື່ອງກັນຢູ່ເມນູດຽວ
   { id: 'myWork', icon: 'fa-house-user', tone: 'emerald', path: '/me/work', popup: true },
   { id: 'myPay', icon: 'fa-wallet', tone: 'gold', path: '/me/pay', popup: true },
+  // ລາຍຮັບ-ລາຍຈ່າຍສ່ວນຕົວທີ່ບັນທຶກໃນ app (/money/me/…)
+  { id: 'myMoney', icon: 'fa-piggy-bank', tone: 'cyan', path: '/me/money', popup: true },
   { id: 'myTasks', icon: 'fa-list-check', tone: 'sky', path: '/me/tasks', popup: true },
   { id: 'myTeam', icon: 'fa-people-group', tone: 'violet', path: '/me/team', popup: true },
   { id: 'myInbox', icon: 'fa-bell', tone: 'coral', path: '/me/inbox', popup: true },

@@ -318,6 +318,18 @@ export const MY_PAY_MENU: SidebarPopupGroup[] = [
   },
 ];
 
+/** ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ — ບັນຊີເງິນສ່ວນຕົວທີ່ບັນທຶກໃນ app (ເບິ່ງຢ່າງດຽວ): ພາບລວມ, ລາຍການ, ລາຍງານ */
+export const MY_MONEY_MENU: SidebarPopupGroup[] = [
+  {
+    group: 'myGroupMoney',
+    items: [
+      { key: 'money', icon: 'fa-solid fa-piggy-bank', label: 'myMoneyOverview' },
+      { key: 'moneyEntries', icon: 'fa-solid fa-list-ul', label: 'myMoneyEntries' },
+      { key: 'moneyReport', icon: 'fa-solid fa-chart-pie', label: 'myMoneyReport' },
+    ],
+  },
+];
+
 /** ວຽກຂອງຂ້ອຍ — ວຽກທີ່ໄດ້ຮັບ / ທີ່ມອບໝາຍ, ປະຊຸມ, ແຜນວຽກ ແລະ ໂນດ */
 export const MY_TASKS_MENU: SidebarPopupGroup[] = [
   {
