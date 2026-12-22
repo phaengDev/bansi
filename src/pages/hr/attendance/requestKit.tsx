@@ -66,7 +66,7 @@ export type LeaveRequest = {
 };
 
 /** ປ້າຍຂັ້ນຫົວໜ້າທີມ — ລໍ / ອະນຸມັດ / ປະຕິເສດ ໂດຍໃຜ ເມື່ອໃດ */
-export const LeadStep = ({ row }: { row: LeaveRequest }) => {
+export const LeadStep = ({ row }: { row: Pick<LeaveRequest, 'lead_status' | 'lead_name' | 'lead_note' | 'lead_at'> }) => {
   const t = useT();
   if (!row.lead_status) return null;
   const meta = {
@@ -206,3 +206,122 @@ export const TimePair = ({ requested, recorded }: { requested: string | null; re
   ) : (
     <span className="acc-gl-ref">{recorded ?? '—'}</span>
   );
+
+/** ຜູ້ຂໍ / ເພື່ອນ ໃນຄຳຂໍ OT ແລະ ແລກກະ */
+export type ChainPerson = EmployeeRef & { position?: { _uuid: number; position_name: string } | null };
+
+/**
+ * ຂັ້ນຂອງຄຳຂໍ OT / ແລກກະ (API ຄິດໃຫ້): partner ລໍເພື່ອນຕອບຮັບ (ແລກກະ), lead ລໍຫົວໜ້າທີມ, hr ລໍ HR (ຕັດສິນໄດ້ດຽວນີ້), done ຈົບແລ້ວ
+ */
+export type ChainStage = 'partner' | 'lead' | 'hr' | 'done';
+
+type ChainFields = {
+  _uuid: number;
+  work_date: string;
+  reason: string;
+  status: number;
+  stage: ChainStage;
+  lead_status: number | null;
+  lead_name: string | null;
+  lead_note: string | null;
+  lead_at: string | null;
+  /** ຜູ້ຕັດສິນຂັ້ນ HR (ຊື່ພະນັກງານທີ່ຜູກ / ຊື່ບັນຊີ) */
+  reviewer: string | null;
+  reviewedAt: string | null;
+  review_note: string | null;
+  createdAt: string;
+};
+
+/** OT_TIMING — 1 ຂໍກ່ອນເຮັດ, 2 ແຈ້ງຫຼັງເຮັດແລ້ວ */
+export const OT_BEFORE = 1;
+export const OT_TIMINGS: Record<number, { label: string; icon: string }> = {
+  1: { label: 'otrBefore', icon: 'fa-calendar-plus' },
+  2: { label: 'otrAfter', icon: 'fa-clock-rotate-left' },
+};
+
+/** ຄຳຂໍ OT ຈາກ app (POST /overtime/request/fetch) — ອະນຸມັດຂັ້ນສຸດທ້າຍ = ລະບົບບັນທຶກ OT (overtime_id) */
+export type OtRequest = ChainFields & {
+  employee_id: number;
+  employee: ChainPerson | null;
+  start_time: string;
+  end_time: string;
+  hours: number;
+  kind: number;
+  timing: number;
+  overtime_id: number | null;
+  /** ສະແກນຂອງມື້ນັ້ນ (ໃຫ້ HR ທຽບ) */
+  scan: { in: string | null; out: string | null } | null;
+};
+
+export type SwapShift = { _uuid: number; code: string; name: string; color: string | null; work_start: string; work_end: string; overnight: boolean };
+
+/** PARTNER — 1 ລໍຕອບ, 2 ຮັບແລ້ວ, 3 ບໍ່ຮັບ */
+export const PARTNER_WAITING = 1;
+export const PARTNER_ACCEPTED = 2;
+export const PARTNER_DECLINED = 3;
+
+/** ຄຳຂໍແລກກະ (POST /swap/fetch) — my_shift = ກະເດີມຂອງຜູ້ຂໍ, partner_shift = ກະເດີມຂອງເພື່ອນ (null = ມື້ພັກ) */
+export type ShiftSwapRequest = ChainFields & {
+  employee_id: number;
+  partner_id: number;
+  employee: ChainPerson | null;
+  partner: ChainPerson | null;
+  my_shift: SwapShift | null;
+  partner_shift: SwapShift | null;
+  partner_status: number;
+  partner_note: string | null;
+  partner_at: string | null;
+};
+
+/** ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT (GET /overtime/offday) — period = ເດືອນເງິນເດືອນຂອງມື້ນັ້ນ */
+export type OffdayWork = {
+  employee_id: number;
+  employee: ChainPerson | null;
+  work_date: string;
+  holiday: string | null;
+  check_in: string | null;
+  check_out: string | null;
+  hours: number | null;
+  kind: number;
+  period?: string;
+};
+
+/** ຂັ້ນເພື່ອນ (ແລກກະ) — ຮັບ / ບໍ່ຮັບ ເມື່ອໃດ */
+const PartnerStep = ({ row }: { row: ShiftSwapRequest }) => {
+  const t = useT();
+  if (row.partner_status === PARTNER_WAITING) return null;
+  const ok = row.partner_status === PARTNER_ACCEPTED;
+  return (
+    <span className={`lv-lead ${ok ? 'is-ok' : 'is-no'}`}>
+      <i className={`fa-solid ${ok ? 'fa-handshake' : 'fa-hand'}`} /> {t(ok ? 'swpPartnerAccepted' : 'swpPartnerDeclined')}
+      {row.partner_at && <em>{moment(row.partner_at).format('DD/MM HH:mm')}</em>}
+      {row.partner_note && <small>{row.partner_note}</small>}
+    </span>
+  );
+};
+
+/** ສະຖານະຂອງຄຳຂໍ OT / ແລກກະ: ຂັ້ນທີ່ລໍ (ເພື່ອນ / ຫົວໜ້າທີມ) ຫຼື ສະຖານະ + ຂັ້ນເພື່ອນ + ຂັ້ນຫົວໜ້າ + ໝາຍເຫດ ແລະ ຜູ້ຕັດສິນ */
+export const ChainStatusCell = ({ row }: { row: OtRequest | ShiftSwapRequest }) => {
+  const t = useT();
+  const swap = 'partner_status' in row;
+  return (
+    <>
+      {row.stage === 'partner' ? (
+        <span className="att-state is-late"><i className="fa-solid fa-user-group" /> {t('swpPartnerWaiting')}</span>
+      ) : row.stage === 'lead' ? (
+        <span className="att-state is-late"><i className="fa-solid fa-user-clock" /> {t('leaveLeadWaiting')}{row.lead_name ? ` · ${row.lead_name}` : ''}</span>
+      ) : (
+        <StatusTag meta={REQUEST_STATUSES[row.status] ?? REQUEST_STATUSES[REQ_PENDING]} />
+      )}
+      {swap && <PartnerStep row={row} />}
+      {/* ລໍຫົວໜ້າທີມ ບອກຢູ່ປ້າຍເທິງແລ້ວ (ຫຼື ຍັງບໍ່ຮອດຂັ້ນ ຕອນລໍເພື່ອນ) — ສະແດງສະເພາະເມື່ອຫົວໜ້າຕັດສິນແລ້ວ */}
+      {row.lead_status !== LEAD_WAITING && <LeadStep row={row} />}
+      {row.status !== REQ_PENDING && row.reviewer && (
+        <small className="acc-gl-ref d-block">
+          {row.reviewer}{row.reviewedAt ? ` · ${moment(row.reviewedAt).format('DD/MM HH:mm')}` : ''}
+        </small>
+      )}
+      {row.review_note && <small className="acc-gl-ref d-block">{row.review_note}</small>}
+    </>
+  );
+};

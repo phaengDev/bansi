@@ -11,8 +11,10 @@ import CorrectionPage from './CorrectionPage';
 import HolidayPage from './HolidayPage';
 import LeavePage from './LeavePage';
 import LeaveTypePage from './LeaveTypePage';
+import OtRequestPage from './OtRequestPage';
 import OvertimePage from './OvertimePage';
 import RosterPage from './RosterPage';
+import SwapPage from './SwapPage';
 import { useRailKey } from '../../account/windowMemory';
 
 const PAGES: Record<string, ReactNode> = {
@@ -21,7 +23,9 @@ const PAGES: Record<string, ReactNode> = {
   leaves: <LeavePage />,
   corrections: <CorrectionPage />,
   overtime: <OvertimePage />,
+  otRequests: <OtRequestPage />,
   roster: <RosterPage />,
+  swaps: <SwapPage />,
   holidays: <HolidayPage />,
   leaveTypes: <LeaveTypePage />,
   attendanceModes: <AttendanceModePage />,
@@ -38,11 +42,13 @@ const AttendanceWindow = () => {
   const menu = useMemo(() => withFeatures(ATTENDANCE_MENU, (f) => featureOn(setting, f)), [setting]);
   const [savedKey, setActiveKey] = useRailKey('attendance', ATTENDANCE_MENU);
   const pending = useHrPending();
-  // ຕົວເລກສີແດງ = ຄຳຂໍລາພັກ / ແຈ້ງລືມສະແກນ ທີ່ລໍຖ້າອະນຸມັດ
-  const railNav = useMemo(() => toRailNav(menu, t).map((item) => ({
-    ...item,
-    badge: item.key === 'leaves' ? pending?.leave : item.key === 'corrections' ? pending?.correction : undefined,
-  })), [menu, t, pending]);
+  // ຕົວເລກສີແດງ = ຄຳຂໍທີ່ລໍຖ້າ HR (ລາພັກ, ລືມສະແກນ, OT, ແລກກະ) + ມາວຽກວັນພັກທີ່ຍັງບໍ່ມີ OT
+  const railNav = useMemo(() => {
+    const badges: Record<string, number | undefined> = {
+      leaves: pending?.leave, corrections: pending?.correction, otRequests: pending?.ot_request, swaps: pending?.swap, overtime: pending?.offday_ot,
+    };
+    return toRailNav(menu, t).map((item) => ({ ...item, badge: badges[item.key] }));
+  }, [menu, t, pending]);
   // ແຖບທີ່ຈື່ໄວ້ຖືກປິດ (ບໍລິສັດປິດກະ) = ກັບໄປແຖບທຳອິດ
   const activeKey = railNav.some((item) => item.key === savedKey) ? savedKey : railNav[0]?.key ?? 'daily';
   const active = railNav.find((item) => item.key === activeKey);

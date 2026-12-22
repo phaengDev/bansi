@@ -207,7 +207,10 @@ export const ATTENDANCE_MENU: SidebarPopupGroup[] = [
       { key: 'leaves', icon: 'fa-solid fa-plane-departure', label: 'attLeaveRequests' },
       { key: 'corrections', icon: 'fa-solid fa-fingerprint', label: 'attCorrections' },
       { key: 'overtime', icon: 'fa-solid fa-business-time', label: 'attOvertime' },
+      // ຄຳຂໍ OT / ແລກກະ ຈາກ app (ຫົວໜ້າທີມ → HR) — ແລກກະ ສະເພາະບໍລິສັດທີ່ໃຊ້ກະ
+      { key: 'otRequests', icon: 'fa-solid fa-hand-holding-hand', label: 'otrMenu' },
       { key: 'roster', icon: 'fa-solid fa-calendar-week', label: 'shRoster', feature: 'use_shifts' },
+      { key: 'swaps', icon: 'fa-solid fa-people-arrows', label: 'swpMenu', feature: 'use_shifts' },
     ],
   },
   {

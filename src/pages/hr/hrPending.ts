@@ -19,6 +19,12 @@ export type HrPending = {
   expiring?: number;
   /** ເອກະສານບໍລິສັດ ໝົດແລ້ວ / ໝົດພາຍໃນ 60 ມື້ */
   company_docs?: number;
+  /** ຄຳຂໍ OT ຈາກ app ທີ່ HR ຕັດສິນໄດ້ (ຫົວໜ້າທີມອະນຸມັດແລ້ວ / ບໍ່ມີຫົວໜ້າ) — API ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  ot_request?: number;
+  /** ຄຳຂໍແລກກະທີ່ HR ຕັດສິນໄດ້ (ເພື່ອນຮັບ + ຫົວໜ້າທີມອະນຸມັດແລ້ວ) */
+  swap?: number;
+  /** ມື້ທີ່ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT (45 ມື້ຫຼ້າສຸດ) */
+  offday_ot?: number;
 };
 
 /** ລາຍການໃກ້ໝົດອາຍຸ (GET /employee/expiring) — days ລົບ = ໝົດແລ້ວ */
@@ -45,6 +51,30 @@ export const useRequestedEmployeesTab = (apply: (tab: 'expiring') => void) => {
     take();
     window.addEventListener(TAB_EVENT, take);
     return () => window.removeEventListener(TAB_EVENT, take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+};
+
+const OT_VIEW_EVENT = 'overtime-view-request';
+let wantedOtView: 'offday' | null = null;
+
+/** ເປີດໜ້າ OT ທີ່ແຖບ "ມາວຽກວັນພັກ" (ຈາກ "ຕ້ອງຕິດຕາມ") — ເອີ້ນກ່ອນເປີດໜ້າຕ່າງ */
+export const requestOvertimeView = (view: 'offday') => {
+  wantedOtView = view;
+  window.dispatchEvent(new Event(OT_VIEW_EVENT));
+};
+
+/** ໜ້າ OT ຮັບແຖບທີ່ຖືກຂໍ (ຕອນເປີດ ຫຼື ເປີດຢູ່ແລ້ວ) */
+export const useRequestedOvertimeView = (apply: (view: 'offday') => void) => {
+  useEffect(() => {
+    const take = () => {
+      if (!wantedOtView) return;
+      apply(wantedOtView);
+      wantedOtView = null;
+    };
+    take();
+    window.addEventListener(OT_VIEW_EVENT, take);
+    return () => window.removeEventListener(OT_VIEW_EVENT, take);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 };

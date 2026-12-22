@@ -42,8 +42,17 @@ const PolicySwitch = ({ on, onChange }: { on: boolean; onChange: (on: boolean) =
   );
 };
 
-/** ແຖວນະໂຍບາຍ (ສະວິດ + ຫົວຂໍ້ + ຄຳອະທິບາຍ) — ໃຊ້ໃນຂັ້ນຫັກຕາມການເຂົ້າວຽກ ທີ່ມີ 2 ຢ່າງແຍກກັນ */
-const PolicyRow = ({ on, onChange, title, hint }: { on: boolean; onChange: (on: boolean) => void; title: string; hint: string }) => {
+/**
+ * ແຖວນະໂຍບາຍ (ສະວິດ + ຫົວຂໍ້ + ຄຳອະທິບາຍ) — ໃຊ້ໃນຂັ້ນຫັກຕາມການເຂົ້າວຽກ ທີ່ມີ 2 ຢ່າງແຍກກັນ.
+ * labels = ຄຳຂອງສະຖານະ [ເປີດ, ປິດ] (ຄ່າຕັ້ງຕົ້ນ ຫັກ / ບໍ່ຫັກ)
+ */
+const PolicyRow = ({ on, onChange, title, hint, labels = ['payPolicyOn', 'payPolicyOff'] }: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  title: string;
+  hint: string;
+  labels?: [string, string];
+}) => {
   const t = useT();
   return (
     <label className={`is-wide pay-policy-row${on ? ' is-on' : ''}`}>
@@ -52,7 +61,7 @@ const PolicyRow = ({ on, onChange, title, hint }: { on: boolean; onChange: (on: 
         <b>{title}</b>
         <small>{hint}</small>
       </span>
-      <em>{t(on ? 'payPolicyOn' : 'payPolicyOff')}</em>
+      <em>{t(on ? labels[0] : labels[1])}</em>
     </label>
   );
 };
@@ -240,6 +249,9 @@ const PayrollSettingPage = () => {
                   </label>
                 ))}
               </div>
+              <PolicyRow on={values.ot_request_enabled !== false} onChange={(on) => set('ot_request_enabled', on)}
+                title={t('payOtRequestApp')} hint={t('payOtRequestAppHint')} labels={['auditOn', 'auditOff']}
+              />
             </FormStep>
           </div>
           <div className="pay-settings-col">

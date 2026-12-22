@@ -98,7 +98,7 @@ const FIELDS: Record<string, string> = {
   allowance: 'payAllowance', bonus: 'payBonus', overtime: 'payOvertime', other_deduction: 'payOtherDeduction', advance_deduction: 'payAdvanceDeduction',
   sso_employee: 'paySso', net: 'payNet', employees: 'auditFEmployees',
   type_user: 'auditFTypeUser', employee_id: 'auditFEmployeeLink', creates: 'auditFCreates', updates: 'auditFUpdates', deletes: 'auditFDeletes',
-  menu_access: 'auditFMenus', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance',
+  menu_access: 'auditFMenus', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance', approve_overtime: 'hrApproveOvertime',
   account_code: 'auditFCode', tax_code: 'auditFCode', parent_id: 'auditFParent', account_type: 'auditFAccountType', is_postable: 'auditFPostable',
   doc_no: 'cdNo', issue_date: 'cdIssueDate', expiry_date: 'cdExpiryDate', original_name: 'auditFFile',
   day_of_month: 'recurDay',

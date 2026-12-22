@@ -215,6 +215,8 @@ export type PayrollSettings = {
   advance_enabled: boolean;
   advance_max_percent: number;
   advance_max_installments: number;
+  /** ພະນັກງານຂໍ OT / ແຈ້ງ OT ຫຼັງເຮັດ ຜ່ານ app ໄດ້ບໍ່ (API ລຸ້ນເກົ່າ = ບໍ່ມີ = ເປີດ) */
+  ot_request_enabled?: boolean;
   /** ໝວດລາຍຈ່າຍທີ່ເງິນເດືອນນັບເຂົ້າງົບປະມານ (null = ບໍ່ນັບ) */
   budget_category_id: number | null;
   /** ວັນຕັດຮອບເງິນເດືອນ 1–30, 0 = ທ້າຍເດືອນ */

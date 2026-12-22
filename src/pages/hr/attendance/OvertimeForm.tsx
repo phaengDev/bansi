@@ -27,16 +27,26 @@ const hoursBetween = (start: string, end: string) => {
   return Math.round((diff / 60) * 100) / 100;
 };
 
-/** ພະນັກງານໃນ picker — ຮູບ + ລະຫັດ ຊື່ + ພະແນກ */
+/** ຄ່າເລີ່ມຕົ້ນຈາກ "ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT" — ຄົນ, ມື້, ເວລາຈາກສະແກນ, ປະເພດທີ່ລະບົບຄິດໃຫ້ */
+export type OvertimePreset = {
+  employee_id: number;
+  work_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  kind: number;
+  note?: string;
+};
+
 /**
  * ບັນທຶກ OT — ເລືອກວັນທີ (ໃນເດືອນທີ່ເບິ່ງຢູ່), ພະນັກງານ (ຫຼາຍຄົນພ້ອມກັນ; ແກ້ໄຂ = ຄົນເດີມ), ເວລາເລີ່ມ–ເລີກ (ຂ້າມທ່ຽງຄືນໄດ້)
  * ແລະ ປະເພດ — ລະບົບແນະນຳປະເພດຈາກມື້ (ມື້ເຮັດວຽກ / ວັນພັກ) ແລະ ເວລາເລີ່ມ ຈົນກວ່າຜູ້ໃຊ້ຈະເລືອກເອງ.
  * ວິທີຈ່າຍ: ຕາມອັດຕາ (ເງິນເດືອນ × % ຂອງປະເພດ), ກຳນົດເງິນຕໍ່ຊົ່ວໂມງ (× ຊົ່ວໂມງ) ຫຼື ເໝົາຈ່າຍ (ບໍ່ກ່ຽວກັບຊົ່ວໂມງ) —
  * ເວລາເລີ່ມ–ເລີກ ຍັງບັນທຶກທຸກວິທີ
  */
-const OvertimeForm = ({ data, record, onClose, onSaved }: {
+const OvertimeForm = ({ data, record, preset, onClose, onSaved }: {
   data: OvertimeData;
   record: Overtime | null;
+  preset?: OvertimePreset | null;
   onClose: () => void;
   onSaved: () => void;
 }) => {
@@ -45,17 +55,18 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
   const today = toApiDay(new Date());
   const monthEnd = data.days[data.days.length - 1]?.date ?? today;
   const [saving, setSaving] = useState(false);
-  const [date, setDate] = useState(record?.work_date ?? (today <= monthEnd && today >= data.days[0]?.date ? today : monthEnd));
-  const [employeeIds, setEmployeeIds] = useState<number[]>(record ? [record.employee_id] : []);
-  const [start, setStart] = useState(record?.start_time ?? '17:00');
-  const [end, setEnd] = useState(record?.end_time ?? '19:00');
+  const [date, setDate] = useState(record?.work_date ?? preset?.work_date ?? (today <= monthEnd && today >= data.days[0]?.date ? today : monthEnd));
+  const [employeeIds, setEmployeeIds] = useState<number[]>(record ? [record.employee_id] : preset ? [preset.employee_id] : []);
+  // ຈາກສະແກນວັນພັກ: ບໍ່ມີສະແກນອອກ = ໃຫ້ HR ໃສ່ເວລາເລີກເອງ
+  const [start, setStart] = useState(record?.start_time ?? (preset ? preset.start_time ?? '' : '17:00'));
+  const [end, setEnd] = useState(record?.end_time ?? (preset ? preset.end_time ?? '' : '19:00'));
   const dayOf = (d: string) => data.days.find((x) => x.date === d);
-  const [kind, setKind] = useState(record?.kind ?? suggestOtKind(dayOf(date)?.workday ?? true, start));
-  // ເລືອກປະເພດເອງແລ້ວ = ບໍ່ແນະນຳທັບ
-  const [kindTouched, setKindTouched] = useState(!!record);
+  const [kind, setKind] = useState(record?.kind ?? preset?.kind ?? suggestOtKind(dayOf(date)?.workday ?? true, start));
+  // ເລືອກປະເພດເອງແລ້ວ / ລະບົບຄິດຈາກສະແກນແລ້ວ = ບໍ່ແນະນຳທັບ
+  const [kindTouched, setKindTouched] = useState(!!record || !!preset);
   const [payType, setPayType] = useState(record?.pay_type ?? OT_PAY_RATE);
   const [amount, setAmount] = useState(record?.amount ?? 0);
-  const [note, setNote] = useState(record?.note ?? '');
+  const [note, setNote] = useState(record?.note ?? preset?.note ?? '');
 
   const day = dayOf(date);
   const hours = hoursBetween(start, end);
@@ -219,6 +230,7 @@ const OvertimeForm = ({ data, record, onClose, onSaved }: {
             })}
           </div>
           {!kindTouched && <small className="ot-help"><i className="fa-solid fa-wand-magic-sparkles" /> {t('otKindSuggested')}</small>}
+          {preset && kind === preset.kind && <small className="ot-help"><i className="fa-solid fa-fingerprint" /> {t('otKindFromScan')}</small>}
         </div>
 
         <div className="ot-field">

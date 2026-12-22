@@ -36,6 +36,7 @@ export const APP_APPROVALS = [
   { key: 'approve_advance', label: 'hrApproveAdvance', icon: 'fa-hand-holding-dollar' },
   { key: 'approve_movement', label: 'hrApproveMovement', icon: 'fa-right-left' },
   { key: 'approve_asset', label: 'hrApproveAsset', icon: 'fa-laptop' },
+  { key: 'approve_overtime', label: 'hrApproveOvertime', icon: 'fa-business-time' },
 ] as const;
 export type ApprovalKey = (typeof APP_APPROVALS)[number]['key'];
 
@@ -87,6 +88,8 @@ export type User = {
   approve_correction?: number;
   approve_advance?: number;
   approve_asset?: number;
+  /** ຄຳຂໍ OT + ແລກກະ ຈາກ app (ຂັ້ນ HR) */
+  approve_overtime?: number;
   /** ວົງເງິນອະນຸມັດສິນເຊື່ອ (ກີບ) — null = ບໍ່ຈຳກັດ */
   credit_approve_limit?: number | string | null;
   /** ເມນູທີ່ໃຊ້ໄດ້ — tbl_main_menu._uuid; null = ທຸກເມນູ */

@@ -10,7 +10,7 @@ import { isNotReady, type Balance, type ChartAccount } from './gl/glApi';
 import { budgetName, percentOf, percentText, planToDate, statusOf, type BudgetData } from './budget/budgetApi';
 import { useAccountMenusLoaded, type AccountMenu } from './accountMenus';
 import type { ShortcutId } from './DesktopShared';
-import { requestEmployeesTab, type HrPending } from '../hr/hrPending';
+import { requestEmployeesTab, requestOvertimeView, type HrPending } from '../hr/hrPending';
 import { requestRailKey } from './windowMemory';
 import { ADVANCE_PAY_PAGE, SALARY_PAY_PAGE, useAccountingPending } from './accountingPending';
 import { BORROWED, type Loan } from './loans/loanApi';
@@ -705,8 +705,15 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
     if (!count || !hrAccess[target]) return;
     todos.push({ key, tone: 'warn', icon, title: t(title), sub: t(sub), amount: `${count}`, target, before });
   };
-  hrTodo('hr-leave', hr?.leave, 'fa-plane-departure', 'attLeaveRequests', 'attendance');
-  hrTodo('hr-correction', hr?.correction, 'fa-fingerprint', 'attCorrections', 'attendance');
+  hrTodo('hr-leave', hr?.leave, 'fa-plane-departure', 'attLeaveRequests', 'attendance', 'glanceHrWaiting', () => requestRailKey('attendance', 'leaves'));
+  hrTodo('hr-correction', hr?.correction, 'fa-fingerprint', 'attCorrections', 'attendance', 'glanceHrWaiting', () => requestRailKey('attendance', 'corrections'));
+  hrTodo('hr-ot-request', hr?.ot_request, 'fa-hand-holding-hand', 'otrMenu', 'attendance', 'glanceHrWaiting', () => requestRailKey('attendance', 'otRequests'));
+  hrTodo('hr-swap', hr?.swap, 'fa-people-arrows', 'swpMenu', 'attendance', 'glanceHrWaiting', () => requestRailKey('attendance', 'swaps'));
+  // ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT — ເປີດໜ້າ OT ທີ່ແຖບ "ມາວຽກວັນພັກ" (ບັນທຶກ OT / ບໍ່ແມ່ນ OT)
+  hrTodo('hr-offday-ot', hr?.offday_ot, 'fa-mug-hot', 'otOffdayTitle', 'attendance', 'otOffdaySub', () => {
+    requestRailKey('attendance', 'overtime');
+    requestOvertimeView('offday');
+  });
   hrTodo('hr-advance', hr?.advance, 'fa-hand-holding-dollar', 'advMenu', 'payroll');
   hrTodo('hr-movement', hr?.movement, 'fa-right-left', 'mvPendingTitle', 'movements');
   hrTodo('hr-resign', hr?.resign, 'fa-door-open', 'rsPendingTitle', 'resignations');

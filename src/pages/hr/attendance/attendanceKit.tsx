@@ -4,9 +4,16 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { cycleText, isCalendarCycle } from '../payroll/payrollApi';
 import {
-  ATT_MODES, DAY_STATES, HALF_LABELS, minutesText, partName, toPeriod, weekdayKey,
+  ATT_MODES, DAY_STATES, HALF_LABELS, OT_KINDS, minutesText, partName, toPeriod, weekdayKey,
   type AttendanceRecord, type DayBlock, type DayInfo, type DayPart, type DayPlanRef, type DayState, type HalfRef, type MonthStats,
 } from './attendanceApi';
+
+/** ປ້າຍປະເພດ OT (ມື້ເຮັດວຽກ / ກາງຄືນ / ວັນພັກ / ວັນພັກກາງຄືນ) */
+export const KindPill = ({ kind }: { kind: number }) => {
+  const t = useT();
+  const meta = OT_KINDS[kind] ?? OT_KINDS[1];
+  return <span className={`ot-pill ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}</span>;
+};
 
 /** ປ້າຍສະຖານະຂອງມື້ (ສີຕາມ .att-state.is-{state}) */
 export const StatePill = ({ state }: { state: DayState }) => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DatePicker, Loader } from 'rsuite';
 import moment from 'moment';
-import { deleteApi } from '../../../utils/configApi';
+import { deleteApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { exportExcel } from '../../../utils/exportHelpers';
@@ -9,20 +9,16 @@ import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { useCanSeeSalary } from '../../account/accountMenus';
 import { fullName } from '../hrApi';
+import { refreshHrPending, useRequestedOvertimeView } from '../hrPending';
 import { HrAvatar } from '../hrKit';
 import { SearchBox } from '../../account/setting/settingKit';
 import { payAmount, payMoney, totalByCurrency, usePayrollCurrentPeriod, usePayCurrency } from '../payroll/payrollApi';
 import {
-  OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_TYPES, dayLabel, hoursText, periodLabel, toPeriod, usePostData, weekdayKey, type Overtime, type OvertimeData,
+  OT_KINDS, OT_PAY_HOURLY, OT_PAY_LUMP, OT_PAY_TYPES, dayLabel, hoursText, periodLabel, toPeriod, useGetData, usePostData, weekdayKey, type Overtime, type OvertimeData,
 } from './attendanceApi';
-import OvertimeForm from './OvertimeForm';
-import { CycleChip } from './attendanceKit';
-
-const KindPill = ({ kind }: { kind: number }) => {
-  const t = useT();
-  const meta = OT_KINDS[kind] ?? OT_KINDS[1];
-  return <span className={`ot-pill ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /> {t(meta.label)}</span>;
-};
+import OvertimeForm, { type OvertimePreset } from './OvertimeForm';
+import type { OffdayWork } from './requestKit';
+import { CycleChip, KindPill } from './attendanceKit';
 
 /** ວິທີຈ່າຍ + ເງິນ: ຕາມອັດຕາ "150%" / ຕໍ່ຊົ່ວໂມງ "50,000/ຊມ → 175,000" / ເໝົາ "200,000" */
 const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
@@ -43,6 +39,64 @@ const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
 };
 
 /**
+ * ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT (45 ມື້ຫຼ້າສຸດ, ຮອບທີ່ຍັງບໍ່ຈ່າຍ) — ບັນທຶກ OT = ເປີດຟອມ OT ທີ່ໃສ່ຂໍ້ມູນຈາກສະແກນໃຫ້ແລ້ວ;
+ * ບໍ່ແມ່ນ OT (ຊົດເຊີຍດ້ວຍມື້ພັກ, ມາເອງ …) = ອອກຈາກລາຍການ. ພະນັກງານແຈ້ງ OT ຂອງມື້ນີ້ເອງໃນ app ກໍໄດ້
+ */
+const OffdayList = ({ rows, onRecord, onSkip }: { rows: OffdayWork[]; onRecord: (row: OffdayWork) => void; onSkip: (row: OffdayWork) => void }) => {
+  const t = useT();
+  if (!rows.length) return <div className="acc-class-empty"><i className="fa-solid fa-mug-hot" /><p>{t('otOffdayEmpty')}</p></div>;
+  return (
+    <div className="acc-gl-group">
+      <div className="acc-rp-scroll">
+        <table className="acc-gl-table hr-table att-table ot-offday-table">
+          <thead>
+            <tr>
+              <th>{t('hrEmployee')}</th>
+              <th>{t('date')}</th>
+              <th>{t('otOffdayScan')}</th>
+              <th>{t('otKind')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.employee_id}|${r.work_date}`}>
+                <td>
+                  <span className="hr-person">
+                    <HrAvatar url={r.employee?.profile_url} name={r.employee?.first_name} />
+                    <span>
+                      <b>{fullName(r.employee) || '—'}</b>
+                      <small className="acc-gl-ref">{r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}</small>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <b>{dayLabel(r.work_date)}</b>
+                  <small className="acc-gl-ref d-block">{t(weekdayKey(r.work_date))} · {r.holiday ?? t('otDayOff')}</small>
+                </td>
+                <td className="ot-time">
+                  <b>{r.check_in ?? '—'} – {r.check_out ?? '—'}</b>
+                  <small>{r.hours ? hoursText(r.hours, t) : t('otOffdayNoOut')}</small>
+                </td>
+                <td><KindPill kind={r.kind} /></td>
+                <td className="lv-actions">
+                  <button type="button" className="lv-act is-approve" disabled={!canCreate} onClick={() => onRecord(r)}>
+                    <i className="fa-solid fa-plus" /> {t('otOffdayRecord')}
+                  </button>
+                  <button type="button" className="lv-act is-reject" disabled={!canEdit} title={t('otOffdaySkip')} onClick={() => onSkip(r)}>
+                    <i className="fa-solid fa-ban" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+/**
  * ການເຮັດວຽກລ່ວງເວລາ (OT) ລາຍເດືອນ — ລາຍວັນ (ມື້ໃດ ໃຜເຮັດ OT ເວລາໃດ) ແລະ ສະຫຼຸບລາຍຄົນ (ຊົ່ວໂມງຕາມປະເພດ + ຄ່າ OT ໂດຍປະມານ).
  * ເງິນເດືອນຂອງເດືອນລວມ OT ໃຫ້ອັດຕະໂນມັດ (ໃບຮ່າງ ກົດຄິດໄລ່ໃໝ່); ເດືອນທີ່ຈ່າຍເງິນເດືອນແລ້ວ ແກ້ບໍ່ໄດ້
  */
@@ -55,10 +109,50 @@ const OvertimePage = () => {
   const current = usePayrollCurrentPeriod();
   const [picked, setPeriod] = useState<string | null>(null);
   const period = picked ?? current;
-  const [view, setView] = useState<'daily' | 'summary'>('daily');
+  const [view, setView] = useState<'daily' | 'summary' | 'offday'>('daily');
   const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<Overtime | 'new' | null>(null);
-  const { data, loading, reload } = usePostData<OvertimeData>('/overtime/fetch', { period });
+  /** ບັນທຶກ OT ຈາກ "ມາວຽກວັນພັກ" — ຟອມເປີດເມື່ອເດືອນຂອງມື້ນັ້ນໂຫຼດແລ້ວ */
+  const [preset, setPreset] = useState<(OvertimePreset & { period?: string }) | null>(null);
+  const { data, loading, reload: reloadMonth } = usePostData<OvertimeData>('/overtime/fetch', { period });
+  // ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT — ຕ້ອງມີສິດແກ້ໄຂ (ຄືກັບ API)
+  const offday = useGetData<{ from: string; to: string; data: OffdayWork[] }>('/overtime/offday', canEdit ? {} : null);
+  const reload = () => {
+    reloadMonth();
+    offday.reload();
+  };
+  useRequestedOvertimeView(setView);
+  const offdayRows = (offday.data?.data ?? []).filter((r) => !keyword.trim() || `${r.employee?.emp_code ?? ''} ${fullName(r.employee)}`.toLowerCase().includes(keyword.trim().toLowerCase()));
+
+  const recordOffday = (row: OffdayWork) => {
+    setPreset({
+      employee_id: row.employee_id,
+      work_date: row.work_date,
+      start_time: row.check_in,
+      end_time: row.check_out && row.check_out !== row.check_in ? row.check_out : null,
+      kind: row.kind,
+      note: `${t('otOffdayNoteText')}${row.check_in ? ` (${t('otOffdayScan')} ${row.check_in}–${row.check_out ?? '…'})` : ''}`,
+      period: row.period,
+    });
+    if (row.period && row.period !== period) setPeriod(row.period);
+    setEditing('new');
+  };
+  const skipOffday = (row: OffdayWork) =>
+    Notific.confirm(`${t('otOffdaySkipConfirm')} ${fullName(row.employee)} (${dayLabel(row.work_date)})`, async () => {
+      try {
+        const res = await putApi('/overtime/offday/skip', { employee_id: row.employee_id, work_date: row.work_date });
+        Notific.success(res.data?.message ?? 'saveSuccessDone');
+        offday.reload();
+        refreshHrPending();
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+  const closeForm = () => {
+    setEditing(null);
+    setPreset(null);
+  };
+  const formReady = !!data && (!preset?.period || data.period === preset.period);
 
   const q = keyword.trim().toLowerCase();
   const match = (e: Overtime['employee']) => !q || `${e?.emp_code ?? ''} ${fullName(e)}`.toLowerCase().includes(q);
@@ -169,10 +263,22 @@ const OvertimePage = () => {
                   {t(label)} <em>{count}</em>
                 </button>
               ))}
+              {canEdit && (
+                <button type="button" role="tab" aria-selected={view === 'offday'} className={`${view === 'offday' ? 'is-active' : ''}${offday.data?.data.length ? ' has-alert' : ''}`}
+                  onClick={() => setView('offday')}
+                >
+                  <i className="fa-solid fa-mug-hot" /> {t('otOffdayTab')} <em>{offday.data?.data.length ?? 0}</em>
+                </button>
+              )}
             </div>
           </div>
 
-          {!rows.length ? (
+          {view === 'offday' ? (
+            <>
+              <p className="acc-bg-note is-warn"><i className="fa-solid fa-mug-hot" /> {t('otOffdayHint')}</p>
+              <OffdayList rows={offdayRows} onRecord={recordOffday} onSkip={skipOffday} />
+            </>
+          ) : !rows.length ? (
             <div className="acc-class-empty"><i className="fa-solid fa-business-time" /><p>{t('otEmpty')}</p></div>
           ) : view === 'daily' ? (
             <div className="ot-days">
@@ -275,8 +381,13 @@ const OvertimePage = () => {
         </div>
       )}
 
-      {editing && data && (
-        <OvertimeForm data={data} record={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={reload} />
+      {editing && data && formReady && (
+        <OvertimeForm data={data} record={editing === 'new' ? null : editing} preset={editing === 'new' ? preset : null} onClose={closeForm}
+          onSaved={() => {
+            reload();
+            if (preset) refreshHrPending();
+          }}
+        />
       )}
     </div>
   );

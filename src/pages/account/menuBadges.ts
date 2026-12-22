@@ -4,7 +4,7 @@ import { useAccountingPending } from './accountingPending';
 import type { ShortcutId } from './DesktopShared';
 
 /**
- * ຕົວເລກສີແດງຂອງເມນູ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ;
+ * ຕົວເລກສີແດງຂອງເມນູ = ຄຳຮ້ອງທີ່ລໍຖ້າ HR (ການເຂົ້າ-ອອກວຽກ: ລາພັກ + ລືມສະແກນ + OT + ແລກກະ; ເງິນເດືອນ: ເບີກເງິນລໍຖ້າອະນຸມັດ;
  * ການເຄື່ອນໄຫວ). ໂຫຼດຢູ່ <AccountShell> ບ່ອນດຽວ — ໄອຄອນເທິງ desktop ແລະ ປຸ່ມກຸ່ມທີ່ປິດໄວ້ໃນ taskbar ໃຊ້ຮ່ວມກັນ.
  * ບັນທຶກບັນຊີປະຈຳວັນ = ເງິນເດືອນ / ເງິນເບີກ ທີ່ HR ສົ່ງມາ ລໍຖ້າບັນຊີ.
  * ໃບສະເໜີລາຄາ = ໃບຂອງຂ້ອຍທີ່ຮອດ / ກາຍມື້ນັດຕິດຕາມ (crm = ບັນຊີນີ້ມີເມນູນັ້ນ).
@@ -18,7 +18,8 @@ export const useMenuBadges = (crm = false) => {
     if (id === 'journal') return accounting;
     if (id === 'crmQuotes') return crmDue;
     if (!pending) return 0;
-    if (id === 'attendance') return pending.leave + pending.correction;
+    // ການເຂົ້າ-ອອກວຽກ = ລາພັກ + ລືມສະແກນ + ຄຳຂໍ OT + ແລກກະ (ມາວຽກວັນພັກບໍ່ມີ OT ຢູ່ "ຕ້ອງຕິດຕາມ")
+    if (id === 'attendance') return pending.leave + pending.correction + (pending.ot_request ?? 0) + (pending.swap ?? 0);
     // ເງິນເດືອນ = ເບີກເງິນລໍຖ້າ HR ອະນຸມັດ (ການຈ່າຍເປັນວຽກຂອງບັນຊີ)
     if (id === 'payroll') return pending.advance;
     if (id === 'movements') return pending.movement ?? 0;
