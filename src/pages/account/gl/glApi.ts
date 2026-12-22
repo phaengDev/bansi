@@ -146,6 +146,12 @@ export const ROLES = [
   { key: 'INTEREST_RECEIVABLE', label: 'glRoleInterestReceivable', hint: 'glRoleInterestReceivableHint', groups: [1] },
   { key: 'LOAN_FEE_EXPENSE', label: 'glRoleLoanFeeExpense', hint: 'glRoleLoanFeeExpenseHint', groups: [5] },
   { key: 'LOAN_FEE_INCOME', label: 'glRoleLoanFeeIncome', hint: 'glRoleLoanFeeIncomeHint', groups: [4] },
+  // ລະບົບສິນເຊື່ອ
+  { key: 'CREDIT_FEE_INCOME', label: 'glRoleCreditFeeIncome', hint: 'glRoleCreditFeeIncomeHint', groups: [4] },
+  { key: 'CREDIT_PENALTY_INCOME', label: 'glRoleCreditPenaltyIncome', hint: 'glRoleCreditPenaltyIncomeHint', groups: [4] },
+  { key: 'LOAN_RECOVERY_INCOME', label: 'glRoleLoanRecoveryIncome', hint: 'glRoleLoanRecoveryIncomeHint', groups: [4] },
+  { key: 'LOAN_PROVISION_EXPENSE', label: 'glRoleLoanProvisionExpense', hint: 'glRoleLoanProvisionExpenseHint', groups: [5] },
+  { key: 'LOAN_ALLOWANCE', label: 'glRoleLoanAllowance', hint: 'glRoleLoanAllowanceHint', groups: [1] },
 ] as const;
 export const roleLabelOf = (key: string) => ROLES.find((r) => r.key === key)?.label ?? key;
 
