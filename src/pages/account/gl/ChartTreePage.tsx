@@ -8,16 +8,19 @@ import { useLangField, useT } from '../../../context/LanguageContext';
 import { ListState, SettingToolbar } from '../setting/settingKit';
 import { useStatusToggle } from '../setting/settingApi';
 import {
-  CREDIT, GROUPS, buildTree, flatten, money, naturalOf, roleLabelOf, rollup, typeLabelOf,
+  CREDIT, GROUPS, buildTree, flatten, groupOf, money, naturalOf, roleLabelOf, rollup, typeLabelOf,
   type ChartAccount, type TreeNode,
 } from './glApi';
 import { AccountCode, GlNotReady, useChartAccounts } from './glKit';
 import ChartAccountForm from './ChartAccountForm';
 import AccountLedgerModal from './AccountLedgerModal';
+import StandardChartModal from './StandardChartModal';
 
 /**
- * ຜັງບັນຊີ — 5 ກຸ່ມ (ຊັບສິນ, ໜີ້ສິນ, ທຶນ, ລາຍຮັບ, ລາຍຈ່າຍ) ເປັນຕົ້ນໄມ້: ບັນຊີຫົວພັບ/ກາງໄດ້ ແລະ ລວມຍອດລູກ.
- * ຍອດ = ສະສົມທັງໝົດຕາມຝັ່ງປົກກະຕິຂອງບັນຊີ; ກົດບັນຊີລົງລາຍການ = ເປີດປຶ້ມບັນຊີໃຫຍ່ຂອງບັນຊີນັ້ນ
+ * ຜັງບັນຊີເປັນຕົ້ນໄມ້ ຕາມປື້ນບັນຊີ — 1 ບັດ ຕໍ່ 1 ບັນຊີຊັ້ນເທິງສຸດ (ຜັງມາດຕະຖານ = 7 ໝວດ 1–7; ຜັງເກົ່າ = 1000…5000).
+ * ກຸ່ມ 5 ປະເພດ (ສີຂອງລະຫັດ) ເກັບແຍກຈາກລະຫັດ; ໝວດ 5 ປົນກຸ່ມກັນ ຈຶ່ງບໍ່ສະແດງຍອດລວມຂອງໝວດ.
+ * ປຸ່ມກຸ່ມ = ກັ່ນບັນຊີຕາມກຸ່ມ (ພ້ອມບັນຊີແມ່ທັງສາຍ). ຍອດ = ສະສົມທັງໝົດຕາມຝັ່ງປົກກະຕິຂອງບັນຊີ;
+ * ກົດບັນຊີລົງລາຍການ = ເປີດປຶ້ມບັນຊີໃຫຍ່ຂອງບັນຊີນັ້ນ
  */
 const ChartTreePage = () => {
   const t = useT();
@@ -30,24 +33,31 @@ const ChartTreePage = () => {
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [editing, setEditing] = useState<{ data: ChartAccount | null; parentId?: number | null } | null>(null);
   const [ledger, setLedger] = useState<ChartAccount | null>(null);
+  const [standardOpen, setStandardOpen] = useState(false);
 
   const roots = useMemo(() => buildTree(rows), [rows]);
   const totals = useMemo(() => rollup(roots, (a) => (Number(a.debit) || 0) - (Number(a.credit) || 0)), [roots]);
   const all = useMemo(() => flatten(roots), [roots]);
   const byId = useMemo(() => new Map(rows.map((r) => [r._uuid, r])), [rows]);
+  // ບັດຂອງແຕ່ລະບັນຊີຊັ້ນເທິງ: ບັນຊີທັງສາຍ + ປົນກຸ່ມ (ໝວດ 5) ຫຼື ບໍ່
+  const sections = useMemo(() => roots.map((root) => {
+    const list = flatten([root]);
+    return { root, list, mixed: list.some((n) => Number(n.account_group) !== Number(root.account_group)) };
+  }), [roots]);
 
-  // ຄົ້ນຫາ: ສະແດງບັນຊີທີ່ກົງ + ບັນຊີແມ່ທັງສາຍ (ບໍ່ສົນການພັບ)
+  // ຄົ້ນຫາ / ກັ່ນກຸ່ມ: ສະແດງບັນຊີທີ່ກົງ + ບັນຊີແມ່ທັງສາຍ (ບໍ່ສົນການພັບ)
   const q = keyword.trim().toLowerCase();
   const visible = useMemo(() => {
-    if (!q) return null;
+    if (!q && !groupFilter) return null;
     const show = new Set<number>();
     rows.forEach((r) => {
+      if (groupFilter && Number(r.account_group) !== groupFilter) return;
       const text = `${r.account_code} ${r.name_la} ${r.name_en ?? ''} ${r.name_cn ?? ''}`.toLowerCase();
-      if (!text.includes(q)) return;
+      if (q && !text.includes(q)) return;
       for (let a: ChartAccount | undefined = r; a; a = a.parent_id ? byId.get(a.parent_id) : undefined) show.add(a._uuid);
     });
     return show;
-  }, [q, rows, byId]);
+  }, [q, groupFilter, rows, byId]);
 
   const isHidden = (node: TreeNode) => {
     if (visible) return !visible.has(node._uuid);
@@ -92,7 +102,6 @@ const ChartTreePage = () => {
   if (notReady) return <GlNotReady />;
 
   const postable = rows.filter((r) => Number(r.is_postable) === 1).length;
-  const groups = GROUPS.filter((g) => !groupFilter || g.value === groupFilter);
 
   return (
     <div className="acs-page acc-gl">
@@ -121,25 +130,32 @@ const ChartTreePage = () => {
             </button>
           ))}
         </div>
+        <button type="button" className="acc-rp-btn" onClick={() => setStandardOpen(true)} disabled={!canCreate}>
+          <i className="fa-solid fa-book" /> {t('glStandardChart')}
+        </button>
         <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!rows.length}>
           <i className="fa-solid fa-file-excel" /> Excel
         </button>
       </SettingToolbar>
 
       <ListState loading={loading && !rows.length} empty={!rows.length} icon="fa-sitemap">
-        {groups.map((g) => {
-          const nodes = all.filter((n) => n.account_group === g.value && !isHidden(n));
-          if (visible && !nodes.length) return null;
-          const groupTotal = roots.filter((r) => r.account_group === g.value).reduce((n, r) => n + (totals.get(r._uuid) ?? 0), 0);
+        {sections.map(({ root, list, mixed }) => {
+          const nodes = list.filter((n) => !isHidden(n));
+          if (!nodes.length) return null;
+          const g = groupOf(root.account_group);
+          const rootSide = Number(root.normal_side) === CREDIT ? 'glSideCredit' : 'glSideDebit';
           return (
-            <section key={g.value} className={`acc-gl-group acc-tone ${g.tone}`}>
+            <section key={root._uuid} className={`acc-gl-group acc-tone ${mixed ? 'is-slate' : g.tone}`}>
               <header>
-                <span className="acc-gl-group-icon"><i className={`fa-solid ${g.icon}`} /></span>
+                <span className="acc-gl-group-icon"><i className={`fa-solid ${mixed ? 'fa-shuffle' : g.icon}`} /></span>
                 <span className="acc-gl-group-title">
-                  <b>{g.value} · {t(g.label)}</b>
-                  <small>{t(g.side === CREDIT ? 'glSideCredit' : 'glSideDebit')} · {nodes.length} {t('glAccounts')}</small>
+                  {/* ໝວດໃນປື້ນບັນຊີ = ເລກດຽວ (1–7); ບັນຊີຊັ້ນເທິງອື່ນ (ເຊັ່ນ ຜັງເກົ່າ 1000) ສະແດງແຕ່ລະຫັດ */}
+                  <b>{root.account_code.length === 1 && `${t('glClass')} `}{root.account_code} · {lf(root, 'name')}</b>
+                  <small>
+                    {mixed ? t('glMixedGroups') : `${t(g.label)} · ${t(rootSide)}`} · {list.length} {t('glAccounts')}
+                  </small>
                 </span>
-                <span className="acc-gl-group-total">{money(naturalOf(g.side, groupTotal))}</span>
+                {!mixed && <span className="acc-gl-group-total">{money(naturalOf(root.normal_side, totals.get(root._uuid) ?? 0))}</span>}
               </header>
               <div className="acc-rp-scroll">
                 <table className="acc-gl-tree">
@@ -219,6 +235,7 @@ const ChartTreePage = () => {
         />
       )}
       {ledger && <AccountLedgerModal account={ledger} onClose={() => setLedger(null)} />}
+      {standardOpen && <StandardChartModal onClose={() => setStandardOpen(false)} onDone={reload} />}
     </div>
   );
 };

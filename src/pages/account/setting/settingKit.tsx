@@ -282,7 +282,7 @@ export const MetaChip = ({ icon, children, tone }: { icon?: string; children: Re
  * ກອບຟອມ popup ມາດຕະຖານ — ຫົວ (ໄອຄອນ + ຫົວຂໍ້ + ຄຳແນະນຳ), ເນື້ອໃນ, ທ້າຍ (ຍົກເລີກ / ບັນທຶກ).
  * ເນື້ອໃນແບ່ງກຸ່ມດ້ວຍ <FormSection> ທີ່ເປັນຕາລາງ 2 ຖັນ
  */
-export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly }: {
+export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly, noFields }: {
   title: string;
   hint?: string;
   icon: string;
@@ -303,6 +303,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   keyboard?: boolean;
   /** ກ່ອງສະແດງຜົນ (ບັນທຶກແລ້ວ) — ມີແຕ່ປຸ່ມ submit (ເຊັ່ນ "ປິດ"), ບໍ່ມີ "ຍົກເລີກ" ແລະ ໝາຍເຫດ * */
   resultOnly?: boolean;
+  /** ກ່ອງທີ່ບໍ່ມີຊ່ອງປ້ອນ (ເຊັ່ນ ສະແດງແຜນກ່ອນນຳເຂົ້າ) — ບໍ່ສະແດງໝາຍເຫດ * */
+  noFields?: boolean;
 }) => {
   const t = useT();
   return (
@@ -322,7 +324,7 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
       <Modal.Footer>
         {resultOnly ? <span className="acc-book-footnote" /> : (
           <>
-            <span className="acc-book-footnote"><span className="text-danger">*</span> {t('requiredFieldsNote')}</span>
+            <span className="acc-book-footnote">{!noFields && <><span className="text-danger">*</span> {t('requiredFieldsNote')}</>}</span>
             <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{closeLabel ?? t('cancel')}</Button>
           </>
         )}

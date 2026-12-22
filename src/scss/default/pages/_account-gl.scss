@@ -86,6 +86,8 @@
   margin: -4px 0 0;
   color: #7b8a97;
   font-size: 12px;
+
+  &.is-error { color: #c4343a; font-weight: 600; }
 }
 
 .acc-gl-group-note {
@@ -1326,4 +1328,126 @@
 @media (max-width: 767.98px) {
   .acc-gl-book { grid-template-columns: 1fr; }
   .acc-gl-book-list { position: static; max-height: 300px; }
+}
+
+// ---- ນຳເຂົ້າຜັງບັນຊີມາດຕະຖານລາວ (StandardChartModal) ----
+.acc-gl-std {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  > section {
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #e3eaf0;
+    border-radius: 12px;
+
+    > header {
+      margin-bottom: 8px;
+      color: #1b3e5e;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    &.is-bad {
+      background: #fdf3f3;
+      border-color: #f3d2d2;
+
+      > header { color: #c4343a; }
+    }
+  }
+}
+
+.acc-gl-std-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    background: #f6f8fa;
+    border-radius: 12px;
+  }
+
+  b { color: #1b3e5e; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  small { color: #5b6f80; font-size: 11.5px; }
+
+  .is-new { background: #e8f6f1; }
+  .is-new b { color: #08735f; }
+  .is-muted b { color: #7b8a97; }
+}
+
+.acc-gl-std-ok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  color: #08735f;
+  background: #e8f6f1;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.acc-gl-std-classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+
+  span {
+    padding: 4px 10px;
+    color: #33495c;
+    background: #f1f5f9;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+
+  b { color: #1b3e5e; }
+  em { margin-left: 4px; color: #08735f; font-style: normal; font-weight: 800; }
+}
+
+.acc-gl-std-list {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 12.5px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    color: #33495c;
+    border-bottom: 1px dashed #edf1f5;
+
+    &:last-child { border-bottom: 0; }
+    &.is-header { font-weight: 700; }
+  }
+
+  .acc-gl-code { margin-right: 0; }
+}
+
+.acc-gl-std-code {
+  min-width: 52px;
+  color: #1b3e5e;
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-gl-std-move {
+  margin-left: auto;
+  color: #5b6f80;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  i { margin: 0 4px; font-size: 10px; }
+}
+
+@media (max-width: 640px) {
+  .acc-gl-std-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

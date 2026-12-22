@@ -8,27 +8,31 @@ import { putApi, postApi } from '../../../utils/configApi';
 import { useLangField, useT } from '../../../context/LanguageContext';
 import { ChoiceTiles, FormSection, PickerField, SettingModal } from '../setting/settingKit';
 import { runSave } from '../setting/settingApi';
-import { ACCOUNT_TYPES, CREDIT, DEBIT, groupOf, type ChartAccount } from './glApi';
+import { ACCOUNT_TYPES, CLASS_GROUP, CREDIT, DEBIT, GROUPS, MIXED_CLASS, groupOf, type ChartAccount } from './glApi';
 import { accountOptionLabel } from './glKit';
 
 /**
- * ລະຫັດແນະນຳໃຕ້ບັນຊີແມ່ — ມີລູກແລ້ວ = ລະຫັດລູກໃຫຍ່ສຸດ + 1 (ທີ່ຍັງວ່າງ);
- * ຍັງບໍ່ມີ = ແທນເລກ 0 ທຳອິດທາງທ້າຍຂອງລະຫັດແມ່ດ້ວຍ 1 (1100 → 1110, 5000 → 5100)
+ * ລະຫັດແນະນຳໃຕ້ບັນຊີແມ່:
+ * - ຜັງມາດຕະຖານ (ລະຫັດແມ່ + 1 ຕົວເລກ: 10 → 101, 420 → 4201) — ເລກວ່າງທຳອິດ 1…9 ແລ້ວ 0
+ * - ຜັງເກົ່າ (ລະຫັດ 4 ຕົວຂຶ້ນໄປ ລົງທ້າຍ 0): ມີລູກແລ້ວ = ລູກໃຫຍ່ສຸດ + 1; ຍັງບໍ່ມີ = ແທນ 0 ທຳອິດທາງທ້າຍດ້ວຍ 1 (1100 → 1110)
  */
 const suggestCode = (parent: ChartAccount | undefined, accounts: ChartAccount[]) => {
   if (!parent) return '';
   const taken = new Set(accounts.map((a) => a.account_code));
+  const code = parent.account_code;
+  if (!/^\d{4,}$/.test(code) || !code.endsWith('0')) {
+    for (const digit of '1234567890') if (!taken.has(`${code}${digit}`)) return `${code}${digit}`;
+    for (let n = 10; n < 100; n++) if (!taken.has(`${code}${n}`)) return `${code}${n}`;
+    return code;
+  }
   const siblings = accounts
     .filter((a) => a.parent_id === parent._uuid && /^\d+$/.test(a.account_code))
     .map((a) => Number(a.account_code));
   let next: number;
   if (siblings.length) next = Math.max(...siblings) + 1;
   else {
-    const code = parent.account_code;
     const trimmed = code.replace(/0+$/, '');
-    next = /^\d+$/.test(code) && trimmed.length < code.length
-      ? Number(`${trimmed}1${'0'.repeat(code.length - trimmed.length - 1)}`)
-      : Number(`${code}1`);
+    next = Number(`${trimmed}1${'0'.repeat(code.length - trimmed.length - 1)}`);
   }
   while (taken.has(String(next))) next += 1;
   return String(next);
@@ -60,8 +64,14 @@ const ChartAccountForm = ({ data, parentId, accounts, onClose, onSaved }: {
     currency_id: data?.currency_id ?? null,
     description: data?.description ?? '',
   });
-  const codeGroup = Number(String(inputs.account_code ?? '').trim()[0]);
-  const group = codeGroup >= 1 && codeGroup <= 5 ? codeGroup : 0;
+  // ກຸ່ມ (5 ປະເພດ) ເກັບແຍກຈາກລະຫັດ — ເລືອກເອງ, ຍັງບໍ່ເລືອກ = ກຸ່ມຂອງບັນຊີແມ່ → ກຸ່ມຕາມໝວດຂອງລະຫັດ (ໝວດ 5 ຕ້ອງເລືອກ)
+  const parentRow = headers.find((h) => h._uuid === inputs.parent_id);
+  const code = String(inputs.account_code ?? '').trim();
+  const [groupPick, setGroupPick] = useState<number | null>(data ? Number(data.account_group) : null);
+  const group = groupPick ?? (parentRow ? Number(parentRow.account_group) : CLASS_GROUP[code[0]] ?? 0);
+  // ມີລາຍການ / ຖືກຜູກ / ບັນຊີລະບົບ = ປ່ຽນກຸ່ມບໍ່ໄດ້ (backend ກວດຊ້ຳ)
+  const groupLocked = !!data && (isSystem || !!data.lines || !!data.roles?.length);
+  const [groupError, setGroupError] = useState(false);
   // ເພີ່ມບັນຊີລູກ → ເອົາໝວດຍ່ອຍຂອງບັນຊີແມ່ເປັນຄ່າເລີ່ມຕົ້ນ
   const [type, setType] = useState<string>(data?.account_type ?? headers.find((h) => h._uuid === initialParent)?.account_type ?? '');
   const [side, setSide] = useState<number | null>(data?.normal_side ?? null);
@@ -93,13 +103,27 @@ const ChartAccountForm = ({ data, parentId, accounts, onClose, onSaved }: {
       account_code: data ? prev.account_code : suggestCode(parent, accounts) || prev.account_code,
     }));
     if (parent) setType(parent.account_type);
+    // ບັນຊີໃໝ່ → ກຸ່ມຕາມບັນຊີແມ່ໃໝ່ (ຍົກເວັ້ນໝວດ 5 ທີ່ປົນກຸ່ມ — ເກັບທີ່ເລືອກໄວ້)
+    if (!data && !String(parent?.account_code ?? '').startsWith(MIXED_CLASS)) {
+      setGroupPick(null);
+      setSide(null);
+    }
+  };
+
+  const changeGroup = (value: number) => {
+    setGroupPick(value);
+    setGroupError(false);
+    if (!data) setSide(null);
   };
 
   const submit = async () => {
-    if (!formRef.current?.check()) return;
+    const valid = formRef.current?.check();
+    setGroupError(!group);
+    if (!valid || !group) return;
     const payload = {
       ...inputs,
       account_code: String(inputs.account_code).trim(),
+      account_group: group,
       account_type: typeValue,
       normal_side: sideValue,
       is_postable: postable,
@@ -133,7 +157,7 @@ const ChartAccountForm = ({ data, parentId, accounts, onClose, onSaved }: {
 
         <FormSection title={t('acsNames')}>
           <div className="is-wide acs-code-name">
-            <InputField name="account_code" label={t('glAccountCode')} placeholder="1110" disabled={isSystem} />
+            <InputField name="account_code" label={t('glAccountCode')} placeholder="1011" disabled={isSystem} />
             <InputField name="name_la" label={t('glNameLa')} />
           </div>
           <p className="acc-gl-hint is-wide"><i className="fa-solid fa-circle-info" /> {t('glCodeRule')}</p>
@@ -141,25 +165,34 @@ const ChartAccountForm = ({ data, parentId, accounts, onClose, onSaved }: {
           <InputField name="name_cn" label={t('glNameCn')} required={false} />
         </FormSection>
 
-        {group > 0 && (
-          <FormSection title={t('glAccountNature')}>
+        <FormSection title={t('glAccountNature')}>
+          <div className="is-wide">
+            <ChoiceTiles label={t('glGroup')} value={group || -1} onChange={changeGroup} disabled={groupLocked}
+              options={GROUPS.map((g) => ({ value: g.value, label: t(g.label), icon: g.icon }))}
+            />
+            <p className={`acc-gl-hint${groupError ? ' is-error' : ''}`}>
+              <i className={`fa-solid ${groupError ? 'fa-triangle-exclamation' : 'fa-circle-info'}`} />{' '}
+              {t(groupError ? 'glGroupRequired' : groupLocked ? 'glGroupLocked' : code.startsWith(MIXED_CLASS) ? 'glGroupMixedHint' : 'glGroupHint')}
+            </p>
+          </div>
+          {group > 0 && (
             <ChoiceTiles className="is-wide" label={t('glAccountType')} value={typeValue} onChange={setType}
               options={types.map((x) => ({ value: x.value, label: t(x.label) }))}
             />
-            <ChoiceTiles label={t('glAccountKind')} value={postable} onChange={setPostable} disabled={isSystem}
-              options={[
-                { value: 1, label: t('glPostable'), icon: 'fa-pen-to-square', hint: t('glPostableHint') },
-                { value: 0, label: t('glHeader'), icon: 'fa-folder-tree', hint: t('glHeaderHint') },
-              ]}
-            />
-            <ChoiceTiles label={t('glNormalSide')} value={sideValue} onChange={setSide}
-              options={[
-                { value: DEBIT, label: t('glSideDebit'), hint: 'Dr' },
-                { value: CREDIT, label: t('glSideCredit'), hint: 'Cr' },
-              ]}
-            />
-          </FormSection>
-        )}
+          )}
+          <ChoiceTiles label={t('glAccountKind')} value={postable} onChange={setPostable} disabled={isSystem}
+            options={[
+              { value: 1, label: t('glPostable'), icon: 'fa-pen-to-square', hint: t('glPostableHint') },
+              { value: 0, label: t('glHeader'), icon: 'fa-folder-tree', hint: t('glHeaderHint') },
+            ]}
+          />
+          <ChoiceTiles label={t('glNormalSide')} value={sideValue} onChange={setSide}
+            options={[
+              { value: DEBIT, label: t('glSideDebit'), hint: 'Dr' },
+              { value: CREDIT, label: t('glSideCredit'), hint: 'Cr' },
+            ]}
+          />
+        </FormSection>
 
         <FormSection title={t('acsInfo')}>
           <div className="rs-form-group is-wide">

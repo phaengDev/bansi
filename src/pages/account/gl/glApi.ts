@@ -65,7 +65,14 @@ export type JournalEntry = {
 
 export type Balance = { account_id: number; opening: number; debit: number; credit: number; closing: number };
 
-/** ກຸ່ມຂອງຜັງບັນຊີ — ຕົວເລກທຳອິດຂອງລະຫັດ */
+/**
+ * ໝວດໃນປື້ນບັນຊີ (ເລກທຳອິດຂອງລະຫັດ, ຜັງມາດຕະຖານລາວ 7 ໝວດ) → ກຸ່ມທີ່ແນະນຳ — ຕ້ອງກົງກັບ CLASS_GROUP ຂອງ backend.
+ * ໝວດ 5 (ບັນຊີພົວພັນ, ລໍຖ້າສະສາງ) ປົນກຸ່ມກັນ ຈຶ່ງບໍ່ມີ: ເລືອກເອງ
+ */
+export const CLASS_GROUP: Record<string, number> = { '1': 1, '2': 1, '3': 3, '4': 2, '6': 5, '7': 4 };
+export const MIXED_CLASS = '5';
+
+/** ກຸ່ມ 5 ປະເພດ — ເກັບແຍກຈາກລະຫັດ (account_group), ໃຊ້ຈັດແຖວໃນໃບລາຍງານ */
 export const GROUPS = [
   { value: 1, label: 'glGroupAsset', icon: 'fa-building-columns', tone: 'is-sky', side: DEBIT },
   { value: 2, label: 'glGroupLiability', icon: 'fa-file-invoice-dollar', tone: 'is-coral', side: CREDIT },
