@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
-import { toPeriod, useGetData } from '../hr/attendance/attendanceApi';
+import { toPeriod } from '../hr/attendance/attendanceApi';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
 import type { MyIntent } from './meApi';
 import {
-  AccountIcon, CURRENCY_LABEL, CategoryIcon, MoneyEmpty, moneyText,
+  AccountIcon, CURRENCY_LABEL, CategoryIcon, MoneyEmpty, moneyText, useMoneyData,
   type MoneyCurrency, type MoneyKind, type MoneySummary,
 } from './moneyKit';
 
@@ -50,7 +50,7 @@ const MyMoneyReport = ({ intent, onIntentDone }: { intent: MyIntent | null; onIn
     const start = mode === 'month' ? moment(`${period}-01`) : moment(`${year}-01-01`);
     return { from: start.format('YYYY-MM-DD'), to: start.clone().endOf(mode).format('YYYY-MM-DD'), currency };
   }, [mode, period, year, currency]);
-  const { data, loading } = useGetData<MoneySummary>('/money/me/summary', params);
+  const { data, loading } = useMoneyData<MoneySummary>('/money/me/summary', params);
 
   const groups = useMemo(() => (data ? groupsOf(data.categories, kind) : []), [data, kind]);
   const kindTotal = data ? (kind === 'expense' ? data.totals.expense : data.totals.income) : 0;

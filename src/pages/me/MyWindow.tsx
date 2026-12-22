@@ -23,6 +23,7 @@ import MyNotifications from './MyNotifications';
 import MyMoney from './MyMoney';
 import MyMoneyEntries from './MyMoneyEntries';
 import MyMoneyReport from './MyMoneyReport';
+import MyMoneyAccounts from './MyMoneyAccounts';
 import { canApprove, pendingApprovals, pendingMeetings, unreadNotifications, useMyInbox } from './meInbox';
 import { clearMyPageRequest, hasPage, openMyPage, useMyPageRequest } from './meNav';
 import type { MyIntent, MyOpen } from './meApi';
@@ -102,6 +103,7 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     notifications: () => <MyNotifications onOpen={open} />,
     money: () => <MyMoney onOpen={open} />,
     moneyEntries: () => <MyMoneyEntries intent={intentOf('moneyEntries')} onIntentDone={done} />,
+    moneyAccounts: () => <MyMoneyAccounts onOpen={open} />,
     moneyReport: () => <MyMoneyReport intent={intentOf('moneyReport')} onIntentDone={done} />,
   };
 

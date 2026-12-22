@@ -282,7 +282,7 @@ export const MetaChip = ({ icon, children, tone }: { icon?: string; children: Re
  * ກອບຟອມ popup ມາດຕະຖານ — ຫົວ (ໄອຄອນ + ຫົວຂໍ້ + ຄຳແນະນຳ), ເນື້ອໃນ, ທ້າຍ (ຍົກເລີກ / ບັນທຶກ).
  * ເນື້ອໃນແບ່ງກຸ່ມດ້ວຍ <FormSection> ທີ່ເປັນຕາລາງ 2 ຖັນ
  */
-export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly, noFields }: {
+export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly, noFields, onDelete }: {
   title: string;
   hint?: string;
   icon: string;
@@ -305,6 +305,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   resultOnly?: boolean;
   /** ກ່ອງທີ່ບໍ່ມີຊ່ອງປ້ອນ (ເຊັ່ນ ສະແດງແຜນກ່ອນນຳເຂົ້າ) — ບໍ່ສະແດງໝາຍເຫດ * */
   noFields?: boolean;
+  /** ປຸ່ມ "ລຶບ" ຢູ່ຊ້າຍສຸດຂອງແຖວລຸ່ມ (ຄືຟອມປະເພດບັນຊີ) — ບໍ່ສົ່ງ = ບໍ່ມີ */
+  onDelete?: () => void;
 }) => {
   const t = useT();
   return (
@@ -322,6 +324,11 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
         <div className="acc-book-main">{children}</div>
       </Modal.Body>
       <Modal.Footer>
+        {onDelete && (
+          <Button appearance="default" className="acc-book-btn is-delete" disabled={saving} onClick={onDelete}>
+            <i className="fa-solid fa-trash" /> {t('delete')}
+          </Button>
+        )}
         {resultOnly ? <span className="acc-book-footnote" /> : (
           <>
             <span className="acc-book-footnote">{!noFields && <><span className="text-danger">*</span> {t('requiredFieldsNote')}</>}</span>

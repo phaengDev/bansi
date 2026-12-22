@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import moment from 'moment';
 import { getApi, postApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
@@ -402,20 +402,25 @@ export const useGetData = <T,>(path: string, params: Record<string, unknown> | n
   /** ໂຫຼດຄັ້ງຫຼ້າສຸດບໍ່ສຳເລັດ (server ປິດ / ເນັດຂາດ) — data ຍັງເປັນຂອງເກົ່າ ຫຼື null */
   const [failed, setFailed] = useState(false);
   const key = params ? JSON.stringify(params) : null;
+  // ຄຳຂໍລ່າສຸດ — ປ່ຽນຕົວກັ່ນໄວໆ ຄຳຕອບເກົ່າທີ່ມາຊ້າ ບໍ່ທັບຂໍ້ມູນໃໝ່
+  const latest = useRef(0);
 
   const reload = useCallback(async () => {
     if (!key) return;
+    const request = ++latest.current;
     try {
       setLoading(true);
       const res = await getApi(path, { params: JSON.parse(key) });
+      if (request !== latest.current) return;
       setData(res.data);
       setFailed(false);
     } catch (error) {
+      if (request !== latest.current) return;
       console.error(error);
       setFailed(true);
       Notific.error(getErrorMessage(error));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [path, key]);
 

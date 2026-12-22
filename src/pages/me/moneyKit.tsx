@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
 import { getApi } from '../../utils/configApi';
 import { useT } from '../../context/LanguageContext';
 import { payMoney } from '../hr/payroll/payrollApi';
-import { weekdayKey } from '../hr/attendance/attendanceApi';
+import { useGetData, weekdayKey } from '../hr/attendance/attendanceApi';
 import { SettingModal } from '../account/setting/settingKit';
 import { idOf } from './meApi';
 
 /**
- * ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ — ບັນຊີເງິນສ່ວນຕົວທີ່ພະນັກງານບັນທຶກໃນ app (GET /money/me/…, ເຫັນສະເພາະຂອງຕົນເອງ, ບໍ່ກ່ຽວກັບ
- * ບັນຊີບໍລິສັດ). ໃນຄອມເບິ່ງໄດ້ຢ່າງດຽວ — ບັນທຶກ / ແກ້ໄຂ ລາຍການ, ບັນຊີ ແລະ ໝວດ ເຮັດໃນ app
+ * ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ — ບັນຊີເງິນສ່ວນຕົວຂອງພະນັກງານ (api /money/me/…, ເຫັນສະເພາະຂອງຕົນເອງ, ບໍ່ກ່ຽວກັບບັນຊີບໍລິສັດ).
+ * ບັນທຶກໄດ້ທັງໃນຄອມ (ຂອງຂ້ອຍ — ບັນຊີທີ່ຜູກກັບພະນັກງານ) ແລະ ໃນ app ພະນັກງານ: ຂໍ້ມູນຊຸດດຽວກັນ ເຫັນທັງສອງບ່ອນ.
+ * ໝວດ (ເພີ່ມ / ແກ້ໄຂ) ຍັງເຮັດໃນ app
  */
 
 export type MoneyCurrency = 'LAK' | 'THB' | 'USD';
@@ -54,6 +55,21 @@ export type MoneyEntry = {
   createdAt: string;
 };
 
+/** GET /money/me/categories — ໝວດໃຫຍ່ (parent_id null) ແລະ ປະເພດຍ່ອຍ (ໄອຄອນ / ສີ ຂອງໝວດໃຫຍ່) */
+export type MoneyCategory = {
+  _uuid: number;
+  kind: MoneyKind;
+  name: string;
+  icon: string;
+  color: string;
+  parent_id: number | null;
+  group: string | null;
+  active: boolean;
+};
+
+/** GET /money/me/banks — ທະນາຄານທີ່ເປີດໃຊ້ (ໂລໂກ້) */
+export type MoneyBank = { _uuid: number; abbr: string; name: string; logo: string | null };
+
 export type MoneyTotals = { currency: MoneyCurrency; income: number; expense: number };
 
 /** GET /money/me/entries?from=&to=&account_id=&kind=&offset= */
@@ -73,7 +89,7 @@ export type MoneySummary = {
   }[];
 };
 
-const CURRENCY: Record<MoneyCurrency, { symbol: string; decimals: number }> = {
+export const CURRENCY: Record<MoneyCurrency, { symbol: string; decimals: number }> = {
   LAK: { symbol: '₭', decimals: 0 },
   THB: { symbol: '฿', decimals: 2 },
   USD: { symbol: '$', decimals: 2 },
@@ -84,6 +100,36 @@ export const CURRENCY_LABEL: Record<MoneyCurrency, string> = { LAK: 'mnyCurLAK',
 
 /** "₭ 1,250,000" / "$ 12.50" — ລາຍການ / ບັນຊີ ໃຊ້ສະກຸນຂອງບັນຊີ ບໍ່ແປງຄ່າ */
 export const moneyText = (amount: number, currency: MoneyCurrency) => payMoney(amount, CURRENCY[currency] ?? CURRENCY.LAK);
+
+// ---- ໂຫຼດຄືນທຸກໜ້າ ເມື່ອບັນທຶກ / ແກ້ໄຂ / ລຶບ (ພາບລວມ, ລາຍການ, ລາຍງານ, ບັນຊີ ເປີດພ້ອມກັນໄດ້)
+let moneyVersion = 0;
+const moneyListeners = new Set<() => void>();
+const subscribeMoney = (listener: () => void) => {
+  moneyListeners.add(listener);
+  return () => {
+    moneyListeners.delete(listener);
+  };
+};
+/** ຂໍ້ມູນເງິນປ່ຽນແລ້ວ — ທຸກ useMoneyData ໂຫຼດຄືນ */
+export const moneyChanged = () => {
+  moneyVersion += 1;
+  moneyListeners.forEach((listener) => listener());
+};
+
+/** useGetData ຂອງ /money/me/… ທີ່ໂຫຼດຄືນເອງເມື່ອ moneyChanged() */
+export const useMoneyData = <T,>(path: string, params: Record<string, unknown> | null = {}) => {
+  const result = useGetData<T>(path, params);
+  const version = useSyncExternalStore(subscribeMoney, () => moneyVersion);
+  const seen = useRef(version);
+  const reload = useRef(result.reload);
+  reload.current = result.reload;
+  useEffect(() => {
+    if (version === seen.current) return;
+    seen.current = version;
+    reload.current();
+  }, [version]);
+  return result;
+};
 
 /** ໄອຄອນຂອງໝວດ — ຊື່ດຽວກັບ moneyIcons ຂອງ app (ບໍ່ຮູ້ຈັກ = ອື່ນໆ) */
 const CATEGORY_ICONS: Record<string, string> = {
@@ -167,15 +213,18 @@ export const EntryRow = ({ entry, onOpen, showDate }: { entry: MoneyEntry; onOpe
   );
 };
 
-/** ຮູບໃບບິນ — ເປີດຜ່ານ API (ຕ້ອງມີ token) ບໍ່ແມ່ນ URL ສາທາລະນະ; ກົດ = ເປີດເຕັມໃນແຖບໃໝ່ */
-const ReceiptPhoto = ({ entry }: { entry: MoneyEntry }) => {
-  const t = useT();
+/** ຮູບໃບບິນຂອງລາຍການ — ໂຫຼດຜ່ານ API (ຕ້ອງມີ token) ບໍ່ແມ່ນ URL ສາທາລະນະ → object URL (ປິດ = ຄືນໜ່ວຍຄວາມຈຳ) */
+export const useReceiptSrc = (entry: MoneyEntry | null | undefined) => {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const id = entry?.has_photo ? entry._uuid : null;
   useEffect(() => {
+    setSrc(null);
+    setFailed(false);
+    if (!id) return undefined;
     let href: string | null = null;
     let alive = true;
-    getApi(`/money/me/entries/${idOf(entry)}/photo`, { responseType: 'blob' })
+    getApi(`/money/me/entries/${idOf({ _uuid: id })}/photo`, { responseType: 'blob' })
       .then((res) => {
         href = URL.createObjectURL(res.data as Blob);
         if (alive) setSrc(href);
@@ -186,7 +235,14 @@ const ReceiptPhoto = ({ entry }: { entry: MoneyEntry }) => {
       alive = false;
       if (href) URL.revokeObjectURL(href);
     };
-  }, [entry]);
+  }, [id]);
+  return { src, failed };
+};
+
+/** ຮູບໃບບິນ — ກົດ = ເປີດເຕັມໃນແຖບໃໝ່ */
+const ReceiptPhoto = ({ entry }: { entry: MoneyEntry }) => {
+  const t = useT();
+  const { src, failed } = useReceiptSrc(entry);
   if (failed) return <p className="my-money-photo is-failed"><i className="fa-solid fa-image" /> {t('mnyReceiptFailed')}</p>;
   if (!src) return <div className="my-money-photo text-center py-4"><Loader size="sm" content={t('loadingDots')} /></div>;
   return (
@@ -196,8 +252,13 @@ const ReceiptPhoto = ({ entry }: { entry: MoneyEntry }) => {
   );
 };
 
-/** ລາຍລະອຽດຂອງລາຍການ (ເບິ່ງຢ່າງດຽວ) + ຮູບໃບບິນ */
-export const EntryModal = ({ entry, onClose }: { entry: MoneyEntry; onClose: () => void }) => {
+/** ລາຍລະອຽດຂອງລາຍການ + ຮູບໃບບິນ — ລຶບ (ຊ້າຍລຸ່ມ), ປິດ, ແກ້ໄຂ */
+export const EntryModal = ({ entry, onClose, onEdit, onDelete }: {
+  entry: MoneyEntry;
+  onClose: () => void;
+  onEdit: (entry: MoneyEntry) => void;
+  onDelete: (entry: MoneyEntry) => void;
+}) => {
   const t = useT();
   const kindLabel = entry.kind === 'income' ? t('mnyIncome') : entry.kind === 'expense' ? t('mnyExpense') : t('mnyTransfer');
   const rows: [string, string][] = [
@@ -216,7 +277,8 @@ export const EntryModal = ({ entry, onClose }: { entry: MoneyEntry; onClose: () 
   ];
   return (
     <SettingModal title={kindLabel} hint={t('mnyOnlyYou')} icon={entry.kind === 'transfer' ? 'fa-right-left' : entry.kind === 'income' ? 'fa-arrow-down' : 'fa-arrow-up'}
-      onClose={onClose} onSubmit={onClose} resultOnly noFields compact className={`my-money-modal is-mny-${entry.kind}`} submit={{ label: t('close'), icon: 'fa-xmark' }}
+      onClose={onClose} onSubmit={() => onEdit(entry)} noFields compact className={`my-money-modal is-mny-${entry.kind}`}
+      closeLabel={t('close')} submit={{ label: t('edit'), icon: 'fa-pen' }} onDelete={() => onDelete(entry)}
     >
       <div className="my-money-detail">
         <div className="my-money-detail-head">
@@ -255,14 +317,15 @@ export const MoneyTotalsStrip = ({ totals, empty }: { totals: MoneyTotals[]; emp
   );
 };
 
-/** ຍັງບໍ່ມີຫຍັງ — ບັນທຶກໃນ app ແລ້ວຈະເຫັນຢູ່ນີ້ */
-export const MoneyEmpty = ({ text }: { text: string }) => {
+/** ຍັງບໍ່ມີຫຍັງ — ບັນທຶກຢູ່ນີ້ ຫຼື ໃນ app (action = ປຸ່ມເພີ່ມ) */
+export const MoneyEmpty = ({ text, action }: { text: string; action?: ReactNode }) => {
   const t = useT();
   return (
-    <div className="acc-class-empty">
-      <i className="fa-solid fa-mobile-screen" />
+    <div className="acc-class-empty my-money-empty">
+      <i className="fa-solid fa-piggy-bank" />
       <p>{text}</p>
-      <small>{t('mnyRecordInApp')}</small>
+      <small>{t('mnyRecordBoth')}</small>
+      {action && <div className="my-money-empty-actions">{action}</div>}
     </div>
   );
 };

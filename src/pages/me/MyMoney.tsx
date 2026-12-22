@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
-import { useGetData } from '../hr/attendance/attendanceApi';
 import type { MyOpen } from './meApi';
 import {
-  ACCOUNT_KIND_LABELS, AccountIcon, CURRENCY_LABEL, CURRENCY_ORDER, CategoryIcon, EntryModal, EntryRow, MoneyEmpty, moneyText,
-  type MoneyAccount, type MoneyCurrency, type MoneyEntriesData, type MoneyEntry, type MoneySummary,
+  ACCOUNT_KIND_LABELS, AccountIcon, CURRENCY_LABEL, CURRENCY_ORDER, CategoryIcon, EntryRow, MoneyEmpty, moneyText, useMoneyData,
+  type MoneyAccount, type MoneyCurrency, type MoneyEntriesData, type MoneySummary,
 } from './moneyKit';
+import { AddEntryButtons, useMoneyActions } from './moneyForms';
 
 /** ສີຂອງບັນຊີໃນແຖບ "ເງິນຢູ່ໃສ" (ລຳດັບຄົງທີ່) — ເກີນ 4 ບັນຊີ ລວມເປັນ "ອື່ນໆ" ສີເທົາ */
 const SHARE_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600'];
@@ -41,26 +41,26 @@ const PeriodTile = ({ icon, label, caption, summary, currency, hidden }: {
 };
 
 /**
- * ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ → ພາບລວມ (ຄືໜ້າ "ບັນຊີ" ໃນ app): ເງິນທັງໝົດແຍກສະກຸນ, ມື້ນີ້ / ເດືອນນີ້ / ປີນີ້,
- * ເງິນຢູ່ໃສ (ແຕ່ລະບັນຊີ ກົດ = ລາຍການຂອງບັນຊີນັ້ນ), ລາຍຈ່າຍຫຼາຍສຸດເດືອນນີ້ ແລະ ລາຍການລ່າສຸດ
+ * ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ → ພາບລວມ (ຄືໜ້າ "ບັນຊີ" ໃນ app): ເງິນທັງໝົດແຍກສະກຸນ, ປຸ່ມລົງລາຍຈ່າຍ / ລາຍຮັບ / ໂອນ,
+ * ມື້ນີ້ / ເດືອນນີ້ / ປີນີ້, ເງິນຢູ່ໃສ (ແຕ່ລະບັນຊີ ກົດ = ລາຍການຂອງບັນຊີນັ້ນ), ລາຍຈ່າຍຫຼາຍສຸດເດືອນນີ້ ແລະ ລາຍການລ່າສຸດ
  */
 const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
   const t = useT();
   const now = useMemo(() => moment(), []);
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === '1');
   const [picked, setPicked] = useState<MoneyCurrency | null>(null);
-  const [entry, setEntry] = useState<MoneyEntry | null>(null);
-  const { data: accountData } = useGetData<{ data: MoneyAccount[] }>('/money/me/accounts');
+  const { data: accountData } = useMoneyData<{ data: MoneyAccount[] }>('/money/me/accounts');
   const accounts = useMemo(() => accountData?.data ?? [], [accountData]);
-  const { data: recent } = useGetData<MoneyEntriesData>('/money/me/entries', { from: day(now.clone().subtract(364, 'days')), to: day(now) });
+  const money = useMoneyActions(accountData?.data);
+  const { data: recent } = useMoneyData<MoneyEntriesData>('/money/me/entries', { from: day(now.clone().subtract(364, 'days')), to: day(now) });
 
   // ສະກຸນທີ່ມີບັນຊີ (ບໍ່ມີບັນຊີ = ກີບ); ເລືອກເອງແລ້ວ = ຕາມນັ້ນ
   const currencies = CURRENCY_ORDER.filter((c) => accounts.some((a) => a.currency === c));
   const currency = picked ?? currencies[0] ?? 'LAK';
   const range = (unit: 'day' | 'month' | 'year') => ({ from: day(now.clone().startOf(unit)), to: day(now.clone().endOf(unit)), currency });
-  const { data: today } = useGetData<MoneySummary>('/money/me/summary', range('day'));
-  const { data: month } = useGetData<MoneySummary>('/money/me/summary', range('month'));
-  const { data: year } = useGetData<MoneySummary>('/money/me/summary', range('year'));
+  const { data: today } = useMoneyData<MoneySummary>('/money/me/summary', range('day'));
+  const { data: month } = useMoneyData<MoneySummary>('/money/me/summary', range('month'));
+  const { data: year } = useMoneyData<MoneySummary>('/money/me/summary', range('year'));
 
   const toggleHidden = () => {
     localStorage.setItem(HIDE_KEY, hidden ? '0' : '1');
@@ -68,8 +68,14 @@ const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
   };
 
   if (!accountData || !recent) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
+  // ຍັງບໍ່ມີຫຍັງ — ເລີ່ມດ້ວຍການເພີ່ມບັນຊີທຳອິດ
   if (!accounts.length && !recent.data.length) {
-    return <div className="acc-rp att-page my-page"><MoneyEmpty text={t('mnyNoData')} /></div>;
+    return (
+      <div className="acc-rp att-page my-page my-money">
+        <MoneyEmpty text={t('mnyNoData')} action={<button type="button" className="acc-rp-btn is-primary" onClick={money.addAccount}><i className="fa-solid fa-plus" /> {t('mnyNewAccount')}</button>} />
+        {money.forms}
+      </div>
+    );
   }
 
   const balanceOf = (c: MoneyCurrency) => accounts.filter((a) => a.currency === c).reduce((s, a) => s + a.balance, 0);
@@ -118,15 +124,18 @@ const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
         <small>{t('mnyOnlyYou')}</small>
       </section>
 
-      {currencies.length > 1 && (
-        <div className="acc-type-segment my-money-cur" role="tablist">
-          {currencies.map((c) => (
-            <button key={c} type="button" role="tab" aria-selected={c === currency} className={c === currency ? 'is-active' : ''} onClick={() => setPicked(c)}>
-              {t(CURRENCY_LABEL[c])}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="my-money-toolbar">
+        {currencies.length > 1 && (
+          <div className="acc-type-segment my-money-cur" role="tablist">
+            {currencies.map((c) => (
+              <button key={c} type="button" role="tab" aria-selected={c === currency} className={c === currency ? 'is-active' : ''} onClick={() => setPicked(c)}>
+                {t(CURRENCY_LABEL[c])}
+              </button>
+            ))}
+          </div>
+        )}
+        <AddEntryButtons onAdd={money.addEntry} />
+      </div>
 
       <div className="my-money-periods">
         <PeriodTile icon="fa-sun" label={t('myToday')} caption={now.format('DD/MM')} summary={today} currency={currency} hidden={hidden} />
@@ -138,7 +147,7 @@ const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
         <section className="my-card my-money-where">
           <header>
             <h3><i className="fa-solid fa-building-columns" /> {t('mnyWhere')}</h3>
-            <button type="button" className="acc-rp-btn" onClick={() => onOpen('moneyReport', { action: 'tab', tab: 'account' })}>{t('mnyAllAccounts')} <i className="fa-solid fa-chevron-right" /></button>
+            <button type="button" className="acc-rp-btn" onClick={() => onOpen('moneyAccounts')}>{t('mnyManageAccounts')} <i className="fa-solid fa-chevron-right" /></button>
           </header>
           <div className="my-money-where-sum">
             <span>{t(CURRENCY_LABEL[currency])} · {mine.length} {t('mnyAccountsUnit')}</span>
@@ -153,7 +162,12 @@ const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
               ))}
             </div>
           )}
-          {!mine.length ? <p className="my-money-none">{t('mnyNoAccountsCur')}</p> : (
+          {!mine.length ? (
+            <p className="my-money-none">
+              {t('mnyNoAccountsCur')}{' '}
+              <button type="button" className="acc-rp-btn" onClick={money.addAccount}><i className="fa-solid fa-plus" /> {t('mnyNewAccount')}</button>
+            </p>
+          ) : (
             <div className="my-money-accounts">
               {mine.map((a) => (
                 <button key={a._uuid} type="button" className="my-money-account" onClick={() => onOpen('moneyEntries', { action: 'open', id: a._uuid })}>
@@ -204,12 +218,12 @@ const MyMoney = ({ onOpen }: { onOpen: MyOpen }) => {
         </header>
         {!recent.data.length ? <p className="my-money-none">{t('mnyNoEntriesYear')}</p> : (
           <div className="my-money-list">
-            {recent.data.slice(0, RECENT).map((e) => <EntryRow key={e._uuid} entry={e} onOpen={setEntry} showDate />)}
+            {recent.data.slice(0, RECENT).map((e) => <EntryRow key={e._uuid} entry={e} onOpen={money.openEntry} showDate />)}
           </div>
         )}
       </section>
 
-      {entry && <EntryModal entry={entry} onClose={() => setEntry(null)} />}
+      {money.forms}
     </div>
   );
 };

@@ -5,13 +5,14 @@ import { getApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
-import { toPeriod, useGetData } from '../hr/attendance/attendanceApi';
+import { toPeriod } from '../hr/attendance/attendanceApi';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import type { MyIntent } from './meApi';
 import {
-  EntryModal, EntryRow, MoneyEmpty, MoneyTotalsStrip, dayText, groupByDay,
+  EntryRow, MoneyEmpty, MoneyTotalsStrip, dayText, groupByDay, useMoneyData,
   type MoneyAccount, type MoneyEntriesData, type MoneyEntry, type MoneyEntryKind,
 } from './moneyKit';
+import { useMoneyActions } from './moneyForms';
 
 type KindFilter = 'all' | MoneyEntryKind;
 const KINDS: { key: KindFilter; label: string }[] = [
@@ -23,25 +24,40 @@ const KINDS: { key: KindFilter; label: string }[] = [
 
 /**
  * ລາຍຮັບ-ລາຍຈ່າຍຂອງຂ້ອຍ → ລາຍການ: ເດືອນທີ່ເລືອກ, ກັ່ນຕາມປະເພດ / ບັນຊີ (ບັນຊີ = ລວມການໂອນເຂົ້າ), ຈັດກຸ່ມຕາມມື້;
- * ກົດລາຍການ = ລາຍລະອຽດ + ຮູບໃບບິນ. intent { action: 'open', id } = ເປີດມາພ້ອມກັ່ນບັນຊີນັ້ນ (ຈາກພາບລວມ)
+ * ກົດລາຍການ = ລາຍລະອຽດ + ຮູບໃບບິນ (ແກ້ໄຂ / ລຶບ). ບັນທຶກລາຍການ = ໃຊ້ປະເພດ ແລະ ບັນຊີທີ່ກັ່ນຢູ່ເປັນຄ່າເລີ່ມຕົ້ນ.
+ * intent { action: 'open', id } = ເປີດມາພ້ອມກັ່ນບັນຊີນັ້ນ (ຈາກພາບລວມ), { action: 'new' } = ເປີດຟອມບັນທຶກ
  */
 const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onIntentDone: () => void }) => {
   const t = useT();
   const [period, setPeriod] = useState(toPeriod(new Date()));
   const [kind, setKind] = useState<KindFilter>('all');
   const [accountId, setAccountId] = useState<number | null>(null);
-  const [entry, setEntry] = useState<MoneyEntry | null>(null);
+  const [wantsNew, setWantsNew] = useState(false);
   const [more, setMore] = useState<{ rows: MoneyEntry[]; has_more: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
-    if (intent?.action !== 'open') return;
-    setAccountId(intent.id);
-    setKind('all');
+    if (intent?.action === 'open') {
+      setAccountId(intent.id);
+      setKind('all');
+    } else if (intent?.action === 'new') {
+      setWantsNew(true);
+    } else {
+      return;
+    }
     onIntentDone();
   }, [intent, onIntentDone]);
 
-  const { data: accountData } = useGetData<{ data: MoneyAccount[] }>('/money/me/accounts');
+  const { data: accountData } = useMoneyData<{ data: MoneyAccount[] }>('/money/me/accounts');
+  const money = useMoneyActions(accountData?.data);
+  const add = () => money.addEntry(kind === 'all' ? 'expense' : kind, accountId);
+  // ເປີດຟອມຈາກ intent ເມື່ອບັນຊີໂຫຼດແລ້ວ
+  useEffect(() => {
+    if (!wantsNew || !accountData) return;
+    setWantsNew(false);
+    add();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew, accountData]);
   const params = useMemo(() => {
     const start = moment(`${period}-01`);
     return {
@@ -51,8 +67,8 @@ const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onI
       ...(accountId ? { account_id: accountId } : {}),
     };
   }, [period, kind, accountId]);
-  const { data, loading, reload } = useGetData<MoneyEntriesData>('/money/me/entries', params);
-  useEffect(() => setMore(null), [params]);
+  const { data, loading, reload } = useMoneyData<MoneyEntriesData>('/money/me/entries', params);
+  useEffect(() => setMore(null), [data]);
 
   const rows = useMemo(() => [...(data?.data ?? []), ...(more?.rows ?? [])], [data, more]);
   const hasMore = more ? more.has_more : !!data?.has_more;
@@ -92,6 +108,7 @@ const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onI
           />
           <div className="acc-rp-actions">
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading} aria-label={t('reload')} title={t('reload')}><i className="fa-solid fa-rotate-right" /></button>
+            <button type="button" className="acc-rp-btn is-primary" onClick={add} disabled={!accountData}><i className="fa-solid fa-plus" /> {t('mnyNewEntry')}</button>
           </div>
         </div>
       </div>
@@ -101,7 +118,9 @@ const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onI
       ) : (
         <div className={loading ? 'is-refreshing' : ''}>
           <MoneyTotalsStrip totals={data.totals} />
-          {!rows.length ? <MoneyEmpty text={t('mnyNoEntries')} /> : (
+          {!rows.length ? (
+            <MoneyEmpty text={t('mnyNoEntries')} action={<button type="button" className="acc-rp-btn is-primary" onClick={add}><i className="fa-solid fa-plus" /> {t('mnyNewEntry')}</button>} />
+          ) : (
             <div className="my-money-days">
               {days.map((d) => (
                 <section key={d.date} className="my-money-day">
@@ -111,7 +130,7 @@ const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onI
                     <small>{d.entries.length} {t('mnyEntriesUnit')}</small>
                   </header>
                   <div className="my-money-list">
-                    {d.entries.map((e) => <EntryRow key={e._uuid} entry={e} onOpen={setEntry} />)}
+                    {d.entries.map((e) => <EntryRow key={e._uuid} entry={e} onOpen={money.openEntry} />)}
                   </div>
                 </section>
               ))}
@@ -125,7 +144,7 @@ const MyMoneyEntries = ({ intent, onIntentDone }: { intent: MyIntent | null; onI
         </div>
       )}
 
-      {entry && <EntryModal entry={entry} onClose={() => setEntry(null)} />}
+      {money.forms}
     </div>
   );
 };

@@ -325,6 +325,7 @@ export const MY_MONEY_MENU: SidebarPopupGroup[] = [
     items: [
       { key: 'money', icon: 'fa-solid fa-piggy-bank', label: 'myMoneyOverview' },
       { key: 'moneyEntries', icon: 'fa-solid fa-list-ul', label: 'myMoneyEntries' },
+      { key: 'moneyAccounts', icon: 'fa-solid fa-building-columns', label: 'myMoneyAccounts' },
       { key: 'moneyReport', icon: 'fa-solid fa-chart-pie', label: 'myMoneyReport' },
     ],
   },
