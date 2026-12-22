@@ -154,6 +154,7 @@ const AccountShell: React.FC = () => {
   const employeesWindow = usePopupWindow();
   const movementsWindow = usePopupWindow();
   const resignationsWindow = usePopupWindow();
+  const assetsWindow = usePopupWindow();
   const appraisalsWindow = usePopupWindow();
   const meetingsWindow = usePopupWindow();
   const tasksWindow = usePopupWindow();
@@ -194,6 +195,7 @@ const AccountShell: React.FC = () => {
     employees: employeesWindow,
     movements: movementsWindow,
     resignations: resignationsWindow,
+    assets: assetsWindow,
     appraisals: appraisalsWindow,
     meetings: meetingsWindow,
     tasks: tasksWindow,

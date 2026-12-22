@@ -55,6 +55,8 @@ export type Resignation = {
   pay_period: string;
   original_name: string | null;
   has_file: boolean;
+  /** ຊັບສິນທີ່ຍັງບໍ່ສົ່ງຄືນ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  assets_held?: number;
   review_note: string | null;
   reviewedAt: string | null;
   doneAt: string | null;

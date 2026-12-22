@@ -12,6 +12,7 @@ import { AllowanceSection } from './payroll/allowanceKit';
 import { WelfareSection } from './payroll/welfareKit';
 import MovementSection from './movement/MovementSection';
 import ResignationSection from './resignation/ResignationSection';
+import AssetSection from './asset/AssetSection';
 import {
   DEFAULT_APP_PASSWORD, GENDERS, RESIGNED, WORKING, fullName, type Employee, type EmployeeSummary,
 } from './hrApi';
@@ -332,6 +333,9 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
 
         {/* ການລາອອກ / ເລີກຈ້າງ (ມື້ສຸດທ້າຍ, ເງິນຊົດເຊີຍ) — ມີຜູ້ອະນຸມັດ */}
         <ResignationSection employee={employee} onChanged={onChanged} />
+
+        {/* ຊັບສິນ / ອຸປະກອນ ທີ່ຖືຢູ່ (ເບີກ / ຮັບຄືນ) */}
+        <AssetSection employee={employee} />
 
         {/* ເງິນອຸດໜູນ, ສະຫວັດດີການ ແລະ ປະຫວັດເງິນເດືອນ — ສະເພາະຜູ້ມີສິດເມນູເງິນເດືອນ */}
         {canSeeSalary && <AllowanceSection employeeId={employee._uuid} employeeName={`${employee.emp_code} ${fullName(employee)}`} />}

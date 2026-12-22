@@ -100,6 +100,11 @@ export const ResignCard = ({ item: r, canApprove, myEmployeeId, showPerson = tru
         </div>
         <ResignSettlement r={r} />
       </div>
+      {!!r.assets_held && r.status !== 3 && r.status !== 4 && (
+        <p className="hr-note is-warn rsn-assets">
+          <i className="fa-solid fa-laptop" /> {t('rsAssetsHeld').replace('{n}', String(r.assets_held))}
+        </p>
+      )}
       {(r.reason || r.has_file) && (
         <div className="mv-card-doc">
           {r.has_file && (

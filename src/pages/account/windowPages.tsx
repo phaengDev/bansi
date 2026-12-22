@@ -36,6 +36,7 @@ const crmQuotes = page(['crmQuotes'], () => import('../crm/QuotesWindow'));
 const employees = page(['employees'], () => import('../hr/EmployeePage'));
 const movements = page(['movements'], () => import('../hr/movement/MovementPage'));
 const resignations = page(['resignations'], () => import('../hr/resignation/ResignationPage'));
+const assets = page(['assets'], () => import('../hr/asset/AssetPage'));
 const appraisals = page(['appraisals'], () => import('../hr/appraisal/AppraisalPage'));
 const meetings = page(['meetings'], () => import('../hr/meeting/MeetingPage'));
 const tasks = page(['tasks'], () => import('../hr/task/TaskPage'));
@@ -70,6 +71,7 @@ const QuotesWindow = lazy(crmQuotes);
 const EmployeePage = lazy(employees);
 const MovementPage = lazy(movements);
 const ResignationPage = lazy(resignations);
+const AssetPage = lazy(assets);
 const AppraisalPage = lazy(appraisals);
 const MeetingPage = lazy(meetings);
 const TaskPage = lazy(tasks);
@@ -110,6 +112,7 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   employees: <AppPage showHeader={false}><EmployeePage /></AppPage>,
   movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
   resignations: <AppPage showHeader={false}><ResignationPage /></AppPage>,
+  assets: <AppPage showHeader={false}><AssetPage /></AppPage>,
   appraisals: <AppPage showHeader={false}><AppraisalPage /></AppPage>,
   meetings: <AppPage showHeader={false}><MeetingPage /></AppPage>,
   tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,

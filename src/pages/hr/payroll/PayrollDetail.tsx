@@ -40,6 +40,9 @@ export const PayrollStatusPill = ({ status }: { status: number }) => {
  * ໃບຮ່າງ → ໄຟລ໌ i-Bank: ເລືອກ ຄິດໄລ່ໃໝ່ກ່ອນ (ການເຂົ້າວຽກ, ໂອທີ, ເງິນເບີກ ລ່າສຸດ — ແນະນຳ) ຫຼື ໃຊ້ຍອດທີ່ຄິດໄລ່ໄວ້.
  * ບໍ່ມີສິດແກ້ໄຂ = ຄິດໄລ່ໃໝ່ບໍ່ໄດ້ (ໃຊ້ຍອດທີ່ມີ)
  */
+/** ຫັກອື່ນ ຂອງແຖວ = ຫັກອື່ນທີ່ HR ປ້ອນ + ຄ່າຊັບສິນທີ່ເສຍຫາຍ / ເສຍ (ກົງກັບ total_other_deduction ຂອງໃບ) */
+const otherOf = (l: PayrollLine) => l.other_deduction + (Number(l.asset_deduction) || 0);
+
 const IBankChoice = ({ payroll, busy, onClose, onPick }: {
   payroll: Payroll;
   busy: boolean;
@@ -227,6 +230,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       { head: t('payTaxable'), value: (l) => l.taxable },
       { head: t('payTax'), value: (l) => l.tax },
       { head: t('payOtherDeduction'), value: (l) => l.other_deduction },
+      { head: t('payAssetDeduction'), value: (l) => l.asset_deduction ?? 0 },
       { head: t('payAdvanceDeduction'), value: (l) => l.advance_deduction },
       { head: t('payNet'), value: (l) => l.net },
       { head: t('attNote'), value: (l) => l.note ?? '' },
@@ -513,7 +517,10 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                         <td className="is-num"><b>{fx.amount(l.gross)}</b></td>
                         <td className="is-num">{fx.amount(l.sso_employee)}</td>
                         <td className="is-num">{fx.amount(l.tax)}</td>
-                        <td className="is-num">{l.other_deduction ? fx.amount(l.other_deduction) : '—'}</td>
+                        {/* ຫັກອື່ນ + ຄ່າຊັບສິນ (ລາຍລະອຽດຢູ່ສະລິບ) */}
+                        <td className="is-num" title={l.asset_deduction ? `${t('payAssetDeduction')} ${fx.amount(l.asset_deduction)}` : undefined}>
+                          {otherOf(l) ? fx.amount(otherOf(l)) : '—'}
+                        </td>
                         <td className="is-num">{l.advance_deduction ? fx.amount(l.advance_deduction) : '—'}</td>
                         <td className={`is-num pay-net${l.net < 0 ? ' is-bad' : ''}`}><b>{fx.amount(l.net)}</b></td>
                         <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>
@@ -537,7 +544,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                     <td className="is-num"><b>{fx.amount(data.total_gross)}</b></td>
                     <td className="is-num">{fx.amount(data.total_sso_employee)}</td>
                     <td className="is-num">{fx.amount(data.total_tax)}</td>
-                    <td className="is-num">{fx.amount(sumOf((l) => l.other_deduction))}</td>
+                    <td className="is-num">{fx.amount(sumOf(otherOf))}</td>
                     <td className="is-num">{fx.amount(data.total_advance_deduction)}</td>
                     <td className="is-num pay-net"><b>{fx.amount(data.total_net)}</b></td>
                     <td />

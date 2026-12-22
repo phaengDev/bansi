@@ -22,7 +22,7 @@ export type PayRow = {
  * - welfare: ສະຫວັດດີການແຕ່ລະລາຍການ
  * - extras: ຄ່າລ່ວງເວລາ, ກະເພີ່ມ (ເຮັດ 2 ກະໃນມື້ດຽວ — ບໍ່ແມ່ນ OT), ໂບນັດ
  * - exit: ຄົນທີ່ອອກໃນຮອບນີ້ — ເງິນຊົດເຊີຍ, ຈ່າຍຄືນມື້ລາພັກທີ່ເຫຼືອ
- * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກເງິນເບີກ
+ * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກຄ່າຊັບສິນ (ເສຍຫາຍ / ເສຍ), ຫັກເງິນເບີກ
  * - employer: ປກສ ທີ່ບໍລິສັດຈ່າຍໃຫ້ (ບໍ່ຫັກຈາກພະນັກງານ)
  */
 export type PayBreakdown = {
@@ -42,7 +42,7 @@ export type BreakdownLine = Pick<PayrollLine,
   | 'advance_deduction' | 'advance_balance'
 > & Partial<Pick<PayrollLine,
   'allowance_items' | 'shift_allowance' | 'shift_days' | 'salary_segments' | 'extra_shifts' | 'extra_shift_minutes' | 'extra_shift_pay'
-  | 'severance_pay' | 'leave_payout' | 'leave_payout_days'
+  | 'severance_pay' | 'leave_payout' | 'leave_payout_days' | 'asset_deduction' | 'asset_note'
 >>;
 
 export type BreakdownOptions = {
@@ -129,17 +129,21 @@ export const usePayBreakdown = (cur?: PayCurrency | null) => {
         { key: 'severance', label: t('rsSeverance'), amount: line.severance_pay ?? 0 },
         { key: 'leave_payout', label: t('rsLeavePayout'), sub: line.leave_payout_days ? days(line.leave_payout_days) : undefined, amount: line.leave_payout ?? 0 },
       ]),
-      deductions: keep([
-        { key: 'sso', label: t('paySsoEmployee'), amount: line.sso_employee },
-        { key: 'tax', label: t('payTax'), amount: line.tax },
-        { key: 'other', label: t('payOtherDeduction'), amount: line.other_deduction },
-        {
+      deductions: [
+        ...keep([
+          { key: 'sso', label: t('paySsoEmployee'), amount: line.sso_employee },
+          { key: 'tax', label: t('payTax'), amount: line.tax },
+          { key: 'other', label: t('payOtherDeduction'), amount: line.other_deduction },
+        ], keepZero),
+        // ຊັບສິນທີ່ເສຍຫາຍ / ເສຍ (HR ໃສ່ຕອນຮັບຄືນ — ແກ້ຢູ່ໜ້າຕ່າງ ຊັບສິນ) — ສະແດງສະເພາະເມື່ອມີ
+        ...keep([{ key: 'asset', label: t('payAssetDeduction'), sub: line.asset_note ?? undefined, amount: line.asset_deduction ?? 0 }]),
+        ...keep([{
           key: 'advance',
           label: t('payAdvanceDeduction'),
           sub: line.advance_balance > line.advance_deduction ? `${t('advBalance')} ${payAmount(line.advance_balance - line.advance_deduction, cur)}` : undefined,
           amount: line.advance_deduction,
-        },
-      ], keepZero),
+        }], keepZero),
+      ],
       employer: keep([{ key: 'sso_employer', label: t('paySsoEmployer'), amount: line.sso_employer }]),
     };
   }, [t, lf, cur]);

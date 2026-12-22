@@ -111,6 +111,9 @@ export type PayrollLine = {
   taxable: number;
   tax: number;
   other_deduction: number;
+  /** ຫັກຄ່າຊັບສິນທີ່ເສຍຫາຍ / ເສຍ + ລາຍການ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) — ລວມຢູ່ total_other_deduction ຂອງໃບ */
+  asset_deduction?: number;
+  asset_note?: string | null;
   /** ງວດເງິນເບີກທີ່ຕ້ອງຫັກເດືອນນີ້, ຍອດຄ້າງກ່ອນຫັກ, ຍອດທີ່ຫັກຈິງ */
   advance_due: number;
   advance_balance: number;
@@ -288,9 +291,9 @@ export const segmentsText = (segments: { from: string; to: string; salary: numbe
 export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction'>) =>
   p.total_sso_employee + p.total_tax + p.total_other_deduction + p.total_advance_deduction;
 
-/** ຫັກຂອງພະນັກງານ 1 ຄົນ (ປກສ + ອາກອນ + ຫັກອື່ນ + ເງິນເບີກ) — ສະລິບ ແລະ ເງິນເດືອນຂອງຂ້ອຍ */
-export const lineDeductions = (l: Pick<PayrollLine, 'sso_employee' | 'tax' | 'other_deduction' | 'advance_deduction'>) =>
-  l.sso_employee + l.tax + l.other_deduction + l.advance_deduction;
+/** ຫັກຂອງພະນັກງານ 1 ຄົນ (ປກສ + ອາກອນ + ຫັກອື່ນ + ຄ່າຊັບສິນ + ເງິນເບີກ) — ສະລິບ ແລະ ເງິນເດືອນຂອງຂ້ອຍ */
+export const lineDeductions = (l: Pick<PayrollLine, 'sso_employee' | 'tax' | 'other_deduction' | 'advance_deduction' | 'asset_deduction'>) =>
+  l.sso_employee + l.tax + l.other_deduction + (Number(l.asset_deduction) || 0) + l.advance_deduction;
 
 /** ສະກຸນທີ່ຍັງບໍ່ມີໃບຂອງເດືອນ (ມີພະນັກງານຮັບສະກຸນນັ້ນ — ເຊັ່ນ ຄົນຕ່າງປະເທດເຂົ້າວຽກໃໝ່ຫຼັງສ້າງໃບ) */
 export type MissingPayroll = { period: string; currency: PayCurrency };

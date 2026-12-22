@@ -130,6 +130,7 @@ export type ShortcutId =
   | 'employees'
   | 'movements'
   | 'resignations'
+  | 'assets'
   | 'appraisals'
   | 'meetings'
   | 'tasks'
@@ -172,6 +173,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   employees: 'accountAppEmployees',
   movements: 'accountAppMovements',
   resignations: 'accountAppResignations',
+  assets: 'accountAppAssets',
   appraisals: 'accountAppAppraisals',
   meetings: 'accountAppMeetings',
   tasks: 'accountAppTasks',
@@ -213,6 +215,7 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   creditSettings: 'accountAppCreditSettingsDesc',
   crmQuotes: 'accountAppCrmQuotesDesc',
   employees: 'accountAppEmployeesDesc',
+  assets: 'accountAppAssetsDesc',
   tasks: 'accountAppTasksDesc',
   hr: 'accountAppHrDesc',
   attendance: 'accountAppAttendanceDesc',
@@ -261,6 +264,7 @@ export const shortcuts: ReadonlyArray<{
   { id: 'employees', icon: 'fa-id-card', tone: 'cyan', path: '/hr/employees', popup: true },
   { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },
   { id: 'resignations', icon: 'fa-door-open', tone: 'coral', path: '/hr/resignations', popup: true },
+  { id: 'assets', icon: 'fa-laptop', tone: 'sky', path: '/hr/assets', popup: true },
   { id: 'appraisals', icon: 'fa-ranking-star', tone: 'gold', path: '/hr/appraisals', popup: true },
   { id: 'meetings', icon: 'fa-people-arrows', tone: 'emerald', path: '/hr/meetings', popup: true },
   { id: 'tasks', icon: 'fa-list-check', tone: 'sky', path: '/hr/tasks', popup: true },
