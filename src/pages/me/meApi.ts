@@ -171,9 +171,10 @@ export type MyNoteBook = { data: MyNote[]; folders: MyNoteFolder[] };
 
 /**
  * ອະນຸມັດຄຳຂໍ (GET /approve/me) — ສິດທີ່ HR ຕິກໃຫ້ໃນຟອມຜູ້ໃຊ້ (leave / correction / advance) + team = ເປັນຫົວໜ້າທີມ
- * (ອະນຸມັດລາພັກຂອງລູກທີມຂັ້ນທຳອິດ). ບໍ່ເຫັນ ແລະ ອະນຸມັດຄຳຂໍຂອງຕົນເອງບໍ່ໄດ້
+ * (ອະນຸມັດລາພັກຂອງລູກທີມຂັ້ນທຳອິດ). overtime / swap = ຂັ້ນຫົວໜ້າທີມ ແລະ ຂັ້ນສຸດທ້າຍ (approve_overtime) ໃນແຖບດຽວ.
+ * ບໍ່ເຫັນ ແລະ ອະນຸມັດຄຳຂໍຂອງຕົນເອງບໍ່ໄດ້
  */
-export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance' | 'movement';
+export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance' | 'movement' | 'overtime' | 'swap';
 export type MyApprovals = { rights: Record<ApprovalKind, boolean>; pending: Record<ApprovalKind, number> };
 export type ApprovalState = 'pending' | 'approved' | 'rejected' | 'cancelled';
 /** ຄຳຂໍໃນຮູບແບບດຽວກັນທຸກປະເພດ (backend ຂຽນຫົວຂໍ້ / ລາຍລະອຽດ / ຄຳເຕືອນໃຫ້ແລ້ວ) */
@@ -190,6 +191,8 @@ export type ApprovalItem = {
   reviewed_at: string | null;
   review_note: string | null;
   reviewer: string | null;
+  /** OT / ແລກກະ: ຍັງບໍ່ຮອດຂັ້ນຂອງຂ້ອຍ (ລໍເພື່ອນຕອບ / ລໍຫົວໜ້າທີມຄົນອື່ນ) — ເຫດຜົນ; ສະແດງແຕ່ບໍ່ມີປຸ່ມ */
+  locked?: string | null;
   person: { _uuid: number; emp_code: string; name: string; profile_url: string | null; department: string | null; position: string | null };
 };
 /** GET /approve/me/:kind — ລໍຖ້າ (ເກົ່າສຸດກ່ອນ) + ທີ່ຕັດສິນແລ້ວໃນ 30 ມື້ */

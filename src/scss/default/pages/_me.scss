@@ -940,6 +940,21 @@ $follow-soft: #f1ebfe;
     }
   }
 
+  // OT / ແລກກະ ທີ່ຍັງລໍຂັ້ນກ່ອນ (ເພື່ອນ / ຫົວໜ້າທີມຄົນອື່ນ) — ເບິ່ງໄດ້ ແຕ່ຍັງຕັດສິນບໍ່ໄດ້
+  .my-apv-card.is-locked {
+    border-left-color: #c3ccd5;
+
+    > footer { justify-content: flex-start; }
+  }
+  .my-apv-locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #9a6a12;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
   .my-apv-who {
     display: inline-flex;
     align-items: center;

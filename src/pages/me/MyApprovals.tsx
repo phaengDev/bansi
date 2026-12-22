@@ -20,6 +20,8 @@ const KIND_META: Record<ApprovalKind, { label: string; icon: string; note: strin
   correction: { label: 'myApvCorrection', icon: 'fa-fingerprint', note: 'myApvHrNote', approveHint: 'corrApproveHint' },
   advance: { label: 'myApvAdvance', icon: 'fa-hand-holding-dollar', note: 'myApvAdvanceNote', approveHint: 'myApvAdvanceApproveHint' },
   movement: { label: 'myApvMovement', icon: 'fa-right-left', note: 'myApvMovementNote', approveHint: 'myApvMovementApproveHint' },
+  overtime: { label: 'myApvOvertime', icon: 'fa-business-time', note: 'myApvOvertimeNote', approveHint: 'myApvOvertimeApproveHint' },
+  swap: { label: 'myApvSwap', icon: 'fa-people-arrows', note: 'myApvSwapNote', approveHint: 'myApvSwapApproveHint' },
 };
 
 const STATE_STATUS: Record<ApprovalState, number> = { pending: REQ_PENDING, approved: REQ_APPROVED, rejected: REQ_REJECTED, cancelled: REQ_CANCELLED };
@@ -102,7 +104,7 @@ const DecideModal = ({ item, approve, onClose, onSaved }: { item: ApprovalItem; 
         <Details item={item} />
         <div className="lv-review-field">
           <label>{t('myApvNote')}</label>
-          <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} placeholder={t(approve ? 'myApvNoteApprove' : 'myApvNoteReject')} />
+          <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} placeholder={t(!approve ? 'myApvNoteReject' : item.kind === 'leave' || item.kind === 'team' ? 'myApvNoteApprove' : 'myApvNoteApproveAny')} />
         </div>
       </div>
     </SettingModal>
@@ -110,7 +112,8 @@ const DecideModal = ({ item, approve, onClose, onSaved }: { item: ApprovalItem; 
 };
 
 /**
- * ອະນຸມັດຄຳຂໍ — ແຖບຕາມສິດ (ລາພັກລູກທີມ = ເປັນຫົວໜ້າທີມ; ລາພັກ / ລືມສະແກນ / ເບີກເງິນ = HR ຕິກສິດໃຫ້ໃນຟອມຜູ້ໃຊ້).
+ * ອະນຸມັດຄຳຂໍ — ແຖບຕາມສິດ (ລາພັກລູກທີມ = ເປັນຫົວໜ້າທີມ; ລາພັກ / ລືມສະແກນ / ເບີກເງິນ = HR ຕິກສິດໃຫ້ໃນຟອມຜູ້ໃຊ້;
+ * ຂໍ OT / ແລກກະ = ຫົວໜ້າທີມຂອງຄຳຂໍ ຫຼື ສິດ "ອະນຸມັດ OT / ແລກກະ" — ທີ່ຍັງລໍຂັ້ນກ່ອນ ສະແດງແຍກ ບໍ່ມີປຸ່ມ).
  * ລໍຖ້າ (ເກົ່າສຸດກ່ອນ) ພ້ອມປຸ່ມອະນຸມັດ / ປະຕິເສດ, ແລະ ທີ່ຕັດສິນແລ້ວໃນ 30 ມື້. ຄຳຂໍຂອງຕົນເອງບໍ່ສະແດງ
  */
 const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onIntentDone: () => void }) => {
@@ -118,7 +121,8 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
   const inbox = useMyInbox();
   const kinds = APPROVAL_KINDS.filter((k) => inbox.approvals?.rights[k]);
   const [picked, setPicked] = useState<ApprovalKind | null>(null);
-  const kind = picked && kinds.includes(picked) ? picked : kinds[0] ?? null;
+  // ຍັງບໍ່ເລືອກ = ແຖບທຳອິດທີ່ມີຄຳຂໍລໍຢູ່ (ບໍ່ດັ່ງນັ້ນ ແຖບທຳອິດ)
+  const kind = picked && kinds.includes(picked) ? picked : kinds.find((k) => Number(inbox.approvals?.pending[k]) > 0) ?? kinds[0] ?? null;
   const { data, loading, reload } = useGetData<ApprovalList>(`/approve/me/${kind ?? 'team'}`, kind ? {} : null);
   const [deciding, setDeciding] = useState<{ item: ApprovalItem; approve: boolean } | null>(null);
 
@@ -146,8 +150,9 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
   }
 
   const meta = KIND_META[kind];
-  // ລໍຖ້າຂອງແຖບນີ້ (ຈາກລາຍການທີ່ໂຫຼດ — ກົງກັບສິ່ງທີ່ເຫັນ)
-  const pending = data?.pending ?? [];
+  // ລໍຖ້າຂອງແຖບນີ້ (ຈາກລາຍການທີ່ໂຫຼດ — ກົງກັບສິ່ງທີ່ເຫັນ); OT / ແລກກະ ທີ່ຍັງບໍ່ຮອດຂັ້ນຂອງຂ້ອຍ = ແຍກໄວ້ລຸ່ມ, ບໍ່ມີປຸ່ມ
+  const pending = (data?.pending ?? []).filter((item) => !item.locked);
+  const locked = (data?.pending ?? []).filter((item) => !!item.locked);
   const recent = data?.recent ?? [];
 
   return (
@@ -196,6 +201,21 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
               </div>
             )}
           </section>
+
+          {!!locked.length && (
+            <section>
+              <h4 className="my-apv-head"><i className="fa-solid fa-lock" /> {t('myApvLocked')} <em>{locked.length}</em></h4>
+              <div className="my-apv-cards">
+                {locked.map((item) => (
+                  <article key={item._uuid} className="my-card my-apv-card is-locked">
+                    <Requester item={item} trailing={<small className="my-apv-when">{when(item.created_at)}</small>} />
+                    <Details item={item} />
+                    <footer><span className="my-apv-locked"><i className="fa-solid fa-hourglass-half" /> {item.locked}</span></footer>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section>
             <h4 className="my-apv-head"><i className="fa-solid fa-clock-rotate-left" /> {t('myApvRecent')} <em>{recent.length}</em></h4>

@@ -19,11 +19,11 @@ export type MyInbox = {
   arrived: MyNotification | null;
 };
 
-const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'movement'];
+const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'movement', 'overtime', 'swap'];
 const POLL_MS = 60_000;
 const NO_APPROVALS: MyApprovals = {
-  rights: { team: false, leave: false, correction: false, advance: false, movement: false },
-  pending: { team: 0, leave: 0, correction: 0, advance: 0, movement: 0 },
+  rights: { team: false, leave: false, correction: false, advance: false, movement: false, overtime: false, swap: false },
+  pending: { team: 0, leave: 0, correction: 0, advance: 0, movement: 0, overtime: 0, swap: 0 },
 };
 
 let state: MyInbox = { approvals: null, notifications: null, meetings: 0, loaded: false, arrived: null };
