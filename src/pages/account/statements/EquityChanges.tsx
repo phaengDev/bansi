@@ -37,7 +37,7 @@ const EquityChanges = ({ data }: { data: StatementData }) => {
       return { opening: -(b?.opening ?? 0), increase: b?.credit ?? 0, decrease: -(b?.debit ?? 0) };
     };
     const reAccount = postable.find((a) => a._uuid === reAccountId)
-      ?? postable.find((a) => Number(a.account_group) === 3 && a.account_code === '3200');
+      ?? postable.find((a) => Number(a.account_group) === 3 && a.account_code === '321'); // 321 ກຳໄລຍົກມາ (ຜັງບັນຊີລາວ)
     // ກຳໄລທີ່ຍັງບໍ່ໂອນ: ກ່ອນຕົ້ນງວດ → ຍອດຕົ້ນງວດ, ໃນງວດ → ກຳໄລ (ຂາດທຶນ) ສຸດທິ
     const pnl = postable.filter((a) => Number(a.account_group) >= 4);
     const priorProfit = -pnl.reduce((n, a) => n + (snap.get(a._uuid)?.opening ?? 0), 0);

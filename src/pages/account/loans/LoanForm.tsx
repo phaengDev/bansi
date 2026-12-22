@@ -23,7 +23,8 @@ const toKey = (d: Date | null | undefined) => (d ? moment(d).format('YYYY-MM-DD'
 const toDate = (s: string | null | undefined) => (s ? moment(s, 'YYYY-MM-DD').toDate() : null);
 /** ໄລຍະກູ້ທີ່ໃຊ້ເລື້ອຍ (ເດືອນ) */
 const TERM_PRESETS = [12, 24, 36, 60];
-const SHORT_TERM_CODE = '2180';
+/** ເງິນກູ້ໄລຍະສັ້ນ ໃນຜັງບັນຊີລາວ (412 ເງິນກູ້ຢືມນຳສະຖາບັນການເງິນໄລຍະສັ້ນ) */
+const SHORT_TERM_CODE = '412';
 const PREVIEW_ROWS = 6;
 
 type Inputs = {
