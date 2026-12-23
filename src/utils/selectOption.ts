@@ -71,7 +71,6 @@ export type EmployeeOption = {
   /** ສະກຸນເງິນເດືອນຂອງຄົນ — ບໍ່ມີສິດເງິນເດືອນ = api ບໍ່ສົ່ງ */
   pay_currency?: PayCurrency;
 };
-export type UserType = { _uuid: number; names: string };
 
 // ===================== ກົນໄກກາງ =====================
 
@@ -159,7 +158,6 @@ const toBranch = (i: BranchOption) => ({ ...i, label: `${i.branch_code} · ${i.n
 const toShift = (i: ShiftOption) => ({ ...i, label: `${i.code} · ${i.name} (${i.work_start}–${i.work_end})`, value: i._uuid });
 const toEmployee = (i: EmployeeOption) =>
   ({ ...i, label: `${i.emp_code} ${[i.first_name, i.last_name].filter(Boolean).join(' ')}`, value: i._uuid });
-const toUserType = (i: UserType) => ({ ...i, label: i.names, value: i._uuid });
 
 // ===================== ບັນຊີ / ການເງິນ =====================
 /** ສະກຸນເງິນ (GET /currency) — icon = ທຸງ, genus = ສັນຍາລັກ (₭, $, ฿), rate = ອັດຕາແລກປ່ຽນປັດຈຸບັນ */
@@ -276,6 +274,3 @@ export const useShifts = (enabled = true) => useApiOptions<ShiftOption>(enabled 
 
 /** ພະນັກງານທີ່ເຮັດວຽກຢູ່ — label "EMP-0001 ຊື່ ນາມສະກຸນ" */
 export const useEmployees = () => useApiOptions<EmployeeOption>('/employee/option', toEmployee);
-
-/** ປະເພດຜູ້ໃຊ້ (1 ຜູ້ດູແລລະບົບ, 2 ຜູ້ໃຊ້ທົ່ວໄປ) */
-export const useUserTypes = () => useApiOptions<UserType>('/user/type', toUserType);

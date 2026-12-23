@@ -14,7 +14,7 @@ type MainMenuRow = {
   icons?: string;
   path: string;
   locked?: boolean;
-  /** GET /menu/all: ຫົວໜ້າສາຂາເປີດເມນູນີ້ໄດ້ (ແຍກຂໍ້ມູນຕາມສາຂາແລ້ວ) */
+  /** GET /menu/all: ຕິກໃຫ້ບັນຊີຂອງສາຂາໄດ້ (ແຍກຂໍ້ມູນຕາມສາຂາແລ້ວ) */
   branch_ok?: boolean;
 };
 
@@ -29,7 +29,7 @@ export type AccountMenu = Shortcut & {
   iconClass: string;
   locked: boolean;
   lockable: boolean;
-  /** ຫົວໜ້າສາຂາເປີດໄດ້ (ສະເພາະຈາກ useAllAccountMenus) */
+  /** ຕິກໃຫ້ບັນຊີຂອງສາຂາໄດ້ (ສະເພາະຈາກ useAllAccountMenus) */
   branchOk?: boolean;
 };
 
@@ -48,7 +48,7 @@ const isExtra = (id: ShortcutId) => isSelfService(id) || id === PLATFORM.id;
  * ເມນູທີ່ຜູ້ໃຊ້ຄົນນີ້ເຂົ້າໄດ້ (backend ກັ່ນຕາມ tbl_users.menu_access ແລ້ວ). all = ໄດ້ທຸກເມນູ.
  * ໃຊ້ຮ່ວມກັນທັງ Shell, desktop ແລະ ໜ້າຕັ້ງລະຫັດ — ໂຫຼດຄືນແລ້ວທຸກບ່ອນເຫັນທັນທີ
  */
-let menuState: { rows: MainMenuRow[]; all: boolean; branches: MyBranch[] | null } | null = null;
+let menuState: { rows: MainMenuRow[]; all: boolean; branches: MyBranch[] | null; userAdmin: boolean } | null = null;
 /**
  * ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ (GET /employee/me): undefined = ຍັງບໍ່ຮູ້, null = ບໍ່ໄດ້ຜູກ (ຫຼື ລາອອກແລ້ວ).
  * ຜູກແລ້ວ = ເຫັນ "ພື້ນທີ່ຂອງຂ້ອຍ" ແລະ ໃຊ້ຂໍ້ມູນຂອງຕົນເອງຄືໃນ app ພະນັກງານ (backend: selfEmployee)
@@ -67,7 +67,8 @@ export const refreshAccountMenus = async () => {
   refreshCompanyPlan().catch((error) => console.error(error));
   const [menus, self] = await Promise.allSettled([getApi('/menu/main'), getApi('/employee/me')]);
   if (menus.status === 'fulfilled') {
-    menuState = { rows: menus.value.data?.data ?? [], all: menus.value.data?.all !== false, branches: menus.value.data?.branches ?? null };
+    const { data, all, branches, user_admin } = menus.value.data ?? {};
+    menuState = { rows: data ?? [], all: all !== false, branches: branches ?? null, userAdmin: user_admin !== false };
   } else {
     console.error(menus.reason);
   }
@@ -149,10 +150,13 @@ export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id ==
 export const useHrPays = () => !planHas(useCompanyPlan(), 'accounting');
 
 /**
- * ສາຂາທີ່ບັນຊີນີ້ຄຸມ (tbl_users.branch_scope) — null = ທຸກສາຂາ (admin ຫຼັກ), array = ຫົວໜ້າສາຂາ.
+ * ສາຂາທີ່ບັນຊີນີ້ຄຸມ (tbl_users.branch_scope) — null = ທຸກສາຂາ, array = ບັນຊີຂອງສາຂາ (ຫົວໜ້າ / ຜູ້ໃຊ້ທົ່ວໄປ).
  * backend ກັ່ນຂໍ້ມູນ ແລະ ປິດ API ອື່ນໃຫ້ແລ້ວ (403 BRANCH_ONLY) — ໜ້າເວັບໃຊ້ຊ່ອນປຸ່ມ / ຕົວເລືອກທີ່ໃຊ້ບໍ່ໄດ້
  */
 export const useMyBranches = () => useSyncExternalStore(subscribe, () => menuState?.branches ?? null);
+
+/** ຈັດການບັນຊີຜູ້ໃຊ້ໄດ້ (ຜູ້ດູແລລະບົບ / ຫົວໜ້າສາຂາ) — ກົງກັບ managesUsers ຂອງ backend: ຜູ້ໃຊ້ທົ່ວໄປບໍ່ໄດ້ ເຖິງຕິກທຸກເມນູ */
+export const useIsUserAdmin = () => useSyncExternalStore(subscribe, () => !!menuState?.userAdmin);
 
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);

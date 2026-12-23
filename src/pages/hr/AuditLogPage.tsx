@@ -4,6 +4,7 @@ import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { useBranchName } from './branch/branchKit';
 import { formatNumber } from '../../utils/configApi';
+import { userTypeOf } from './hrApi';
 import { FilterSelect, SearchBox } from '../account/setting/settingKit';
 import { MonthStepper } from './attendance/attendanceKit';
 import { useGetData } from './attendance/attendanceApi';
@@ -168,6 +169,7 @@ const AuditLogPage = () => {
       }
     }
     if (value === null || value === undefined || value === '') return <span className="audit-empty">—</span>;
+    if (field === 'type_user') return t(userTypeOf(Number(value)).label);
     const names = data?.names?.[field];
     if (names && names[String(value)]) return names[String(value)];
     if (field === 'status' || field === 'work_status') {

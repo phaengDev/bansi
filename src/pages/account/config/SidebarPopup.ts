@@ -11,7 +11,7 @@ export type SidebarPopupItem = {
   label: string;
   /** ຂຶ້ນສະເພາະເມື່ອບໍລິສັດເປີດຟັງຊັນນີ້ (ຕັ້ງຄ່າບັນຊີ → ຕັ້ງຄ່າທົ່ວໄປ) — ເບິ່ງ withFeatures() */
   feature?: MenuFeature;
-  /** ຂໍ້ມູນກາງຂອງທັງບໍລິສັດ — ຫົວໜ້າສາຂາບໍ່ເຫັນ (ເບິ່ງ forBranchHead) */
+  /** ຂໍ້ມູນກາງຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາບໍ່ເຫັນ (ເບິ່ງ forBranchHead) */
   mainAdmin?: boolean;
 };
 
@@ -464,15 +464,17 @@ export const toRailNav = (groups: SidebarPopupGroup[], t: (key: string) => strin
     items.map((item) => ({ ...item, label: t(item.label), group: t(group) }))
   );
 
-/** ເອົາລາຍການທີ່ບໍລິສັດປິດຟັງຊັນໄວ້ອອກ (ກຸ່ມທີ່ບໍ່ເຫຼືອລາຍການ ຖືກເອົາອອກນຳ) */
-export const withFeatures = (groups: SidebarPopupGroup[], on: (feature: NonNullable<SidebarPopupItem['feature']>) => boolean) =>
-  groups
-    .map((g) => ({ ...g, items: g.items.filter((item) => !item.feature || on(item.feature)) }))
-    .filter((g) => g.items.length);
+/** ເອົາສະເພາະລາຍການທີ່ keep (ກຸ່ມທີ່ບໍ່ເຫຼືອລາຍການ ຖືກເອົາອອກນຳ) */
+export const keepItems = (groups: SidebarPopupGroup[], keep: (item: SidebarPopupItem) => boolean) =>
+  groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length);
 
-/** ຫົວໜ້າສາຂາ (limited): ເອົາໜ້າຂໍ້ມູນກາງຂອງທັງບໍລິສັດອອກ — backend ປິດໄວ້ຄືກັນ */
+/** ເອົາລາຍການທີ່ບໍລິສັດປິດຟັງຊັນໄວ້ອອກ */
+export const withFeatures = (groups: SidebarPopupGroup[], on: (feature: NonNullable<SidebarPopupItem['feature']>) => boolean) =>
+  keepItems(groups, (item) => !item.feature || on(item.feature));
+
+/** ບັນຊີຂອງສາຂາ (limited): ເອົາໜ້າຂໍ້ມູນກາງຂອງທັງບໍລິສັດອອກ — backend ປິດໄວ້ຄືກັນ */
 export const forBranchHead = (groups: SidebarPopupGroup[], limited: boolean) =>
-  (limited ? groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.mainAdmin) })).filter((g) => g.items.length) : groups);
+  (limited ? keepItems(groups, (item) => !item.mainAdmin) : groups);
 
 /** ລາຍການທຳອິດ — ໃຊ້ເປັນຄ່າຕັ້ງຕົ້ນຂອງ `railActiveKey` */
 export const firstRailKey = (groups: SidebarPopupGroup[]) => groups[0]?.items[0]?.key ?? '';

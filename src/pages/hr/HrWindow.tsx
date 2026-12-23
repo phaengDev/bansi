@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import AppPage from '../../components/Elements/AppPage';
 import { useT } from '../../context/LanguageContext';
-import { HR_MENU, forBranchHead, toRailNav, withFeatures } from '../account/config/SidebarPopup';
+import { HR_MENU, forBranchHead, keepItems, toRailNav, withFeatures } from '../account/config/SidebarPopup';
 import { featureOn, useAccountSetting } from '../account/accountSettings';
 import UserPage from './UserPage';
 import CompanyPage from './CompanyPage';
@@ -14,7 +14,7 @@ import SkillPage from './SkillPage';
 import OrgChartPage from './org/OrgChartPage';
 import AppReleasePage from './AppReleasePage';
 import AuditLogPage from './AuditLogPage';
-import { useMyBranches } from '../account/accountMenus';
+import { useIsUserAdmin, useMyBranches } from '../account/accountMenus';
 import { useRailKey } from '../account/windowMemory';
 
 /** key ຂອງເມນູ (HR_MENU) → ໜ້າ */
@@ -35,14 +35,18 @@ const HR_PAGES: Record<string, ReactNode> = {
 /**
  * ໜ້າຕ່າງ ຕັ້ງຄ່າຂໍ້ມູນພື້ນຖານ (HR) — ແຖບຊ້າຍ: ຜູ້ໃຊ້ລະບົບ, ອັບເດດແອັບພະນັກງານ, ຂໍ້ມູນບໍລິສັດ, ພະແນກ ແລະ ຕຳແໜ່ງ
  * (ພະນັກງານ ແຍກເປັນໄອຄອນຂອງຕົນເອງເທິງ desktop — Shell.tsx).
- * ຫົວໜ້າສາຂາເຫັນສະເພາະ ຜູ້ໃຊ້ລະບົບ (ບັນຊີຂອງພະນັກງານໃນສາຂາຕົນເອງ).
+ * ຫົວໜ້າສາຂາເຫັນສະເພາະ ຜູ້ໃຊ້ລະບົບ (ບັນຊີຂອງພະນັກງານໃນສາຂາຕົນເອງ); ຜູ້ໃຊ້ທົ່ວໄປ ບໍ່ເຫັນໜ້າຜູ້ໃຊ້ລະບົບ.
  * ເປືອກດຽວກັບໜ້າຕັ້ງຄ່າບັນຊີ (ຫົວ = ຊື່ເມນູທີ່ເລືອກ)
  */
 const HrWindow = () => {
   const t = useT();
   const setting = useAccountSetting();
   const limited = !!useMyBranches();
-  const menu = useMemo(() => forBranchHead(withFeatures(HR_MENU, (f) => featureOn(setting, f)), limited), [setting, limited]);
+  const userAdmin = useIsUserAdmin();
+  const menu = useMemo(
+    () => keepItems(forBranchHead(withFeatures(HR_MENU, (f) => featureOn(setting, f)), limited), (item) => userAdmin || item.key !== 'users'),
+    [setting, limited, userAdmin],
+  );
   const [savedKey, setActiveKey] = useRailKey('hr', HR_MENU);
   const railNav = useMemo(() => toRailNav(menu, t), [menu, t]);
   // ແຖບທີ່ຈື່ໄວ້ຖືກປິດ (ບໍລິສັດປິດສາຂາ) = ກັບໄປແຖບທຳອິດ

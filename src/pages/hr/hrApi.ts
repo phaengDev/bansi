@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApi, postApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
-import type { Bank, Province, UserType } from '../../utils/selectOption';
+import type { Bank, Province } from '../../utils/selectOption';
 import type { PayCurrency } from './payroll/payrollApi';
 
 /**
@@ -15,14 +15,14 @@ import type { PayCurrency } from './payroll/payrollApi';
 export const ALLOW = 1;
 export const DENY = 2;
 
-/** ລະດັບຜູ້ໃຊ້ (tbl_typeuser._uuid) — 1 ສູງສຸດ, 2 ທຳມະດາ, 3 ທົ່ວໄປ; ຜູ້ໃຊ້ໃໝ່ເລີ່ມທີ່ທົ່ວໄປ */
-export const USER_LEVELS: Record<number, { icon: string }> = {
-  1: { icon: 'fa-crown' },
-  2: { icon: 'fa-user-tie' },
-  3: { icon: 'fa-user' },
-};
-export const DEFAULT_USER_LEVEL = 3;
-export const userLevelIcon = (level: number) => USER_LEVELS[Number(level)]?.icon ?? 'fa-user';
+/** ປະເພດຜູ້ໃຊ້ (tbl_users.type_user) — ກົງກັບ USER_TYPE ຂອງ backend: ກຳນົດວ່າໃຜຈັດການຫຍັງໄດ້ ບໍ່ກ່ຽວກັບເມນູທີ່ຕິກ */
+export const USER_TYPE = { admin: 1, head: 2, general: 3 } as const;
+export const USER_TYPES = [
+  { value: USER_TYPE.admin, label: 'hrTypeAdmin', hint: 'hrTypeAdminHint', icon: 'fa-crown' },
+  { value: USER_TYPE.head, label: 'hrTypeHead', hint: 'hrTypeHeadHint', icon: 'fa-user-tie' },
+  { value: USER_TYPE.general, label: 'hrTypeGeneral', hint: 'hrTypeGeneralHint', icon: 'fa-user' },
+];
+export const userTypeOf = (type: number) => USER_TYPES.find((x) => x.value === Number(type)) ?? USER_TYPES[USER_TYPES.length - 1];
 export const PERMISSIONS = [
   { key: 'creates', label: 'hrPermCreate', icon: 'fa-plus' },
   { key: 'updates', label: 'hrPermUpdate', icon: 'fa-pen' },
@@ -49,7 +49,7 @@ export const GENDERS = [
 ];
 
 // ປະເພດຂອງຊ່ອງເລືອກ (ທະນາຄານ, ແຂວງ, ປະເພດຜູ້ໃຊ້) ຢູ່ utils/selectOption ພ້ອມ hook ດຶງຂໍ້ມູນ
-export type { Bank, Province, UserType };
+export type { Bank, Province };
 
 /** GET /employee/summary/:id — ສະຫຼຸບຂ້າມໂມດູນຂອງພະນັກງານ */
 export type EmployeeSummary = {
@@ -94,11 +94,10 @@ export type User = {
   credit_approve_limit?: number | string | null;
   /** ເມນູທີ່ໃຊ້ໄດ້ — tbl_main_menu._uuid; null = ທຸກເມນູ */
   menu_access?: number[] | null;
-  /** ຂອບເຂດສາຂາ — null = ທຸກສາຂາ (admin ຫຼັກ), array = ຫົວໜ້າສາຂາ (0 = ສຳນັກງານໃຫຍ່); api ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+  /** ຂອບເຂດສາຂາ — null = ທຸກສາຂາ, array = ສະເພາະສາຂານັ້ນ (0 = ສຳນັກງານໃຫຍ່) */
   branch_scope?: number[] | null;
   /** ຜູ້ທີ່ login ຢູ່ແກ້ບັນຊີນີ້ໄດ້ບໍ — ຫົວໜ້າສາຂາ: ສະເພາະບັນຊີພະນັກງານຕົນເອງ ທີ່ສິດບໍ່ເກີນຕົນ */
   can_manage?: boolean;
-  typeuser?: UserType | null;
   employee?: EmployeeRef | null;
 };
 

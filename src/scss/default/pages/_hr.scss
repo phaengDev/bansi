@@ -1272,7 +1272,7 @@
   &.is-warn i { color: #c26a04; }
 }
 
-// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນບັດ): ທຸກສາຂາ = ຂຽວ, ຫົວໜ້າສາຂາ = ສົ້ມ, ພະນັກງານສາຂາ = ຟ້າ ----
+// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນບັດ): ທຸກສາຂາ = ຂຽວ, ສະເພາະສາຂາ = ສົ້ມ ----
 .hr-scope-tiles.is-invalid .acs-tiles button { border-color: #e5a3a3; background: #fff7f7; }
 .hr-scope-branches .rs-picker.is-invalid .rs-picker-toggle { border-color: #e5a3a3; background: #fff7f7; }
 .hr-scope-opt i { width: 16px; margin-right: 6px; color: #5b8f7f; text-align: center; }
@@ -1313,10 +1313,20 @@
   i { flex: none; font-size: 10.5px; }
   > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &.is-all { color: #0b7f58; background: #e6f6ee; }
-  &.is-staff { color: #1b5f94; background: #e7f2fb; }
 }
 
 .hr-scope-note { margin: -4px 2px 0; }
+
+@media (max-width: 767.98px) {
+  // ຕົວເລືອກ ປະເພດຜູ້ໃຊ້ / ຂອບເຂດສາຂາ: ລຽງລົງ ໃຫ້ເຫັນຄົບທຸກອັນ ບໍ່ຕ້ອງເລື່ອນຂ້າງ
+  .hr-type-tiles .acs-tiles,
+  .hr-scope-tiles .acs-tiles {
+    flex-direction: column;
+
+    button { flex: none; min-width: 0; white-space: normal; }
+  }
+  .hr-user-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; button { flex: none; white-space: nowrap; } }
+}
 
 .hr-user-app {
   display: flex;
