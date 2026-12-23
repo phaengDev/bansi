@@ -8,7 +8,7 @@ import { Notific } from '../../utils/Notification';
 import { InputField } from '../../utils/inputFields';
 import NameWithGenderField from '../../components/Elements/NameWithGenderField';
 import { useT } from '../../context/LanguageContext';
-import { useCanSeeSalary } from '../account/accountMenus';
+import { useCanSeeSalary, useMyBranches } from '../account/accountMenus';
 import { ChoiceTiles, FormStep, PickerField, SwitchRow } from '../account/setting/settingKit';
 import { ReportLineBox, bossOption, bossValue, useBossOptions } from './org/OrgBits';
 import { buildOrgTree, suggestBoss, useOrgData } from './org/orgModel';
@@ -126,6 +126,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [cv, setCv] = useState<File | null>(null);
+  const myBranches = useMyBranches();
   const [inputs, setInputs] = useState<any>({
     emp_code: data?.emp_code ?? '',
     first_name: data?.first_name ?? '',
@@ -137,7 +138,8 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
     position_id: data?.position_id ?? null,
     reports_to_id: data?.reports_to_id ?? null,
     // ສາຂາ (null = ສຳນັກງານໃຫຍ່) ແລະ ກະປະຈຳ (null = ເວລາປົກກະຕິ) — ສະເພາະບໍລິສັດທີ່ເປີດໃຊ້
-    branch_id: data?.branch_id ?? 0,
+    // ຫົວໜ້າສາຂາ: ພະນັກງານໃໝ່ຢູ່ສາຂາຂອງຕົນ
+    branch_id: data ? data.branch_id ?? 0 : myBranches?.[0]?._uuid ?? 0,
     shift_id: data?.shift_id ?? null,
     // ---- ຂໍ້ມູນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ) ----
     employee_type_id: data?.employee_type_id ?? null,
@@ -224,7 +226,7 @@ const EmployeeForm = ({ data, nextCode, onClose, onSaved }: Props) => {
   // ຮູບແບບການເຂົ້າວຽກ — ສ່ວນຫຼາຍທຸກຄົນ "ຕ້ອງສະແກນ"; ຫົວໜ້າ/ຜູ້ບໍລິຫານ 1–2 ຄົນ HR ຍົກເວັ້ນ
   const [attMode, setAttMode] = useState(Number(data?.attendance_mode) || ATT_NORMAL);
   const branchOptions = [
-    { value: 0, label: t('brHeadOffice') },
+    ...(!myBranches || myBranches.some((b) => b._uuid === 0) ? [{ value: 0, label: t('brHeadOffice') }] : []),
     ...branches.filter((b) => Number(b.status) === 1 || b._uuid === data?.branch_id).map((b) => ({ value: b._uuid, label: b.label })),
   ];
   const shiftOptions = shifts

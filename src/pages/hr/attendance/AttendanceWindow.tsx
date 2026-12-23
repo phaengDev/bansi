@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import AppPage from '../../../components/Elements/AppPage';
 import { useT } from '../../../context/LanguageContext';
-import { ATTENDANCE_MENU, toRailNav, withFeatures } from '../../account/config/SidebarPopup';
+import { ATTENDANCE_MENU, forBranchHead, toRailNav, withFeatures } from '../../account/config/SidebarPopup';
 import { featureOn, useAccountSetting } from '../../account/accountSettings';
 import { useHrPending } from '../hrPending';
 import AttendanceDaily from './AttendanceDaily';
@@ -15,6 +15,7 @@ import OtRequestPage from './OtRequestPage';
 import OvertimePage from './OvertimePage';
 import RosterPage from './RosterPage';
 import SwapPage from './SwapPage';
+import { useMyBranches } from '../../account/accountMenus';
 import { useRailKey } from '../../account/windowMemory';
 
 const PAGES: Record<string, ReactNode> = {
@@ -39,7 +40,8 @@ const PAGES: Record<string, ReactNode> = {
 const AttendanceWindow = () => {
   const t = useT();
   const setting = useAccountSetting();
-  const menu = useMemo(() => withFeatures(ATTENDANCE_MENU, (f) => featureOn(setting, f)), [setting]);
+  const limited = !!useMyBranches();
+  const menu = useMemo(() => forBranchHead(withFeatures(ATTENDANCE_MENU, (f) => featureOn(setting, f)), limited), [setting, limited]);
   const [savedKey, setActiveKey] = useRailKey('attendance', ATTENDANCE_MENU);
   const pending = useHrPending();
   // ຕົວເລກສີແດງ = ຄຳຂໍທີ່ລໍຖ້າ HR (ລາພັກ, ລືມສະແກນ, OT, ແລກກະ) + ມາວຽກວັນພັກທີ່ຍັງບໍ່ມີ OT

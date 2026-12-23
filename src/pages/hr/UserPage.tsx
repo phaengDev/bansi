@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Checkbox, Form, NumberInput, Schema, Toggle } from 'rsuite';
 import type { FormInstance } from 'rsuite';
 import { InputField, newPasswordProps, currentPasswordProps } from '../../utils/inputFields';
@@ -9,7 +9,7 @@ import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
 import { formatNumber } from '../../utils/configApi';
 import { useT } from '../../context/LanguageContext';
 import { amountFormatter } from '../account/gl/glKit';
-import { featureOn, useAccountSetting } from '../account/accountSettings';
+import { featureOn, useAccountSetting, useHrFeatures } from '../account/accountSettings';
 import { useEmployees, useUserTypes, type EmployeeOption } from '../../utils/selectOption';
 import { ChoiceTiles, FormSection, ListState, PickerField, SettingModal, SettingToolbar } from '../account/setting/settingKit';
 import { runSave, saveSetting, useStatusToggle } from '../account/setting/settingApi';
@@ -19,8 +19,10 @@ import {
 } from './hrApi';
 import { HrAvatar, employeeLabel } from './hrKit';
 import {
-  MENU_GROUPS, USER_ADMIN_MENU_PATH, menuGroupOf, refreshAccountMenus, useAllAccountMenus, type AccountMenu,
+  MENU_GROUPS, USER_ADMIN_MENU_PATH, menuGroupOf, refreshAccountMenus, useAllAccountMenus, useMyBranches, type AccountMenu,
 } from '../account/accountMenus';
+import BranchScopeSection, { type BranchScopeValue } from './branch/BranchScopeSection';
+import { useBranchChoices } from './branch/branchKit';
 
 const { StringType, NumberType } = Schema.Types;
 const MIN_PASSWORD = 6;
@@ -89,8 +91,12 @@ const MenuAccessPicker = ({ menus, value, onChange, lockedId }: {
   );
 };
 
-const UserForm = ({ data, types, menus, onClose, onSaved }: {
+const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose, onSaved }: {
   data: User | null;
+  /** ບັນຊີຂອງຜູ້ທີ່ login ຢູ່ — ຫົວໜ້າສາຂາໃຫ້ສິດຄົນອື່ນໄດ້ບໍ່ເກີນຂອງຕົນ */
+  me?: User;
+  /** api ຮູ້ຈັກຂອບເຂດສາຂາແລ້ວ (ລຸ້ນເກົ່າ = ບໍ່ສະແດງສ່ວນນັ້ນ) */
+  scoped: boolean;
   types: UserType[];
   /** ທຸກເມນູ (GET /menu/all) — null = ກຳລັງໂຫຼດ */
   menus: AccountMenu[] | null;
@@ -102,12 +108,25 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
   const isSelf = !!data && data.user_uuid === selfId();
   const [saving, setSaving] = useState(false);
   const employees = useEmployees();
+  // ຫົວໜ້າສາຂາ (myBranches ບໍ່ແມ່ນ null): ຕ້ອງເລືອກພະນັກງານຂອງຕົນ, ໃຫ້ສິດບໍ່ເກີນຕົນເອງ
+  const myBranches = useMyBranches();
+  const limit = myBranches ? me : undefined;
+  const mayGive = (key: PermissionKey | ApprovalKey) => !limit || Number(limit[key]) === ALLOW;
+  const types = limit ? allTypes.filter((x) => x._uuid >= Number(limit.type_user)) : allTypes;
+  const branchesOn = useHrFeatures().branches;
+  const [scope, setScope] = useState<BranchScopeValue>(() => (data
+    ? { mode: data.branch_scope ? 'branch' : 'all', ids: data.branch_scope ?? [] }
+    : { mode: myBranches ? 'branch' : null, ids: myBranches?.map((b) => b._uuid) ?? [] }));
+  const [scopeInvalid, setScopeInvalid] = useState(false);
+  const inBranch = scoped && scope.mode === 'branch';
+  // ບັນຊີຫົວໜ້າສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ
+  const menus = useMemo(() => (inBranch ? everyMenu?.filter((menu) => menu.branchOk) ?? null : everyMenu), [everyMenu, inBranch]);
   const [type, setType] = useState<number>(
     data?.type_user ?? types.find((x) => x._uuid === DEFAULT_USER_LEVEL)?._uuid ?? types[types.length - 1]?._uuid ?? DEFAULT_USER_LEVEL
   );
   const [perms, setPerms] = useState<Record<PermissionKey, boolean>>({
-    creates: data ? Number(data.creates) === ALLOW : true,
-    updates: data ? Number(data.updates) === ALLOW : true,
+    creates: data ? Number(data.creates) === ALLOW : mayGive('creates'),
+    updates: data ? Number(data.updates) === ALLOW : mayGive('updates'),
     deletes: data ? Number(data.deletes) === ALLOW : false,
   });
   /** ສິດອະນຸມັດຜ່ານ app — ຕິກໄດ້ເມື່ອຜູກພະນັກງານແລ້ວ */
@@ -116,7 +135,7 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
   );
   /** ເມນູທີ່ຕິກ — null = ຍັງບໍ່ໄດ້ແຕະ (ໃຊ້ຄ່າເດີມຂອງບັນຊີ ເມື່ອລາຍການເມນູໂຫຼດແລ້ວ) */
   const [menuPick, setMenuPick] = useState<number[] | null>(null);
-  const menuIds = menuPick ?? (menus ? initialMenuIds(menus, data?.menu_access) : []);
+  const menuIds = menuPick ? menuPick.filter((id) => menus?.some((menu) => menu.menuId === id)) : menus ? initialMenuIds(menus, data?.menu_access) : [];
   const adminMenuId = isSelf ? menus?.find((menu) => menu.path === USER_ADMIN_MENU_PATH)?.menuId : undefined;
   const [inputs, setInputs] = useState<any>({
     user_name: data?.user_name ?? '',
@@ -144,7 +163,7 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
   const model = Schema.Model<any>({
     user_name: StringType().isRequired(t('inputRequired')),
     phones: StringType().isRequired(t('inputRequired')).pattern(/^\+?[\d\s-]{6,24}$/, t('hrPhoneInvalid')),
-    employee_id: NumberType(),
+    employee_id: limit ? NumberType().isRequired(t('selectRequired')) : NumberType(),
     ...(data
       ? {}
       : {
@@ -172,6 +191,12 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
   const hasMenus = !!menus?.length;
   const submit = async () => {
     if (!formRef.current?.check()) return;
+    const scopeMissing = scoped && ((branchesOn && !scope.mode) || (inBranch && !scope.ids.length));
+    setScopeInvalid(scopeMissing);
+    if (scopeMissing) {
+      Notific.warning(scope.mode ? 'hrScopeNeedBranch' : 'hrScopeNeedPick');
+      return;
+    }
     if (hasMenus && !menuIds.length) {
       Notific.warning('hrMenuNeedOne');
       return;
@@ -184,9 +209,11 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
       ...Object.fromEntries(PERMISSIONS.map((p) => [p.key, perms[p.key] ? ALLOW : DENY])),
       // ບໍ່ຜູກພະນັກງານ = ອະນຸມັດໃນ app ບໍ່ໄດ້ (backend ລ້າງໃຫ້ຄືກັນ)
       ...Object.fromEntries(APP_APPROVALS.map((a) => [a.key, inputs.employee_id && approvals[a.key] ? 1 : 0])),
-      // ຕິກຄົບ = null (ທຸກເມນູ ລວມເມນູທີ່ເພີ່ມພາຍຫຼັງ); ລາຍການເມນູໂຫຼດບໍ່ໄດ້ = ບໍ່ສົ່ງ (ຄົງຄ່າເດີມ)
-      ...(hasMenus ? { menu_access: menuIds.length >= menus!.filter((m) => m.menuId).length ? null : menuIds } : {}),
-      ...(creditOn ? { credit_approve_limit: inputs.credit_approve_limit === null || inputs.credit_approve_limit === '' ? null : Number(String(inputs.credit_approve_limit).replace(/,/g, '')) } : {}),
+      ...(scoped ? { branch_scope: inBranch ? scope.ids : null } : {}),
+      // ຕິກຄົບ = null (ທຸກເມນູ ລວມເມນູທີ່ເພີ່ມພາຍຫຼັງ); ລາຍການເມນູໂຫຼດບໍ່ໄດ້ = ບໍ່ສົ່ງ (ຄົງຄ່າເດີມ).
+      // ຫົວໜ້າສາຂາ = ສົ່ງລາຍການສະເໝີ (ປ່ຽນເປັນທຸກສາຂາພາຍຫຼັງ ບໍ່ກາຍເປັນໄດ້ທຸກເມນູເອງ)
+      ...(hasMenus ? { menu_access: !inBranch && menuIds.length >= menus!.filter((m) => m.menuId).length ? null : menuIds } : {}),
+      ...(creditOn && !inBranch ? { credit_approve_limit: inputs.credit_approve_limit === null || inputs.credit_approve_limit === '' ? null : Number(String(inputs.credit_approve_limit).replace(/,/g, '')) } : {}),
       ...(data ? {} : { password: inputs.password, status: 1 }),
     };
     if (await runSave(() => saveSetting('/user', data?.user_uuid, payload), setSaving)) {
@@ -203,12 +230,12 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
   };
 
   return (
-    <SettingModal title={t(data ? 'hrUserEdit' : 'hrUserAdd')} hint={t('hrUserHint')} icon="fa-user-shield" saving={saving} onClose={onClose} onSubmit={submit} wide>
+    <SettingModal title={t(data ? 'hrUserEdit' : 'hrUserAdd')} hint={t(limit ? 'hrScopeFormHint' : 'hrUserHint')} icon="fa-user-shield" saving={saving} onClose={onClose} onSubmit={submit} wide>
       <Form fluid ref={formRef} model={model} formValue={inputs} onChange={handleChange}>
         <FormSection title={t('hrAccount')}>
           <div className="is-wide">
-            <PickerField name="employee_id" label={t('hrLinkEmployee')} data={employeeOptions} required={false}
-              placeholder={t('hrNoEmployee')} renderOption={employeeLabel} renderValue={employeeLabel}
+            <PickerField name="employee_id" label={t('hrLinkEmployee')} data={employeeOptions} required={!!limit}
+              placeholder={t(limit ? 'hrScopePickEmployee' : 'hrNoEmployee')} renderOption={employeeLabel} renderValue={employeeLabel}
               disabledItemValues={employeeOptions.filter((o) => o.disabled).map((o) => o.value)}
             />
           </div>
@@ -228,11 +255,12 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
             options={types.map((x) => ({ value: x._uuid, label: x.names, icon: userLevelIcon(x._uuid) }))}
           />
         </FormSection>
+        {scoped && <BranchScopeSection value={scope} onChange={setScope} isSelf={isSelf} invalid={scopeInvalid} onClose={onClose} />}
         <FormSection title={t('hrPermissions')} note={isSelf && <><i className="fa-solid fa-circle-info" /> {t('hrSelfPermNote')}</>}>
           {/* ສິດທັງ 3 ເປັນ checkbox ແຖວດຽວ — ຕິກ = ອະນຸຍາດ */}
           <div className="is-wide hr-perms" role="group" aria-label={t('hrPermissions')}>
             {PERMISSIONS.map((p) => {
-              const locked = isSelf && p.key === 'updates';
+              const locked = (isSelf && p.key === 'updates') || !mayGive(p.key);
               return (
                 <Checkbox key={p.key} checked={perms[p.key]} disabled={locked}
                   className={`hr-perm${perms[p.key] ? ' is-on' : ''}`}
@@ -251,7 +279,7 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
           ) : hasMenus && (
             <>
               <MenuAccessPicker menus={menus} value={menuIds} onChange={setMenuPick} lockedId={adminMenuId} />
-              <p className="is-wide hr-app-hint"><i className="fa-solid fa-table-cells-large" /> {t('hrMenuAccessHint')}</p>
+              <p className="is-wide hr-app-hint"><i className="fa-solid fa-table-cells-large" /> {t(inBranch ? 'hrScopeMenuNote' : 'hrMenuAccessHint')}</p>
               {isSelf && <p className="is-wide hr-app-hint is-warn"><i className="fa-solid fa-lock" /> {t('hrMenuSelfNote')}</p>}
             </>
           )}
@@ -262,7 +290,7 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
             {APP_APPROVALS.map((a) => {
               const on = !!inputs.employee_id && approvals[a.key];
               return (
-                <Checkbox key={a.key} checked={on} disabled={!inputs.employee_id}
+                <Checkbox key={a.key} checked={on} disabled={!inputs.employee_id || !mayGive(a.key)}
                   className={`hr-perm${on ? ' is-on' : ''}`}
                   onChange={(_, checked) => setApprovals({ ...approvals, [a.key]: checked })}
                 >
@@ -277,7 +305,7 @@ const UserForm = ({ data, types, menus, onClose, onSaved }: {
           </p>
         </FormSection>
         {/* ວົງເງິນອະນຸມັດສິນເຊື່ອ: ຜູ້ອະນຸມັດຂັ້ນສຸດທ້າຍຕ້ອງມີວົງເງິນ ≥ ຍອດກູ້ (ຫວ່າງ = ບໍ່ຈຳກັດ) */}
-        {creditOn && (
+        {creditOn && !inBranch && (
           <FormSection title={t('hrCreditLimit')}>
             <div className="acc-fa-money">
               <InputField name="credit_approve_limit" label={t('hrCreditLimitField')} required={false} accepter={NumberInput} formatter={amountFormatter}
@@ -362,14 +390,30 @@ const UserMenus = ({ access, menus }: { access: number[] | null | undefined; men
   );
 };
 
+type BranchChoice = { value: number; label: string };
+
+/** ປ້າຍຂອບເຂດ: admin ຫຼັກ (ທຸກສາຂາ) ຫຼື ຫົວໜ້າສາຂາ + ຊື່ສາຂາທີ່ຄຸມ */
+const ScopeTag = ({ scope, choices }: { scope: number[] | null | undefined; choices: BranchChoice[] }) => {
+  const t = useT();
+  const names = scope?.map((id) => choices.find((b) => b.value === id)?.label ?? `#${id}`).join(', ');
+  return (
+    <em className={`hr-scope-tag${scope ? '' : ' is-all'}`} title={names ? `${t('hrScopeBranch')}: ${names}` : t('hrScopeAllHint')}>
+      <i className={`fa-solid ${scope ? 'fa-code-branch' : 'fa-globe'}`} />
+      <span>{scope ? `${t('hrScopeBranch')} · ${names || '—'}` : t('hrScopeAll')}</span>
+    </em>
+  );
+};
+
 /**
  * ບັດຜູ້ໃຊ້ — ແຖບສີຕາມລະດັບ (1 ສູງສຸດ = ມ່ວງ, 2 ທຳມະດາ = ຟ້າ, 3 ທົ່ວໄປ = ຂຽວ) + ຮູບໃຫຍ່, ຊື່ / ປະເພດ, ເບີເຂົ້າລະບົບ + ພະນັກງານທີ່ຜູກ,
  * ສິດ 3 ຊ່ອງ (ເພີ່ມ / ແກ້ໄຂ / ລຶບ) ແລະ ປຸ່ມ ແກ້ໄຂ · ປ່ຽນລະຫັດຜ່ານ · ລຶບ. ເປີດ/ປິດບັນຊີຢູ່ມຸມຂວາເທິງ (ບັນຊີຕົນເອງປິດບໍ່ໄດ້)
  */
-const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword, onDelete }: {
+const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, onPassword, onDelete }: {
   user: User;
   /** ທຸກເມນູ — ສະແດງເມນູທີ່ບັນຊີນີ້ໃຊ້ໄດ້ */
   menus: AccountMenu[] | null;
+  /** ຊື່ສາຂາ ສຳລັບປ້າຍ ທຸກສາຂາ / ຫົວໜ້າສາຂາ — ບໍ່ມີ = ບໍ່ສະແດງປ້າຍ */
+  branches?: BranchChoice[];
   isSelf: boolean;
   toggling: boolean;
   onToggle: (on: boolean) => void;
@@ -379,7 +423,13 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
 }) => {
   const t = useT();
   const active = Number(user.status) === 1;
+  // ຫົວໜ້າສາຂາເຫັນບັນຊີທີ່ໃຫຍ່ກວ່າຕົນ (ພະນັກງານສາຂາດຽວກັນ) ແຕ່ແກ້ບໍ່ໄດ້
+  const manageable = user.can_manage !== false;
+  const mayEdit = canEdit && manageable;
+  const lockedTitle = manageable ? undefined : t(isSelf ? 'hrScopeSelfLocked' : 'hrScopeLocked');
   const level = Number(user.type_user);
+  // ຫົວໜ້າສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ ("ທຸກເມນູ" ຂອງລາວ = ຊຸດນີ້)
+  const branchMenus = menus?.filter((menu) => menu.menuId && menu.branchOk) ?? [];
   const employee = user.employee;
   const employeeText = employee ? `${employee.emp_code} · ${fullName(employee)}` : '';
 
@@ -390,8 +440,8 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
           {isSelf ? (
             <><i className="hr-user-dot" /> {t('active')}</>
           ) : (
-            <label title={t(active ? 'statusTurnOff' : 'statusTurnOn')}>
-              <Toggle size="sm" checked={active} loading={toggling} disabled={!canEdit || toggling} onChange={onToggle} />
+            <label title={lockedTitle ?? t(active ? 'statusTurnOff' : 'statusTurnOn')}>
+              <Toggle size="sm" checked={active} loading={toggling} disabled={!mayEdit || toggling} onChange={onToggle} />
               {t(active ? 'active' : 'inactive')}
             </label>
           )}
@@ -406,6 +456,7 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
             <em className="hr-user-type"><i className={`fa-solid ${userLevelIcon(level)}`} /> {user.typeuser?.names ?? '—'}</em>
             {isSelf && <span className="hr-self">{t('hrYou')}</span>}
           </span>
+          {branches && <ScopeTag scope={user.branch_scope} choices={branches} />}
         </span>
       </div>
 
@@ -438,7 +489,7 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
       </div>
 
       {/* ເມນູທີ່ໃຊ້ໄດ້ — ທຸກເມນູ ຫຼື ໄອຄອນສີຂອງແຕ່ລະເມນູ */}
-      {!!menus?.length && <UserMenus access={user.menu_access} menus={menus} />}
+      {!!menus?.length && <UserMenus access={user.branch_scope ? user.menu_access ?? branchMenus.map((menu) => menu.menuId!) : user.menu_access} menus={user.branch_scope ? branchMenus : menus} />}
 
       {/* ສິດອະນຸມັດຜ່ານແອັບ (ສະເພາະທີ່ໄດ້) */}
       {user.credit_approve_limit !== null && user.credit_approve_limit !== undefined && (
@@ -457,10 +508,10 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
       )}
 
       <div className="hr-user-actions">
-        <button type="button" disabled={!canEdit} onClick={onEdit}><i className="fa-solid fa-pen" /> {t('edit')}</button>
-        <button type="button" disabled={!isSelf && !canEdit} onClick={onPassword}><i className="fa-solid fa-key" /> {t('hrChangePassword')}</button>
+        <button type="button" disabled={!mayEdit} title={lockedTitle} onClick={onEdit}><i className="fa-solid fa-pen" /> {t('edit')}</button>
+        <button type="button" disabled={!isSelf && !mayEdit} title={isSelf ? undefined : lockedTitle} onClick={onPassword}><i className="fa-solid fa-key" /> {t('hrChangePassword')}</button>
         {!isSelf && (
-          <button type="button" className="is-danger" disabled={!canDelete} title={t('delete')} aria-label={t('delete')} onClick={onDelete}>
+          <button type="button" className="is-danger" disabled={!canDelete || !manageable} title={lockedTitle ?? t('delete')} aria-label={t('delete')} onClick={onDelete}>
             <i className="fa-solid fa-trash" />
           </button>
         )}
@@ -469,9 +520,13 @@ const UserCard = ({ user, menus, isSelf, toggling, onToggle, onEdit, onPassword,
   );
 };
 
+/** ຕົວກັ່ນບັນຊີ: ທັງໝົດ / admin ຫຼັກ (ທຸກສາຂາ) / ຫົວໜ້າສາຂາ */
+type ScopeFilter = 'any' | 'all' | 'branch';
+
 /**
  * ຜູ້ໃຊ້ລະບົບ — ບັນຊີເຂົ້າລະບົບ (ເບີໂທ + ລະຫັດຜ່ານ), ປະເພດ, ພະນັກງານທີ່ຜູກ ແລະ ສິດ ເພີ່ມ/ແກ້/ລຶບ.
- * ເປີດ/ປິດບັນຊີຈາກບັດ (ບັນຊີຕົນເອງປິດບໍ່ໄດ້), ປ່ຽນລະຫັດຜ່ານ, ລຶບ
+ * ເປີດ/ປິດບັນຊີຈາກບັດ (ບັນຊີຕົນເອງປິດບໍ່ໄດ້), ປ່ຽນລະຫັດຜ່ານ, ລຶບ.
+ * ຂອບເຂດສາຂາ: admin ຫຼັກ = ທຸກສາຂາ; ຫົວໜ້າສາຂາເຫັນ ແລະ ສ້າງໄດ້ສະເພາະບັນຊີຂອງພະນັກງານໃນສາຂາຕົນເອງ
  */
 const UserPage = () => {
   const t = useT();
@@ -483,10 +538,19 @@ const UserPage = () => {
   const [editing, setEditing] = useState<User | null | undefined>(undefined);
   const [password, setPassword] = useState<User | null>(null);
   const me = selfId();
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('any');
+  const limited = !!useMyBranches();
+  const branchesOn = useHrFeatures().branches;
+  // api ລຸ້ນເກົ່າບໍ່ສົ່ງ branch_scope = ບໍ່ສະແດງຂອບເຂດສາຂາ
+  const scoped = rows.some((r) => r.branch_scope !== undefined);
+  const heads = rows.filter((r) => r.branch_scope).length;
+  const showScope = scoped && (branchesOn || heads > 0);
+  const showFilter = showScope && !limited;
+  const branchChoices = useBranchChoices(showScope);
 
   const q = keyword.trim().toLowerCase();
   const shown = rows.filter((r) =>
-    !q || `${r.user_name} ${r.phones} ${r.employee?.emp_code ?? ''} ${fullName(r.employee)}`.toLowerCase().includes(q));
+    (!showFilter || scopeFilter === 'any' || (scopeFilter === 'branch') === !!r.branch_scope) && (!q || `${r.user_name} ${r.phones} ${r.employee?.emp_code ?? ''} ${fullName(r.employee)}`.toLowerCase().includes(q)));
 
   const remove = (user: User) =>
     Notific.confirm(`${t('hrUserDeleteConfirm')} ${user.user_name}`, async () => {
@@ -511,14 +575,25 @@ const UserPage = () => {
         addLabel={t('hrUserAdd')}
         onAdd={() => setEditing(null)}
         canAdd={canCreate && types.length > 0}
-      />
+      >
+        {showFilter && (
+          <div className="acc-type-segment" role="tablist">
+            {([['any', 'all', '', rows.length], ['all', 'hrScopeAll', 'fa-globe', rows.length - heads], ['branch', 'hrScopeBranch', 'fa-code-branch', heads]] as const).map(([key, label, icon, count]) => (
+              <button key={key} type="button" role="tab" aria-selected={scopeFilter === key} className={scopeFilter === key ? 'is-active' : ''} onClick={() => setScopeFilter(key)}>
+                {icon && <><i className={`fa-solid ${icon}`} /> </>}{t(label)} <em>{count}</em>
+              </button>
+            ))}
+          </div>
+        )}
+      </SettingToolbar>
+      {limited && <p className="hr-app-hint hr-scope-note"><i className="fa-solid fa-code-branch" /> {t('hrScopePageNote')}</p>}
 
       <ListState loading={loading} empty={!shown.length} icon="fa-user-shield">
         <div className="hr-users">
           {shown.map((r) => {
             const isSelf = r.user_uuid === me;
             return (
-              <UserCard key={r.user_uuid} user={r} menus={menus} isSelf={isSelf}
+              <UserCard key={r.user_uuid} user={r} menus={menus} branches={showScope ? branchChoices : undefined} isSelf={isSelf}
                 toggling={statusToggle.busyId === r.user_uuid}
                 onToggle={(on) => statusToggle.toggle(r.user_uuid, on)}
                 onEdit={() => setEditing(r)}
@@ -530,7 +605,7 @@ const UserPage = () => {
         </div>
       </ListState>
 
-      {editing !== undefined && <UserForm data={editing} types={types} menus={menus} onClose={() => setEditing(undefined)} onSaved={reload} />}
+      {editing !== undefined && <UserForm data={editing} me={rows.find((r) => r.user_uuid === me)} scoped={scoped} types={types} menus={menus} onClose={() => setEditing(undefined)} onSaved={reload} />}
       {password && <PasswordForm user={password} onClose={() => setPassword(null)} />}
     </div>
   );

@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
-import { useCanSeeSalary } from '../account/accountMenus';
+import { useCanSeeSalary, useMyBranches } from '../account/accountMenus';
 import SalaryHistorySection from './SalaryHistorySection';
 import { AllowanceSection } from './payroll/allowanceKit';
 import { WelfareSection } from './payroll/welfareKit';
@@ -146,6 +146,8 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
     if (next) setEmployee(next);
     onChanged();
   };
+  /** ຫົວໜ້າສາຂາ: ການເຄື່ອນໄຫວ ເບິ່ງຢ່າງດຽວ, ການລາອອກ (ມີຜູ້ອະນຸມັດ) ຢູ່ກັບ admin ຫຼັກ */
+  const limited = !!useMyBranches();
   const [resigning, setResigning] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [summary, setSummary] = useState<EmployeeSummary | null>(null);
@@ -329,10 +331,10 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
         {!resigned && <LeaveQuotaSection employee={employee} />}
 
         {/* ການເຄື່ອນໄຫວ (ເລື່ອນຕຳແໜ່ງ, ຍ້າຍ, ປັບເງິນເດືອນ — ມີຜູ້ອະນຸມັດ) + ສະເໜີໃໝ່ */}
-        <MovementSection employee={employee} onChanged={onChanged} />
+        <MovementSection employee={employee} onChanged={onChanged} readOnly={limited} />
 
         {/* ການລາອອກ / ເລີກຈ້າງ (ມື້ສຸດທ້າຍ, ເງິນຊົດເຊີຍ) — ມີຜູ້ອະນຸມັດ */}
-        <ResignationSection employee={employee} onChanged={onChanged} />
+        {!limited && <ResignationSection employee={employee} onChanged={onChanged} />}
 
         {/* ຊັບສິນ / ອຸປະກອນ ທີ່ຖືຢູ່ (ເບີກ / ຮັບຄືນ) */}
         <AssetSection employee={employee} />

@@ -14,7 +14,12 @@ type MainMenuRow = {
   icons?: string;
   path: string;
   locked?: boolean;
+  /** GET /menu/all: ຫົວໜ້າສາຂາເປີດເມນູນີ້ໄດ້ (ແຍກຂໍ້ມູນຕາມສາຂາແລ້ວ) */
+  branch_ok?: boolean;
 };
+
+/** ສາຂາທີ່ບັນຊີນີ້ຄຸມ — _uuid 0 = ສຳນັກງານໃຫຍ່ (name = null) */
+export type MyBranch = { _uuid: number; name: string | null };
 
 /** ເມນູທີ່ສະແດງໃນໜ້າ desktop — shortcut ຂອງໜ້າເວັບ (tone, popup, ໜ້າ) + ຊື່/ໄອຄອນ/ສະຖານະລັອກ ຈາກ backend */
 export type AccountMenu = Shortcut & {
@@ -24,6 +29,8 @@ export type AccountMenu = Shortcut & {
   iconClass: string;
   locked: boolean;
   lockable: boolean;
+  /** ຫົວໜ້າສາຂາເປີດໄດ້ (ສະເພາະຈາກ useAllAccountMenus) */
+  branchOk?: boolean;
 };
 
 /** ລັອກບໍ່ໄດ້ — ກົງກັບ UNLOCKABLE_PATHS ຂອງ backend (bansi/menuLockController) */
@@ -41,7 +48,7 @@ const isExtra = (id: ShortcutId) => isSelfService(id) || id === PLATFORM.id;
  * ເມນູທີ່ຜູ້ໃຊ້ຄົນນີ້ເຂົ້າໄດ້ (backend ກັ່ນຕາມ tbl_users.menu_access ແລ້ວ). all = ໄດ້ທຸກເມນູ.
  * ໃຊ້ຮ່ວມກັນທັງ Shell, desktop ແລະ ໜ້າຕັ້ງລະຫັດ — ໂຫຼດຄືນແລ້ວທຸກບ່ອນເຫັນທັນທີ
  */
-let menuState: { rows: MainMenuRow[]; all: boolean } | null = null;
+let menuState: { rows: MainMenuRow[]; all: boolean; branches: MyBranch[] | null } | null = null;
 /**
  * ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ (GET /employee/me): undefined = ຍັງບໍ່ຮູ້, null = ບໍ່ໄດ້ຜູກ (ຫຼື ລາອອກແລ້ວ).
  * ຜູກແລ້ວ = ເຫັນ "ພື້ນທີ່ຂອງຂ້ອຍ" ແລະ ໃຊ້ຂໍ້ມູນຂອງຕົນເອງຄືໃນ app ພະນັກງານ (backend: selfEmployee)
@@ -60,7 +67,7 @@ export const refreshAccountMenus = async () => {
   refreshCompanyPlan().catch((error) => console.error(error));
   const [menus, self] = await Promise.allSettled([getApi('/menu/main'), getApi('/employee/me')]);
   if (menus.status === 'fulfilled') {
-    menuState = { rows: menus.value.data?.data ?? [], all: menus.value.data?.all !== false };
+    menuState = { rows: menus.value.data?.data ?? [], all: menus.value.data?.all !== false, branches: menus.value.data?.branches ?? null };
   } else {
     console.error(menus.reason);
   }
@@ -89,6 +96,7 @@ const useToMenus = () => {
     name: (row && lf(row, 'name')) || t(shortcutNameKeys[shortcut.id]),
     iconClass: row?.icons || `fa-solid ${shortcut.icon}`,
     locked: !!row?.locked,
+    branchOk: !!row?.branch_ok,
     lockable: !!row && !UNLOCKABLE.includes(shortcut.id) && !isExtra(shortcut.id),
   });
 
@@ -139,6 +147,12 @@ export const useIsAccounting = () => useAccountMenus().some((menu) => menu.id ==
  * ບໍ່ເລືອກບັນຊີເງິນຄັງ, ບໍ່ລົງບັນຊີ, ບໍ່ບັນທຶກລາຍຈ່າຍ
  */
 export const useHrPays = () => !planHas(useCompanyPlan(), 'accounting');
+
+/**
+ * ສາຂາທີ່ບັນຊີນີ້ຄຸມ (tbl_users.branch_scope) — null = ທຸກສາຂາ (admin ຫຼັກ), array = ຫົວໜ້າສາຂາ.
+ * backend ກັ່ນຂໍ້ມູນ ແລະ ປິດ API ອື່ນໃຫ້ແລ້ວ (403 BRANCH_ONLY) — ໜ້າເວັບໃຊ້ຊ່ອນປຸ່ມ / ຕົວເລືອກທີ່ໃຊ້ບໍ່ໄດ້
+ */
+export const useMyBranches = () => useSyncExternalStore(subscribe, () => menuState?.branches ?? null);
 
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);

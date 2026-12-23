@@ -49,11 +49,13 @@ export const MovementChanges = ({ movement }: { movement: Movement }) => {
  * ບັດການເຄື່ອນໄຫວ 1 ລາຍການ — ໜ້າ ການເຄື່ອນໄຫວພະນັກງານ ແລະ ປະຫວັດໃນລາຍລະອຽດພະນັກງານ.
  * actions: ອະນຸມັດ / ບໍ່ອະນຸມັດ (ຜູ້ມີສິດ, ບໍ່ແມ່ນຂອງຕົນເອງ), ແກ້ໄຂ (ລໍຖ້າອະນຸມັດ), ຍົກເລີກ (ຍັງບໍ່ມີຜົນ)
  */
-export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson = true, onDecide, onEdit, onCancel }: {
+export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson = true, readOnly, onDecide, onEdit, onCancel }: {
   movement: Movement;
   canApprove: boolean;
   myEmployeeId: number | null;
   showPerson?: boolean;
+  /** ເບິ່ງຢ່າງດຽວ (ຫົວໜ້າສາຂາ) */
+  readOnly?: boolean;
   onDecide: (movement: Movement, approve: boolean) => void;
   onEdit: (movement: Movement) => void;
   onCancel: (movement: Movement) => void;
@@ -102,7 +104,7 @@ export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson
           {m.reviewed_by && <> · {t(m.status === 3 ? 'mvRejectedBy' : 'mvApprovedBy')} {m.reviewed_by}</>}
           {m.review_note && <> · “{m.review_note}”</>}
         </small>
-        <span className="mv-actions">
+        {!readOnly && <span className="mv-actions">
           {pending && canApprove && !own && (
             <>
               <button type="button" className="acc-rp-btn is-primary" onClick={() => onDecide(m, true)}><i className="fa-solid fa-check" /> {t('leaveApprove')}</button>
@@ -111,7 +113,7 @@ export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson
           )}
           {pending && canEdit && <button type="button" className="acc-rp-btn" onClick={() => onEdit(m)}><i className="fa-solid fa-pen" /> {t('edit')}</button>}
           {isOpen(m) && canEdit && <button type="button" className="acc-rp-btn" onClick={() => onCancel(m)}><i className="fa-solid fa-ban" /> {t('cancel')}</button>}
-        </span>
+        </span>}
       </footer>
     </article>
   );

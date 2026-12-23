@@ -7,6 +7,7 @@ import { Notific } from '../../../utils/Notification';
 import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
+import { useMyBranches } from '../../account/accountMenus';
 import { openWindowPage } from '../../account/windowMemory';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
@@ -31,6 +32,7 @@ const keyOf = (employeeId: number, date: string) => `${employeeId}|${date}`;
 const RosterPage = () => {
   const t = useT();
   const [period, setPeriod] = useState(toPeriod(new Date()));
+  const limited = !!useMyBranches();
   const [branch, setBranch] = useState<BranchFilterValue>(null);
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
@@ -262,7 +264,8 @@ const RosterPage = () => {
       {data && !activeShifts.length && (
         <p className="acc-bg-note is-warn">
           <i className="fa-solid fa-circle-info" /> {t('shNoShifts')}{' '}
-          <button type="button" className="acc-rp-btn sh-inline-btn" onClick={() => openWindowPage('hr', 'shifts')}>{t('shAdd')}</button>
+          {/* ກະ = ຂໍ້ມູນກາງຂອງບໍລິສັດ — ຫົວໜ້າສາຂາຕັ້ງບໍ່ໄດ້ */}
+          {!limited && <button type="button" className="acc-rp-btn sh-inline-btn" onClick={() => openWindowPage('hr', 'shifts')}>{t('shAdd')}</button>}
         </p>
       )}
 

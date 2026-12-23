@@ -7,7 +7,7 @@ import { Notific } from '../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
 import { exportExcel } from '../../utils/exportHelpers';
 import { useT } from '../../context/LanguageContext';
-import { useCanSeeSalary } from '../account/accountMenus';
+import { useCanSeeSalary, useMyBranches } from '../account/accountMenus';
 import { DepartmentFilter, ListState, SettingToolbar } from '../account/setting/settingKit';
 import { GENDERS, RESIGNED, WORKING, fullName, useHrList, type Employee } from './hrApi';
 import { HrAvatar, WorkStatusPill } from './hrKit';
@@ -66,6 +66,9 @@ const EmployeePage = () => {
     return map;
   }, [rows, canSeeSalary]);
   const missingText = useMissingText();
+  // ນຳເຂົ້າ Excel ແລະ ແກ້ຫຼາຍຄົນພ້ອມກັນ = ສະເພາະ admin ຫຼັກ (ຫົວໜ້າສາຂາແກ້ເທື່ອລະຄົນ)
+  const limited = !!useMyBranches();
+  const canBulk = canEdit && !limited;
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<StatusFilter>('working');
   useRequestedEmployeesTab(setStatus);
@@ -181,7 +184,7 @@ const EmployeePage = () => {
         <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!shown.length}>
           <i className="fa-solid fa-file-excel" /> Excel
         </button>
-        {canCreate && (
+        {canCreate && !limited && (
           <button type="button" className="acc-rp-btn emi-open" onClick={() => setImporting(true)}>
             <i className="fa-solid fa-file-import" /> {t('impOpen')}
           </button>
@@ -213,7 +216,7 @@ const EmployeePage = () => {
             <table className="acc-gl-table hr-table">
               <thead>
                 <tr>
-                  {canEdit && (
+                  {canBulk && (
                     <th className="emb-check">
                       <Checkbox checked={!!shown.length && shownPicked === shown.length} indeterminate={shownPicked > 0 && shownPicked < shown.length}
                         onChange={(_, on) => toggleShown(on)} title={t('bulkPickShown')} />
@@ -232,7 +235,7 @@ const EmployeePage = () => {
               <tbody>
                 {shown.map((r) => (
                   <tr key={r._uuid} className={`is-click${Number(r.work_status) === RESIGNED ? ' is-reversed' : ''}${selected.has(r._uuid) ? ' is-picked' : ''}`} onClick={() => setViewing(r)}>
-                    {canEdit && (
+                    {canBulk && (
                       <td className="emb-check" onClick={(e) => e.stopPropagation()}>
                         <Checkbox checked={selected.has(r._uuid)} onChange={() => toggleOne(r._uuid)} />
                       </td>

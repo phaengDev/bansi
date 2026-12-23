@@ -94,6 +94,10 @@ export type User = {
   credit_approve_limit?: number | string | null;
   /** ເມນູທີ່ໃຊ້ໄດ້ — tbl_main_menu._uuid; null = ທຸກເມນູ */
   menu_access?: number[] | null;
+  /** ຂອບເຂດສາຂາ — null = ທຸກສາຂາ (admin ຫຼັກ), array = ຫົວໜ້າສາຂາ (0 = ສຳນັກງານໃຫຍ່); api ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+  branch_scope?: number[] | null;
+  /** ຜູ້ທີ່ login ຢູ່ແກ້ບັນຊີນີ້ໄດ້ບໍ — ຫົວໜ້າສາຂາ: ສະເພາະບັນຊີພະນັກງານຕົນເອງ ທີ່ສິດບໍ່ເກີນຕົນ */
+  can_manage?: boolean;
   typeuser?: UserType | null;
   employee?: EmployeeRef | null;
 };

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
+import { useBranchName } from './branch/branchKit';
 import { formatNumber } from '../../utils/configApi';
 import { FilterSelect, SearchBox } from '../account/setting/settingKit';
 import { MonthStepper } from './attendance/attendanceKit';
@@ -98,7 +99,7 @@ const FIELDS: Record<string, string> = {
   allowance: 'payAllowance', bonus: 'payBonus', overtime: 'payOvertime', other_deduction: 'payOtherDeduction', advance_deduction: 'payAdvanceDeduction',
   sso_employee: 'paySso', net: 'payNet', employees: 'auditFEmployees',
   type_user: 'auditFTypeUser', employee_id: 'auditFEmployeeLink', creates: 'auditFCreates', updates: 'auditFUpdates', deletes: 'auditFDeletes',
-  menu_access: 'auditFMenus', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance', approve_overtime: 'hrApproveOvertime',
+  menu_access: 'auditFMenus', branch_scope: 'hrScope', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance', approve_overtime: 'hrApproveOvertime',
   account_code: 'auditFCode', tax_code: 'auditFCode', parent_id: 'auditFParent', account_type: 'auditFAccountType', is_postable: 'auditFPostable',
   doc_no: 'cdNo', issue_date: 'cdIssueDate', expiry_date: 'cdExpiryDate', original_name: 'auditFFile',
   day_of_month: 'recurDay',
@@ -138,6 +139,7 @@ const AuditLogPage = () => {
   const [entity, setEntity] = useState<string | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
+  const branchName = useBranchName();
   const { data, loading, reload } = useGetData<AuditData>('/audit/fetch', { month: period, entity, user_id: userId });
 
   const entityOptions = useMemo(() => Object.entries(ENTITIES).map(([value, meta]) => ({ value, label: t(meta.label) })), [t]);
@@ -156,6 +158,15 @@ const AuditLogPage = () => {
   const show = (row: AuditRow, field: string, value: unknown): ReactNode => {
     // ເມນູທີ່ໃຊ້ໄດ້: NULL = ທຸກເມນູ
     if (field === 'menu_access' && (value === null || value === '')) return t('auditAllMenus');
+    // ຂອບເຂດສາຂາ: NULL = ທຸກສາຂາ
+    if (field === 'branch_scope') {
+      if (value === null || value === undefined || value === '') return t('brAllBranches');
+      try {
+        return (JSON.parse(String(value)) as number[]).map((id) => branchName(id) ?? `#${id}`).join(', ');
+      } catch {
+        return String(value);
+      }
+    }
     if (value === null || value === undefined || value === '') return <span className="audit-empty">—</span>;
     const names = data?.names?.[field];
     if (names && names[String(value)]) return names[String(value)];

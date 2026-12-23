@@ -11,6 +11,8 @@ export type SidebarPopupItem = {
   label: string;
   /** ຂຶ້ນສະເພາະເມື່ອບໍລິສັດເປີດຟັງຊັນນີ້ (ຕັ້ງຄ່າບັນຊີ → ຕັ້ງຄ່າທົ່ວໄປ) — ເບິ່ງ withFeatures() */
   feature?: MenuFeature;
+  /** ຂໍ້ມູນກາງຂອງທັງບໍລິສັດ — ຫົວໜ້າສາຂາບໍ່ເຫັນ (ເບິ່ງ forBranchHead) */
+  mainAdmin?: boolean;
 };
 
 export type SidebarPopupGroup = {
@@ -178,21 +180,21 @@ export const HR_MENU: SidebarPopupGroup[] = [
     group: 'hrGroupSystem',
     items: [
       { key: 'users', icon: 'fa-solid fa-user-shield', label: 'hrUsers' },
-      { key: 'appRelease', icon: 'fa-brands fa-android', label: 'hrAppRelease' },
-      { key: 'auditLog', icon: 'fa-solid fa-clock-rotate-left', label: 'hrAuditLog' },
+      { key: 'appRelease', icon: 'fa-brands fa-android', label: 'hrAppRelease', mainAdmin: true },
+      { key: 'auditLog', icon: 'fa-solid fa-clock-rotate-left', label: 'hrAuditLog', mainAdmin: true },
     ],
   },
   {
     group: 'hrGroupOrg',
     items: [
-      { key: 'company', icon: 'fa-solid fa-building', label: 'hrCompany' },
-      { key: 'branches', icon: 'fa-solid fa-code-branch', label: 'hrBranches', feature: 'use_branches' },
-      { key: 'shifts', icon: 'fa-solid fa-clock-rotate-left', label: 'shShifts', feature: 'use_shifts' },
-      { key: 'departments', icon: 'fa-solid fa-building-user', label: 'hrDepartments' },
-      { key: 'positions', icon: 'fa-solid fa-id-badge', label: 'hrPositions' },
-      { key: 'empOptions', icon: 'fa-solid fa-list-check', label: 'hrEmpOptions' },
-      { key: 'skills', icon: 'fa-solid fa-star', label: 'hrSkills' },
-      { key: 'orgChart', icon: 'fa-solid fa-diagram-project', label: 'hrOrgChart' },
+      { key: 'company', icon: 'fa-solid fa-building', label: 'hrCompany', mainAdmin: true },
+      { key: 'branches', icon: 'fa-solid fa-code-branch', label: 'hrBranches', feature: 'use_branches', mainAdmin: true },
+      { key: 'shifts', icon: 'fa-solid fa-clock-rotate-left', label: 'shShifts', feature: 'use_shifts', mainAdmin: true },
+      { key: 'departments', icon: 'fa-solid fa-building-user', label: 'hrDepartments', mainAdmin: true },
+      { key: 'positions', icon: 'fa-solid fa-id-badge', label: 'hrPositions', mainAdmin: true },
+      { key: 'empOptions', icon: 'fa-solid fa-list-check', label: 'hrEmpOptions', mainAdmin: true },
+      { key: 'skills', icon: 'fa-solid fa-star', label: 'hrSkills', mainAdmin: true },
+      { key: 'orgChart', icon: 'fa-solid fa-diagram-project', label: 'hrOrgChart', mainAdmin: true },
     ],
   },
 ];
@@ -216,8 +218,8 @@ export const ATTENDANCE_MENU: SidebarPopupGroup[] = [
   {
     group: 'attGroupSettings',
     items: [
-      { key: 'holidays', icon: 'fa-solid fa-umbrella-beach', label: 'attHolidays' },
-      { key: 'leaveTypes', icon: 'fa-solid fa-plane-departure', label: 'lvTypes' },
+      { key: 'holidays', icon: 'fa-solid fa-umbrella-beach', label: 'attHolidays', mainAdmin: true },
+      { key: 'leaveTypes', icon: 'fa-solid fa-plane-departure', label: 'lvTypes', mainAdmin: true },
       // ຍົກເວັ້ນລາຍຄົນ — ຫົວໜ້າ/ຜູ້ບໍລິຫານທີ່ບໍ່ຕ້ອງສະແກນ ຫຼື ບໍ່ຫັກເງິນຂາດ/ຊ້າ (HR ເລືອກເອງ)
       { key: 'attendanceModes', icon: 'fa-solid fa-user-tie', label: 'amPage' },
     ],
@@ -467,6 +469,10 @@ export const withFeatures = (groups: SidebarPopupGroup[], on: (feature: NonNulla
   groups
     .map((g) => ({ ...g, items: g.items.filter((item) => !item.feature || on(item.feature)) }))
     .filter((g) => g.items.length);
+
+/** ຫົວໜ້າສາຂາ (limited): ເອົາໜ້າຂໍ້ມູນກາງຂອງທັງບໍລິສັດອອກ — backend ປິດໄວ້ຄືກັນ */
+export const forBranchHead = (groups: SidebarPopupGroup[], limited: boolean) =>
+  (limited ? groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.mainAdmin) })).filter((g) => g.items.length) : groups);
 
 /** ລາຍການທຳອິດ — ໃຊ້ເປັນຄ່າຕັ້ງຕົ້ນຂອງ `railActiveKey` */
 export const firstRailKey = (groups: SidebarPopupGroup[]) => groups[0]?.items[0]?.key ?? '';
