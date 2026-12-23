@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { useEmployees } from '../../../utils/selectOption';
 import { SearchBox } from '../../account/setting/settingKit';
 import { refreshHrPending } from '../hrPending';
@@ -100,6 +101,8 @@ const RoundItem = ({ round, active, onClick }: { round: Round; active: boolean; 
  */
 const AppraisalPage = () => {
   const t = useT();
+  // ຮອບ ແລະ ເກນ ເປັນຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາ ເພີ່ມຄົນ / ໃຫ້ຄະແນນ / ຢືນຢັນ ໄດ້ສະເພາະຄົນຂອງສາຂາຕົນ
+  const limited = !!useMyBranches();
   const [rounds, setRounds] = useState<Round[] | null>(null);
   const [criteria, setCriteria] = useState<Criterion[]>([]);
   const [aiOn, setAiOn] = useState(false);
@@ -215,14 +218,16 @@ const AppraisalPage = () => {
       <aside className="apr-rounds">
         <div className="apr-rounds-head">
           <b>{t('aprRounds')}</b>
-          <span>
-            <button type="button" className="acc-rp-btn" title={t('aprCriteriaTitle')} onClick={() => setEditingCriteria(true)}>
-              <i className="fa-solid fa-sliders" /> {t('aprCriteriaShort')}
-            </button>
-            <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
-              <i className="fa-solid fa-plus" /> {t('aprNewRoundShort')}
-            </button>
-          </span>
+          {!limited && (
+            <span>
+              <button type="button" className="acc-rp-btn" title={t('aprCriteriaTitle')} onClick={() => setEditingCriteria(true)}>
+                <i className="fa-solid fa-sliders" /> {t('aprCriteriaShort')}
+              </button>
+              <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
+                <i className="fa-solid fa-plus" /> {t('aprNewRoundShort')}
+              </button>
+            </span>
+          )}
         </div>
         {!rounds.length ? (
           <p className="apr-rounds-empty">{t('aprNoRounds')}</p>
@@ -237,11 +242,13 @@ const AppraisalPage = () => {
         {!rounds.length ? (
           <div className="acc-class-empty apr-start">
             <i className="fa-solid fa-ranking-star" />
-            <p>{t('aprStartTitle')}</p>
-            <small>{t('aprStartHint')}</small>
-            <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
-              <i className="fa-solid fa-plus" /> {t('aprNewRound')}
-            </button>
+            <p>{t(limited ? 'aprBranchNoRounds' : 'aprStartTitle')}</p>
+            <small>{t(limited ? 'aprBranchNoRoundsHint' : 'aprStartHint')}</small>
+            {!limited && (
+              <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => setCreating(true)}>
+                <i className="fa-solid fa-plus" /> {t('aprNewRound')}
+              </button>
+            )}
           </div>
         ) : !detail ? (
           <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>
@@ -263,18 +270,22 @@ const AppraisalPage = () => {
               <span className="mv-actions">
                 {detail.status === ROUND_OPEN && (
                   <>
-                    <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setEditingRound(true)}>
-                      <i className="fa-solid fa-pen" /> {t('edit')}
-                    </button>
+                    {!limited && (
+                      <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setEditingRound(true)}>
+                        <i className="fa-solid fa-pen" /> {t('edit')}
+                      </button>
+                    )}
                     <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setAdding(true)}>
                       <i className="fa-solid fa-user-plus" /> {t('aprAddPeople')}
                     </button>
                   </>
                 )}
-                <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setRoundStatus(detail, detail.status === ROUND_OPEN ? ROUND_CLOSED : ROUND_OPEN)}>
-                  <i className={`fa-solid ${detail.status === ROUND_OPEN ? 'fa-lock' : 'fa-lock-open'}`} /> {t(detail.status === ROUND_OPEN ? 'aprCloseRound' : 'aprReopenRound')}
-                </button>
-                {!confirmedCount && (
+                {!limited && (
+                  <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setRoundStatus(detail, detail.status === ROUND_OPEN ? ROUND_CLOSED : ROUND_OPEN)}>
+                    <i className={`fa-solid ${detail.status === ROUND_OPEN ? 'fa-lock' : 'fa-lock-open'}`} /> {t(detail.status === ROUND_OPEN ? 'aprCloseRound' : 'aprReopenRound')}
+                  </button>
+                )}
+                {!limited && !confirmedCount && (
                   <button type="button" className="acc-rp-btn is-danger" disabled={!canDelete} onClick={() => removeRound(detail)}>
                     <i className="fa-solid fa-trash-can" /> {t('delete')}
                   </button>

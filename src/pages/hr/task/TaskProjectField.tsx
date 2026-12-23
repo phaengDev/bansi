@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { PROJECT_COLORS, type TaskProject } from './taskApi';
 
@@ -100,6 +101,8 @@ const TaskProjectField = ({ value, onChange, projects, keepId, onCreated }: {
   onCreated?: () => void;
 }) => {
   const t = useT();
+  // ໂປຣເຈັກເປັນຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາເລືອກໄດ້ ແຕ່ເພີ່ມບໍ່ໄດ້
+  const limited = !!useMyBranches();
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   /** ຊື່ທີ່ໃສ່ໃຫ້ໃນປັອບອັບ; null = ປິດ */
@@ -123,7 +126,7 @@ const TaskProjectField = ({ value, onChange, projects, keepId, onCreated }: {
         open={open} onOpen={() => setOpen(true)} onClose={() => { setOpen(false); setKeyword(''); }} onSearch={setKeyword}
         locale={{ searchPlaceholder: t('search'), noResultsText: t('taskNoProjects') }}
         renderOption={(label: ReactNode, item) => <span className="task-project-opt"><i style={{ background: String(item.color) }} />{label}</span>}
-        renderExtraFooter={canCreate ? () => (
+        renderExtraFooter={canCreate && !limited ? () => (
           <button type="button" className="acc-sub-create" onClick={startAdding}>
             <i className="fa-solid fa-plus" /> {t('taskProjectNew')}{keyword.trim() && !options.some((o) => sameName(o.label, keyword)) ? ` "${keyword.trim()}"` : ''}
           </button>

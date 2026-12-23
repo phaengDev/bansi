@@ -1272,9 +1272,11 @@
   &.is-warn i { color: #c26a04; }
 }
 
-// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນບັດ): admin ຫຼັກ = ຂຽວ, ຫົວໜ້າສາຂາ = ສົ້ມ ----
+// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນບັດ): ທຸກສາຂາ = ຂຽວ, ຫົວໜ້າສາຂາ = ສົ້ມ, ພະນັກງານສາຂາ = ຟ້າ ----
 .hr-scope-tiles.is-invalid .acs-tiles button { border-color: #e5a3a3; background: #fff7f7; }
-.hr-perms.is-invalid .hr-perm label { border-color: #e5a3a3; background: #fff7f7; }
+.hr-scope-branches .rs-picker.is-invalid .rs-picker-toggle { border-color: #e5a3a3; background: #fff7f7; }
+.hr-scope-opt i { width: 16px; margin-right: 6px; color: #5b8f7f; text-align: center; }
+.hr-scope-value { color: #14314d; font-weight: 600; }
 
 .hr-scope-off {
   display: flex;
@@ -1311,6 +1313,7 @@
   i { flex: none; font-size: 10.5px; }
   > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &.is-all { color: #0b7f58; background: #e6f6ee; }
+  &.is-staff { color: #1b5f94; background: #e7f2fb; }
 }
 
 .hr-scope-note { margin: -4px 2px 0; }

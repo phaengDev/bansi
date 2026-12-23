@@ -8,6 +8,7 @@ import { InputField } from '../../../utils/inputFields';
 import { createModel, requiredField } from '../../../utils/validate';
 import { canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { ChoiceTiles, FormStep, PickerField, SettingModal } from '../../account/setting/settingKit';
 import { fromApiDate, toApiDate } from '../../account/setting/settingApi';
 import { payFormatter } from '../payroll/payrollApi';
@@ -50,6 +51,8 @@ const AssetItemForm = ({ data, items, categories, onClose, onSaved }: {
   const t = useT();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
+  // ປະເພດເປັນຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາເລືອກໄດ້ ແຕ່ແກ້ລາຍການບໍ່ໄດ້
+  const limited = !!useMyBranches();
   const [cats, setCats] = useState(categories);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -174,7 +177,7 @@ const AssetItemForm = ({ data, items, categories, onClose, onSaved }: {
             renderOption={(_: unknown, item: any) => <CategoryOption of={item.ref} />}
             renderValue={(_: unknown, item: any) => item && <CategoryOption of={item.ref} />}
             open={pickerOpen} onOpen={() => setPickerOpen(true)} onClose={() => setPickerOpen(false)}
-            renderExtraFooter={canEdit ? () => (
+            renderExtraFooter={canEdit && !limited ? () => (
               <button type="button" className="acc-sub-create" onClick={() => { setPickerOpen(false); setManaging(true); }}>
                 <i className="fa-solid fa-pen" /> {t('astCategoriesEdit')}
               </button>

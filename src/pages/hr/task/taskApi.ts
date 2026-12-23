@@ -166,6 +166,8 @@ export type Task = {
   timeline?: TaskLog[];
   starred: boolean;
   overdue: boolean;
+  /** ແກ້ / ປ່ຽນສະຖານະ / ລຶບໄດ້ — false = ວຽກທີ່ສາຂາອື່ນມອບໝາຍ (ເບິ່ງ + ຄອມເມັນ); ບໍ່ມີ = ໄດ້ */
+  can_manage?: boolean;
   createdby_name?: string | null;
   /** ຜູ້ຕິດຕາມ = ຫົວໜ້າຂັ້ນ 1 ຂອງຫົວໜ້າທີ່ມອບໝາຍຈາກ app (ເລືອກໃນ app / ພື້ນທີ່ຂອງຂ້ອຍ) — null = ບໍ່ມີ */
   follower?: { employee_id: number; name: string; profile_url: string | null } | null;
@@ -174,6 +176,8 @@ export type Task = {
 export type TaskSummary = { total: number; pending: number; doing: number; done: number; overdue: number; archived: number };
 
 export const assigneeName = (a: Pick<TaskAssignee, 'first_name' | 'last_name'>) => [a.first_name, a.last_name].filter(Boolean).join(' ');
+/** ບັນຊີຂອງສາຂາ ຈັດການວຽກທີ່ສາຂາອື່ນມອບໝາຍບໍ່ໄດ້ */
+export const mayManage = (task: Pick<Task, 'can_manage'>) => task.can_manage !== false;
 export const idOf = (row: { _uuid: number }) => btoa(String(row._uuid));
 
 /** ລາຍການວຽກ (ຫຼັກ ຫຼື ຄັງເກັບ) + ສະຫຼຸບ — ຄົ້ນຫາ / ຈັດລຽງ / ແບ່ງໜ້າ ເຮັດໃນໜ້າເວັບ */

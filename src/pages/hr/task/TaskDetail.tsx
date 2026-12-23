@@ -10,7 +10,7 @@ import { HrAvatar } from '../hrKit';
 import { docIcon, downloadWithAuth, fileSizeText } from '../hrApi';
 import { TaskCommentThread } from './TaskComments';
 import { ActiveTime, DueCell, ItemPeople, PersonStatusPill, ProgressBar, QuadrantChip, TaskStatusPill, TaskStatusSelect } from './TaskBits';
-import { PERSON_STATUSES, TASK_STATUSES, assigneeName, idOf, partOf, teamOf, type Task, type TaskComment, type TaskLog } from './taskApi';
+import { PERSON_STATUSES, TASK_STATUSES, assigneeName, idOf, mayManage, partOf, teamOf, type Task, type TaskComment, type TaskLog } from './taskApi';
 
 const stamp = (value: string) => moment(value).format('DD/MM/YYYY HH:mm');
 
@@ -162,7 +162,8 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
     closeRef.current = onClose;
   });
   const archived = Number(task.archived) === 1;
-  const editable = canEdit && !archived;
+  const manageable = mayManage(task);
+  const editable = canEdit && manageable && !archived;
   const team = teamOf(task);
 
   useEffect(() => {
@@ -259,6 +260,7 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
       <Modal.Body>
         <div className="task-view">
           <div className="task-view-main">
+            {!manageable && <p className="acc-bg-note"><i className="fa-solid fa-eye" /> {t('taskViewOnly')}</p>}
             <div className="task-detail-status">
               {editable
                 ? <TaskStatusSelect status={task.status} disabled={busy} onChange={(status) => update(`/task/status/${idOf(task)}`, { status })} />
@@ -349,12 +351,12 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
             {!!task.timeline?.length && <TaskTimeline logs={task.timeline} leadId={task.assignees.find((a) => a.is_lead)?.employee_id} />}
           </div>
 
-          <TaskCommentThread comments={comments} total={task.comments_total} pickTo={task} canDeleteAll={canDelete} onSend={send} onDelete={removeComment}
+          <TaskCommentThread comments={comments} total={task.comments_total} pickTo={task} canDeleteAll={canDelete && manageable} onSend={send} onDelete={removeComment}
             onDraftChange={setHasDraft}
             closed={archived ? (
               <div className="task-comment-archived">
                 <p className="acc-bg-note"><i className="fa-solid fa-box-archive" /> {t('taskCommentArchived')}</p>
-                {canEdit && (
+                {canEdit && manageable && (
                   <button type="button" className="acc-rp-btn" disabled={busy} onClick={restore}>
                     <i className="fa-solid fa-box-open" /> {t('taskUnarchive')}
                   </button>
@@ -365,7 +367,7 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
         </div>
       </Modal.Body>
       <Modal.Footer>
-        {canDelete && (
+        {canDelete && manageable && (
           <button type="button" className="acc-rp-btn is-danger hr-status-btn" onClick={() => onDelete(task)}>
             <i className="fa-solid fa-trash" /> {t('delete')}
           </button>
@@ -376,7 +378,7 @@ const TaskDetail = ({ task: initial, onClose, onEdit, onCopy, onDelete, onChange
           </button>
         )}
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('close')}</Button>
-        {canEdit && <Button appearance="primary" startIcon={<i className="fa-solid fa-pen" />} className="acc-book-btn is-save" onClick={() => onEdit(task)}>{t('edit')}</Button>}
+        {canEdit && manageable && <Button appearance="primary" startIcon={<i className="fa-solid fa-pen" />} className="acc-book-btn is-save" onClick={() => onEdit(task)}>{t('edit')}</Button>}
       </Modal.Footer>
     </Modal>
   );

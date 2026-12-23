@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Loader } from 'rsuite';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { FilterSelect, SearchBox } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
 import AssetItemForm from './AssetItemForm';
@@ -22,7 +23,8 @@ const text = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).
 /** ຜູ້ຖືຂອງລາຍການ: ຮູບຊ້ອນກັນ (ສູງສຸດ 3) + ຊື່ຄົນທຳອິດ */
 const Holders = ({ row }: { row: AssetRow }) => {
   const t = useT();
-  if (!row.holders.length) return <span className="ast-holders is-none">{t('astNobody')}</span>;
+  const elsewhere = row.held_elsewhere ? `${t('astOtherBranch')}${row.quantity > 1 ? ` × ${row.held_elsewhere}` : ''}` : '';
+  if (!row.holders.length) return <span className="ast-holders is-none">{elsewhere || t('astNobody')}</span>;
   const first = row.holders[0];
   return (
     <span className="ast-holders" title={row.holders.map((h) => `${h.employee?.name ?? ''}${h.qty > 1 ? ` × ${h.qty}` : ''}`).join('\n')}>
@@ -31,7 +33,7 @@ const Holders = ({ row }: { row: AssetRow }) => {
       </span>
       <span>
         <b>{first.employee?.name ?? '—'}{first.qty > 1 ? ` × ${first.qty}` : ''}</b>
-        <small>{row.holders.length > 1 ? t('astMorePeople').replace('{n}', String(row.holders.length - 1)) : `${t('astSince')} ${day(first.issued_date)}`}</small>
+        <small>{row.holders.length > 1 ? t('astMorePeople').replace('{n}', String(row.holders.length - 1)) : `${t('astSince')} ${day(first.issued_date)}`}{elsewhere && ` · ${elsewhere}`}</small>
       </span>
     </span>
   );
@@ -43,6 +45,8 @@ const Holders = ({ row }: { row: AssetRow }) => {
  */
 const AssetPage = () => {
   const t = useT();
+  // ຕັ້ງຄ່າໃບມອບ-ຮັບ ເປັນຂອງທັງບໍລິສັດ — admin ຫຼັກເປັນຜູ້ຕັ້ງ
+  const limited = !!useMyBranches();
   const assets = useAssets();
   const issues = useAssetIssues();
   const requests = useAssetRequests();
@@ -150,9 +154,11 @@ const AssetPage = () => {
         <FilterSelect data={categoryFilter} value={category} onChange={setCategory}
           placeholder={t('astAllCategories')} width={170}
         />
-        <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setSetting(true)} title={t('astSettingTitle')}>
-          <i className="fa-solid fa-sliders" /> {t('astSettingShort')}
-        </button>
+        {!limited && (
+          <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setSetting(true)} title={t('astSettingTitle')}>
+            <i className="fa-solid fa-sliders" /> {t('astSettingShort')}
+          </button>
+        )}
         <button type="button" className="acc-rp-btn" disabled={!canCreate} onClick={() => setEditing(null)}>
           <i className="fa-solid fa-plus" /> {t('astAddItem')}
         </button>
@@ -221,7 +227,7 @@ const AssetPage = () => {
                                   <i className="fa-solid fa-users" /> {t('astSeeHolders')}
                                 </button>
                               )}
-                              <button type="button" className="ast-icon-btn" disabled={!canEdit} onClick={() => setEditing(r)} title={t('edit')} aria-label={t('edit')}>
+                              <button type="button" className="ast-icon-btn" disabled={!canEdit || r.can_edit === false} onClick={() => setEditing(r)} title={t(r.can_edit === false ? 'astNotMine' : 'edit')} aria-label={t('edit')}>
                                 <i className="fa-solid fa-pen" />
                               </button>
                             </span>

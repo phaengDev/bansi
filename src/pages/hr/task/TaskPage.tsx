@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { SettingToolbar } from '../../account/setting/settingKit';
 import {
@@ -17,7 +18,7 @@ import TaskDetail from './TaskDetail';
 import TaskForm from './TaskForm';
 import TaskProjects from './TaskProjects';
 import TaskPeople from './TaskPeople';
-import { TASK_DOING, TASK_DONE, TASK_PENDING, TASK_STATUSES, assigneeName, idOf, quadrantOf, useTaskProjects, useTasks, type Task } from './taskApi';
+import { TASK_DOING, TASK_DONE, TASK_PENDING, TASK_STATUSES, assigneeName, idOf, mayManage, quadrantOf, useTaskProjects, useTasks, type Task } from './taskApi';
 
 type SortKey = 'title' | 'detail' | 'project' | 'assignee' | 'due' | 'status';
 type Column = 'detail' | 'project' | 'assignees' | 'due';
@@ -73,6 +74,8 @@ const TaskPage = () => {
   const [archived, setArchived] = useState(false);
   const { rows, setRows, summary, loading, reload } = useTasks(archived);
   const { projects, reload: reloadProjects } = useTaskProjects();
+  // ໂປຣເຈັກເປັນຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາໃຊ້ໄດ້ ແຕ່ແກ້ລາຍການບໍ່ໄດ້
+  const limited = !!useMyBranches();
   const [tab, setTab] = useState<Tab>(0);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
@@ -146,7 +149,9 @@ const TaskPage = () => {
   ];
 
   const { rows: pageRows, current } = slicePage(shown, page, pageSize);
-  const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.has(r._uuid));
+  /** ແຖວທີ່ຕິກເລືອກໄດ້ (ຂອງສາຂາອື່ນ ຈັດການບໍ່ໄດ້) */
+  const pickable = pageRows.filter(mayManage);
+  const allOnPage = pickable.length > 0 && pickable.every((r) => selected.has(r._uuid));
 
   const filterBy = (apply: () => void) => {
     apply();
@@ -161,7 +166,7 @@ const TaskPage = () => {
   });
   const togglePage = () => setSelected((s) => {
     const next = new Set(s);
-    pageRows.forEach((r) => (allOnPage ? next.delete(r._uuid) : next.add(r._uuid)));
+    pickable.forEach((r) => (allOnPage ? next.delete(r._uuid) : next.add(r._uuid)));
     return next;
   });
 
@@ -304,9 +309,11 @@ const TaskPage = () => {
             <i className="fa-solid fa-box-archive" />
             {!archived && !!summary?.archived && <em>{summary.archived}</em>}
           </button>
-          <button type="button" className="acc-rp-btn" onClick={() => setSettingsOpen(true)} title={t('taskProjects')} aria-label={t('taskProjects')}>
-            <i className="fa-regular fa-folder-open" />
-          </button>
+          {!limited && (
+            <button type="button" className="acc-rp-btn" onClick={() => setSettingsOpen(true)} title={t('taskProjects')} aria-label={t('taskProjects')}>
+              <i className="fa-regular fa-folder-open" />
+            </button>
+          )}
           {view === 'table' && (
             <Whisper trigger="click" placement="bottomEnd" speaker={columnPicker}>
               <button type="button" className="acc-rp-btn" title={t('taskColumns')} aria-label={t('taskColumns')}><i className="fa-solid fa-table-columns" /></button>
@@ -397,7 +404,7 @@ const TaskPage = () => {
                 {pageRows.map((task) => (
                   <tr key={task._uuid} className={`is-click${selected.has(task._uuid) ? ' is-selected' : ''}${task.status === TASK_DONE ? ' is-done' : ''}`} onClick={() => setViewing(task)}>
                     <td className="task-col-check" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox checked={selected.has(task._uuid)} onChange={() => toggleSelect(task._uuid)} />
+                      <Checkbox checked={selected.has(task._uuid)} disabled={!mayManage(task)} title={mayManage(task) ? undefined : t('taskViewOnly')} onChange={() => toggleSelect(task._uuid)} />
                     </td>
                     <td className="task-title">
                       <span className="task-title-row">
@@ -437,13 +444,13 @@ const TaskPage = () => {
                     )}
                     {has('due') && <td><DueCell task={task} /></td>}
                     <td onClick={(e) => e.stopPropagation()}>
-                      <TaskStatusSelect status={task.status} onChange={(s) => changeStatus(task, s)} disabled={!canEdit || archived} />
+                      <TaskStatusSelect status={task.status} onChange={(s) => changeStatus(task, s)} disabled={!canEdit || archived || !mayManage(task)} />
                     </td>
                     <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="acc-gl-act" disabled={!canEdit} title={t('edit')} aria-label={t('edit')} onClick={() => setEditing(task)}>
+                      <button type="button" className="acc-gl-act" disabled={!canEdit || !mayManage(task)} title={t(mayManage(task) ? 'edit' : 'taskViewOnly')} aria-label={t('edit')} onClick={() => setEditing(task)}>
                         <i className="fa-solid fa-pen" />
                       </button>
-                      <button type="button" className="acc-gl-act is-danger" disabled={!canDelete || busy} title={t('delete')} aria-label={t('delete')} onClick={() => removeOne(task)}>
+                      <button type="button" className="acc-gl-act is-danger" disabled={!canDelete || busy || !mayManage(task)} title={t(mayManage(task) ? 'delete' : 'taskViewOnly')} aria-label={t('delete')} onClick={() => removeOne(task)}>
                         <i className="fa-solid fa-trash" />
                       </button>
                     </td>

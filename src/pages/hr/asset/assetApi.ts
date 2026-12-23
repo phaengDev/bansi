@@ -115,6 +115,10 @@ export type AssetRow = AssetItem & {
   lost: number;
   available: number;
   holders: AssetHolder[];
+  /** ບັນຊີຂອງສາຂາ: ຈຳນວນທີ່ສາຂາອື່ນຖືຢູ່ (ບໍ່ບອກວ່າແມ່ນໃຜ) */
+  held_elsewhere?: number;
+  /** ບັນຊີຂອງສາຂາ ແກ້ໄດ້ສະເພາະລາຍການທີ່ຕົນເອງເພີ່ມ; ບໍ່ມີ = ໄດ້ */
+  can_edit?: boolean;
 };
 
 export type AssetList = {

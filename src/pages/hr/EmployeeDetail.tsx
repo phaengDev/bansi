@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
-import { useCanSeeSalary, useMyBranches } from '../account/accountMenus';
+import { useAccountMenus, useCanSeeSalary, useMyBranches } from '../account/accountMenus';
 import SalaryHistorySection from './SalaryHistorySection';
 import { AllowanceSection } from './payroll/allowanceKit';
 import { WelfareSection } from './payroll/welfareKit';
@@ -146,8 +146,10 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
     if (next) setEmployee(next);
     onChanged();
   };
-  /** ຫົວໜ້າສາຂາ: ການເຄື່ອນໄຫວ ເບິ່ງຢ່າງດຽວ, ການລາອອກ (ມີຜູ້ອະນຸມັດ) ຢູ່ກັບ admin ຫຼັກ */
+  /** ບັນຊີຂອງສາຂາ ໃຊ້ສ່ວນຂອງເມນູອື່ນໄດ້ ສະເພາະເມນູທີ່ຕົນໄດ້ຮັບ (API ກວດຄືກັນ); ບໍ່ມີເມນູ ການເຄື່ອນໄຫວ = ເບິ່ງປະຫວັດຢ່າງດຽວ */
   const limited = !!useMyBranches();
+  const myMenus = useAccountMenus();
+  const opens = (id: string) => !limited || myMenus.some((menu) => menu.id === id);
   const [resigning, setResigning] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [summary, setSummary] = useState<EmployeeSummary | null>(null);
@@ -331,10 +333,10 @@ const EmployeeDetail = ({ employee: initial, onClose, onEdit, onChanged, onOpenE
         {!resigned && <LeaveQuotaSection employee={employee} />}
 
         {/* ການເຄື່ອນໄຫວ (ເລື່ອນຕຳແໜ່ງ, ຍ້າຍ, ປັບເງິນເດືອນ — ມີຜູ້ອະນຸມັດ) + ສະເໜີໃໝ່ */}
-        <MovementSection employee={employee} onChanged={onChanged} readOnly={limited} />
+        <MovementSection employee={employee} onChanged={onChanged} readOnly={!opens('movements')} />
 
         {/* ການລາອອກ / ເລີກຈ້າງ (ມື້ສຸດທ້າຍ, ເງິນຊົດເຊີຍ) — ມີຜູ້ອະນຸມັດ */}
-        {!limited && <ResignationSection employee={employee} onChanged={onChanged} />}
+        {opens('resignations') && <ResignationSection employee={employee} onChanged={onChanged} />}
 
         {/* ຊັບສິນ / ອຸປະກອນ ທີ່ຖືຢູ່ (ເບີກ / ຮັບຄືນ) */}
         <AssetSection employee={employee} />

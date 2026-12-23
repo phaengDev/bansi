@@ -1,4 +1,4 @@
-import { Checkbox } from 'rsuite';
+import { CheckPicker } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
 import { useHrFeatures } from '../../account/accountSettings';
 import { useMyBranches } from '../../account/accountMenus';
@@ -6,11 +6,11 @@ import { requestRailKey } from '../../account/windowMemory';
 import { ChoiceTiles, FormSection } from '../../account/setting/settingKit';
 import { useBranchChoices } from './branchKit';
 
-/** ຂອບເຂດສາຂາຂອງບັນຊີ: mode null = ຍັງບໍ່ໄດ້ເລືອກ (ຕ້ອງເລືອກກ່ອນບັນທຶກ), all = admin ຫຼັກ, branch = ຫົວໜ້າສາຂາຂອງ ids */
+/** ຂອບເຂດສາຂາຂອງບັນຊີ: mode null = ຍັງບໍ່ໄດ້ເລືອກ (ຕ້ອງເລືອກກ່ອນບັນທຶກ), all = ທຸກສາຂາ, branch = ຫົວໜ້າ / ພະນັກງານຂອງສາຂາ ids */
 export type BranchScopeValue = { mode: 'all' | 'branch' | null; ids: number[] };
 
 /**
- * ສ່ວນ "ຂອບເຂດສາຂາ" ຂອງຟອມຜູ້ໃຊ້ — ທຸກສາຂາ ຫຼື ສະເພາະສາຂາທີ່ຕິກ (ຫຼາຍແຫ່ງໄດ້).
+ * ສ່ວນ "ຂອບເຂດສາຂາ" ຂອງຟອມຜູ້ໃຊ້ — ທຸກສາຂາ ຫຼື ສະເພາະສາຂາທີ່ເລືອກໃນ dropdown (ຫຼາຍແຫ່ງໄດ້).
  * ບັນຊີຕົນເອງ = ທຸກສາຂາສະເໝີ; ຫົວໜ້າສາຂາສ້າງບັນຊີໄດ້ສະເພາະໃນສາຂາຂອງຕົນ (ບໍ່ມີຕົວເລືອກ ທຸກສາຂາ);
  * ບໍລິສັດຍັງບໍ່ເປີດໃຊ້ສາຂາ = ບອກວິທີເປີດ
  */
@@ -27,8 +27,6 @@ const BranchScopeSection = ({ value, onChange, isSelf, invalid, onClose }: {
   const { branches: on } = useHrFeatures();
   const mine = useMyBranches();
   const choices = useBranchChoices(value.mode === 'branch');
-  const toggle = (id: number, checked: boolean) =>
-    onChange({ mode: 'branch', ids: checked ? [...value.ids, id] : value.ids.filter((x) => x !== id) });
 
   // ບໍລິສັດຍັງບໍ່ເປີດໃຊ້ສາຂາ (ບັນຊີທີ່ຈຳກັດໄວ້ກ່ອນແລ້ວ ຍັງແກ້ໄດ້)
   if (!on && value.mode !== 'branch') {
@@ -48,18 +46,14 @@ const BranchScopeSection = ({ value, onChange, isSelf, invalid, onClose }: {
   // ຫົວໜ້າສາຂາຄຸມແຫ່ງດຽວ = ບໍ່ມີຫຍັງໃຫ້ເລືອກ
   const fixed = !!mine && choices.length === 1;
   const picks = value.mode === 'branch' && (
-    <div className="is-wide hr-scope-branches">
+    <div className="is-wide rs-form-group hr-scope-branches">
       <label className="form-label">{fixed ? t('hrBranch') : <>{t('hrScopePick')}<span className="text-danger">*</span></>}</label>
-      <div className={`hr-perms${invalid && !value.ids.length ? ' is-invalid' : ''}`} role="group" aria-label={t('hrScopePick')}>
-        {choices.map((b) => {
-          const ticked = value.ids.includes(b.value);
-          return (
-            <Checkbox key={b.value} checked={ticked} disabled={fixed} className={`hr-perm${ticked ? ' is-on' : ''}`} onChange={(_, checked) => toggle(b.value, checked)}>
-              <i className={`fa-solid ${b.value ? 'fa-store' : 'fa-building'}`} /> {b.label}
-            </Checkbox>
-          );
-        })}
-      </div>
+      <CheckPicker block data={choices} value={value.ids} onChange={(ids) => onChange({ mode: 'branch', ids })} disabled={fixed} cleanable={!fixed}
+        className={invalid && !value.ids.length ? 'is-invalid' : ''} popupClassName="acc-book-menu" aria-label={t('hrScopePick')}
+        placeholder={t('hrScopePickPlaceholder')} searchable={choices.length > 8} countable={false} placement="autoVerticalStart" locale={{ searchPlaceholder: t('search') }}
+        renderOption={(label, item) => <span className="hr-scope-opt"><i className={`fa-solid ${item.value ? 'fa-store' : 'fa-building'}`} /> {label}</span>}
+        renderValue={(ids) => <span className="hr-scope-value">{choices.filter((b) => (ids as number[]).includes(b.value)).map((b) => b.label).join(', ')}</span>}
+      />
     </div>
   );
 

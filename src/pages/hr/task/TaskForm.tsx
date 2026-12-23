@@ -7,6 +7,7 @@ import { Notific } from '../../../utils/Notification';
 import { useEmployees } from '../../../utils/selectOption';
 import { canCreate, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
 import { downloadWithAuth } from '../hrApi';
@@ -52,7 +53,10 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
   const [status, setStatus] = useState(task?.status ?? 1);
   const [startDate, setStartDate] = useState<Date | null>(toDate(source?.start_date ?? null));
   const [dueDate, setDueDate] = useState<Date | null>(toDate(source?.due_date ?? null));
-  const [assigneeIds, setAssigneeIds] = useState<number[]>(sourcePeople.map((a) => a.employee_id));
+  const [pickedIds, setAssigneeIds] = useState<number[]>(sourcePeople.map((a) => a.employee_id));
+  // ບັນຊີຂອງສາຂາ ສຳເນົາວຽກທີ່ມີຄົນຂອງສາຂາອື່ນ: ມອບໃຫ້ໄດ້ສະເພາະຄົນຂອງຕົນ
+  const limited = !!useMyBranches();
+  const assigneeIds = limited && !task && employees.length ? pickedIds.filter((id) => employees.some((e) => e._uuid === id)) : pickedIds;
   const [leadId, setLeadId] = useState<number | null>(sourcePeople.find((a) => a.is_lead)?.employee_id ?? null);
   const [items, setItems] = useState<Row[]>([]);
   const [files, setFiles] = useState<TaskFile[]>([]);

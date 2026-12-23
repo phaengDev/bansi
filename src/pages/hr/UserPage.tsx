@@ -29,7 +29,7 @@ const MIN_PASSWORD = 6;
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ type — ສົ່ງຕໍ່ໃຫ້ Input ຄືກັບ MenuLockPage */
 
 /** ພະນັກງານໃນ SelectPicker — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ */
-/** ເມນູທີ່ຕິກໄວ້ ຈາກຄ່າຂອງບັນຊີ — null (ທຸກເມນູ) / ບັນຊີໃໝ່ = ຕິກທັງໝົດ */
+/** ເມນູທີ່ຕິກໄວ້ ຈາກຄ່າຂອງບັນຊີ — null (ທຸກເມນູ) = ຕິກທັງໝົດ */
 const initialMenuIds = (menus: AccountMenu[], access: number[] | null | undefined) => {
   const ids = menus.flatMap((menu) => (menu.menuId ? [menu.menuId] : []));
   return access ? ids.filter((id) => access.includes(id)) : ids;
@@ -119,7 +119,7 @@ const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose
     : { mode: myBranches ? 'branch' : null, ids: myBranches?.map((b) => b._uuid) ?? [] }));
   const [scopeInvalid, setScopeInvalid] = useState(false);
   const inBranch = scoped && scope.mode === 'branch';
-  // ບັນຊີຫົວໜ້າສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ
+  // ບັນຊີຂອງສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ
   const menus = useMemo(() => (inBranch ? everyMenu?.filter((menu) => menu.branchOk) ?? null : everyMenu), [everyMenu, inBranch]);
   const [type, setType] = useState<number>(
     data?.type_user ?? types.find((x) => x._uuid === DEFAULT_USER_LEVEL)?._uuid ?? types[types.length - 1]?._uuid ?? DEFAULT_USER_LEVEL
@@ -133,9 +133,9 @@ const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose
   const [approvals, setApprovals] = useState<Record<ApprovalKey, boolean>>(
     Object.fromEntries(APP_APPROVALS.map((a) => [a.key, Number(data?.[a.key]) === 1])) as Record<ApprovalKey, boolean>,
   );
-  /** ເມນູທີ່ຕິກ — null = ຍັງບໍ່ໄດ້ແຕະ (ໃຊ້ຄ່າເດີມຂອງບັນຊີ ເມື່ອລາຍການເມນູໂຫຼດແລ້ວ) */
+  /** ເມນູທີ່ຕິກ — null = ຍັງບໍ່ໄດ້ແຕະ: ຄ່າເດີມຂອງບັນຊີ; ບັນຊີໃໝ່ = ທຸກເມນູ, ແຕ່ຂອງສາຂາ = ຫວ່າງ (ຕ້ອງເລືອກເອງຕາມໜ້າວຽກ) */
   const [menuPick, setMenuPick] = useState<number[] | null>(null);
-  const menuIds = menuPick ? menuPick.filter((id) => menus?.some((menu) => menu.menuId === id)) : menus ? initialMenuIds(menus, data?.menu_access) : [];
+  const menuIds = menuPick ? menuPick.filter((id) => menus?.some((menu) => menu.menuId === id)) : menus ? initialMenuIds(menus, data ? data.menu_access : inBranch ? [] : null) : [];
   const adminMenuId = isSelf ? menus?.find((menu) => menu.path === USER_ADMIN_MENU_PATH)?.menuId : undefined;
   const [inputs, setInputs] = useState<any>({
     user_name: data?.user_name ?? '',
@@ -189,6 +189,7 @@ const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose
   };
 
   const hasMenus = !!menus?.length;
+  const headMenuName = menus?.find((menu) => menu.path === USER_ADMIN_MENU_PATH)?.name ?? '';
   const submit = async () => {
     if (!formRef.current?.check()) return;
     const scopeMissing = scoped && ((branchesOn && !scope.mode) || (inBranch && !scope.ids.length));
@@ -211,7 +212,7 @@ const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose
       ...Object.fromEntries(APP_APPROVALS.map((a) => [a.key, inputs.employee_id && approvals[a.key] ? 1 : 0])),
       ...(scoped ? { branch_scope: inBranch ? scope.ids : null } : {}),
       // ຕິກຄົບ = null (ທຸກເມນູ ລວມເມນູທີ່ເພີ່ມພາຍຫຼັງ); ລາຍການເມນູໂຫຼດບໍ່ໄດ້ = ບໍ່ສົ່ງ (ຄົງຄ່າເດີມ).
-      // ຫົວໜ້າສາຂາ = ສົ່ງລາຍການສະເໝີ (ປ່ຽນເປັນທຸກສາຂາພາຍຫຼັງ ບໍ່ກາຍເປັນໄດ້ທຸກເມນູເອງ)
+      // ບັນຊີຂອງສາຂາ = ສົ່ງລາຍການສະເໝີ (ປ່ຽນເປັນທຸກສາຂາພາຍຫຼັງ ບໍ່ກາຍເປັນໄດ້ທຸກເມນູເອງ)
       ...(hasMenus ? { menu_access: !inBranch && menuIds.length >= menus!.filter((m) => m.menuId).length ? null : menuIds } : {}),
       ...(creditOn && !inBranch ? { credit_approve_limit: inputs.credit_approve_limit === null || inputs.credit_approve_limit === '' ? null : Number(String(inputs.credit_approve_limit).replace(/,/g, '')) } : {}),
       ...(data ? {} : { password: inputs.password, status: 1 }),
@@ -279,7 +280,7 @@ const UserForm = ({ data, me, scoped, types: allTypes, menus: everyMenu, onClose
           ) : hasMenus && (
             <>
               <MenuAccessPicker menus={menus} value={menuIds} onChange={setMenuPick} lockedId={adminMenuId} />
-              <p className="is-wide hr-app-hint"><i className="fa-solid fa-table-cells-large" /> {t(inBranch ? 'hrScopeMenuNote' : 'hrMenuAccessHint')}</p>
+              <p className="is-wide hr-app-hint"><i className="fa-solid fa-table-cells-large" /> {inBranch ? t('hrScopeMenuNote').replace('{m}', headMenuName) : t('hrMenuAccessHint')}</p>
               {isSelf && <p className="is-wide hr-app-hint is-warn"><i className="fa-solid fa-lock" /> {t('hrMenuSelfNote')}</p>}
             </>
           )}
@@ -392,14 +393,14 @@ const UserMenus = ({ access, menus }: { access: number[] | null | undefined; men
 
 type BranchChoice = { value: number; label: string };
 
-/** ປ້າຍຂອບເຂດ: admin ຫຼັກ (ທຸກສາຂາ) ຫຼື ຫົວໜ້າສາຂາ + ຊື່ສາຂາທີ່ຄຸມ */
-const ScopeTag = ({ scope, choices }: { scope: number[] | null | undefined; choices: BranchChoice[] }) => {
+/** ປ້າຍຂອບເຂດ: ທຸກສາຂາ (admin ຫຼັກ), ຫົວໜ້າສາຂາ (head = ສ້າງຜູ້ໃຊ້ໄດ້) + ຊື່ສາຂາ, ຫຼື ຊື່ສາຂາຢ່າງດຽວ (ພະນັກງານສາຂາ) */
+const ScopeTag = ({ scope, choices, head }: { scope: number[] | null | undefined; choices: BranchChoice[]; head: boolean }) => {
   const t = useT();
   const names = scope?.map((id) => choices.find((b) => b.value === id)?.label ?? `#${id}`).join(', ');
   return (
-    <em className={`hr-scope-tag${scope ? '' : ' is-all'}`} title={names ? `${t('hrScopeBranch')}: ${names}` : t('hrScopeAllHint')}>
-      <i className={`fa-solid ${scope ? 'fa-code-branch' : 'fa-globe'}`} />
-      <span>{scope ? `${t('hrScopeBranch')} · ${names || '—'}` : t('hrScopeAll')}</span>
+    <em className={`hr-scope-tag${scope ? (head ? '' : ' is-staff') : ' is-all'}`} title={names ? `${t(head ? 'hrScopeHead' : 'hrScopeBranch')}: ${names}` : t('hrScopeAllHint')}>
+      <i className={`fa-solid ${!scope ? 'fa-globe' : head ? 'fa-user-tie' : 'fa-store'}`} />
+      <span>{!scope ? t('hrScopeAll') : head ? `${t('hrScopeHead')} · ${names || '—'}` : names || '—'}</span>
     </em>
   );
 };
@@ -412,7 +413,7 @@ const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, o
   user: User;
   /** ທຸກເມນູ — ສະແດງເມນູທີ່ບັນຊີນີ້ໃຊ້ໄດ້ */
   menus: AccountMenu[] | null;
-  /** ຊື່ສາຂາ ສຳລັບປ້າຍ ທຸກສາຂາ / ຫົວໜ້າສາຂາ — ບໍ່ມີ = ບໍ່ສະແດງປ້າຍ */
+  /** ຊື່ສາຂາ ສຳລັບປ້າຍຂອບເຂດ — ບໍ່ມີ = ບໍ່ສະແດງປ້າຍ */
   branches?: BranchChoice[];
   isSelf: boolean;
   toggling: boolean;
@@ -428,8 +429,11 @@ const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, o
   const mayEdit = canEdit && manageable;
   const lockedTitle = manageable ? undefined : t(isSelf ? 'hrScopeSelfLocked' : 'hrScopeLocked');
   const level = Number(user.type_user);
-  // ຫົວໜ້າສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ ("ທຸກເມນູ" ຂອງລາວ = ຊຸດນີ້)
+  // ບັນຊີຂອງສາຂາເປີດໄດ້ສະເພາະເມນູທີ່ແຍກຕາມສາຂາແລ້ວ ("ທຸກເມນູ" ຂອງລາວ = ຊຸດນີ້)
   const branchMenus = menus?.filter((menu) => menu.menuId && menu.branchOk) ?? [];
+  const access = user.branch_scope ? user.menu_access ?? branchMenus.map((menu) => menu.menuId!) : user.menu_access;
+  /** ຫົວໜ້າສາຂາ = ໄດ້ເມນູທີ່ມີໜ້າຜູ້ໃຊ້ລະບົບ */
+  const isHead = !!access && branchMenus.some((menu) => menu.path === USER_ADMIN_MENU_PATH && access.includes(menu.menuId!));
   const employee = user.employee;
   const employeeText = employee ? `${employee.emp_code} · ${fullName(employee)}` : '';
 
@@ -456,7 +460,7 @@ const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, o
             <em className="hr-user-type"><i className={`fa-solid ${userLevelIcon(level)}`} /> {user.typeuser?.names ?? '—'}</em>
             {isSelf && <span className="hr-self">{t('hrYou')}</span>}
           </span>
-          {branches && <ScopeTag scope={user.branch_scope} choices={branches} />}
+          {branches && <ScopeTag scope={user.branch_scope} choices={branches} head={isHead} />}
         </span>
       </div>
 
@@ -489,7 +493,7 @@ const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, o
       </div>
 
       {/* ເມນູທີ່ໃຊ້ໄດ້ — ທຸກເມນູ ຫຼື ໄອຄອນສີຂອງແຕ່ລະເມນູ */}
-      {!!menus?.length && <UserMenus access={user.branch_scope ? user.menu_access ?? branchMenus.map((menu) => menu.menuId!) : user.menu_access} menus={user.branch_scope ? branchMenus : menus} />}
+      {!!menus?.length && <UserMenus access={access} menus={user.branch_scope ? branchMenus : menus} />}
 
       {/* ສິດອະນຸມັດຜ່ານແອັບ (ສະເພາະທີ່ໄດ້) */}
       {user.credit_approve_limit !== null && user.credit_approve_limit !== undefined && (
@@ -520,7 +524,7 @@ const UserCard = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, o
   );
 };
 
-/** ຕົວກັ່ນບັນຊີ: ທັງໝົດ / admin ຫຼັກ (ທຸກສາຂາ) / ຫົວໜ້າສາຂາ */
+/** ຕົວກັ່ນບັນຊີ: ທັງໝົດ / ທຸກສາຂາ (admin ຫຼັກ) / ສະເພາະສາຂາ (ຫົວໜ້າ ແລະ ພະນັກງານສາຂາ) */
 type ScopeFilter = 'any' | 'all' | 'branch';
 
 /**
@@ -543,8 +547,8 @@ const UserPage = () => {
   const branchesOn = useHrFeatures().branches;
   // api ລຸ້ນເກົ່າບໍ່ສົ່ງ branch_scope = ບໍ່ສະແດງຂອບເຂດສາຂາ
   const scoped = rows.some((r) => r.branch_scope !== undefined);
-  const heads = rows.filter((r) => r.branch_scope).length;
-  const showScope = scoped && (branchesOn || heads > 0);
+  const inBranches = rows.filter((r) => r.branch_scope).length;
+  const showScope = scoped && (branchesOn || inBranches > 0);
   const showFilter = showScope && !limited;
   const branchChoices = useBranchChoices(showScope);
 
@@ -578,7 +582,7 @@ const UserPage = () => {
       >
         {showFilter && (
           <div className="acc-type-segment" role="tablist">
-            {([['any', 'all', '', rows.length], ['all', 'hrScopeAll', 'fa-globe', rows.length - heads], ['branch', 'hrScopeBranch', 'fa-code-branch', heads]] as const).map(([key, label, icon, count]) => (
+            {([['any', 'all', '', rows.length], ['all', 'hrScopeAll', 'fa-globe', rows.length - inBranches], ['branch', 'hrScopeBranch', 'fa-code-branch', inBranches]] as const).map(([key, label, icon, count]) => (
               <button key={key} type="button" role="tab" aria-selected={scopeFilter === key} className={scopeFilter === key ? 'is-active' : ''} onClick={() => setScopeFilter(key)}>
                 {icon && <><i className={`fa-solid ${icon}`} /> </>}{t(label)} <em>{count}</em>
               </button>
