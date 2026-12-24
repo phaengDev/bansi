@@ -5,6 +5,7 @@ import { deleteApi, formatDateTime, getApi, postApi, putApi } from '../../utils/
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
+import { copyText } from '../../utils/copyText';
 import { useT } from '../../context/LanguageContext';
 import { ListState, SettingModal, SettingToolbar } from '../account/setting/settingKit';
 import { fileSizeText } from './hrApi';
@@ -153,7 +154,7 @@ const IphoneLinkForm = ({ link, onClose, onSaved }: { link: IphoneLink | null; o
 };
 
 /** ບັດ iPhone — ລິ້ງ + QR ໃຫ້ພະນັກງານສະແກນ; ຍັງບໍ່ມີລິ້ງ = ປຸ່ມແປະລິ້ງ */
-const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (link: IphoneLink | null) => void }) => {
+const IphoneCard = ({ link, canManage, onChange }: { link: IphoneLink | null; canManage: boolean; onChange: (link: IphoneLink | null) => void }) => {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
@@ -170,16 +171,6 @@ const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (li
       current = false;
     };
   }, [url]);
-
-  const copy = async () => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      Notific.success('myCopied');
-    } catch {
-      Notific.warning(url);
-    }
-  };
 
   const remove = () => {
     Notific.confirm('hrIosDeleteConfirm', async () => {
@@ -204,17 +195,17 @@ const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (li
         {url ? (
           <>
             <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
-            <p>{t('hrIosHint')}</p>
+            <p>{t('hrIosHint')}{canManage && isTestFlight ? `. ${t('hrIosStoreLater')}` : ''}</p>
             {isTestFlight && <p>{t('hrIosTestFlightStep')}</p>}
             <span className="hr-app-links">
-              <button type="button" className="acc-rp-btn is-primary" onClick={copy}><i className="fa-solid fa-copy" /> {t('hrIosCopy')}</button>
+              <button type="button" className="acc-rp-btn is-primary" onClick={() => copyText(url)}><i className="fa-solid fa-copy" /> {t('hrIosCopy')}</button>
               <a className="acc-rp-btn" href={url} target="_blank" rel="noopener noreferrer"><i className="fa-solid fa-arrow-up-right-from-square" /> {t('hrIosOpen')}</a>
             </span>
           </>
         ) : (
           <>
             <p>{t('hrIosEmpty')}</p>
-            {canEdit && (
+            {canManage && canEdit && (
               <span className="hr-app-links">
                 <button type="button" className="acc-rp-btn is-primary" onClick={() => setEditing(true)}><i className="fa-solid fa-paste" /> {t('hrIosPaste')}</button>
               </span>
@@ -223,7 +214,7 @@ const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (li
         )}
       </span>
       {url && qr?.url === url && <img className="hr-app-qr" src={qr.image} alt={`QR ${url}`} />}
-      {url && canEdit && (
+      {url && canManage && canEdit && (
         <span className="hr-app-actions">
           <button type="button" className="acc-gl-act" title={t('hrIosEdit')} aria-label={t('hrIosEdit')} onClick={() => setEditing(true)}><i className="fa-solid fa-pen" /></button>
           <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} onClick={remove}><i className="fa-solid fa-trash" /></button>
@@ -237,6 +228,7 @@ const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (li
 /**
  * ອັບເດດແອັບພະນັກງານ (Android) — ອັບໂຫຼດ app-release.apk ບ່ອນດຽວ ແທນການສົ່ງໄຟລ໌ໃຫ້ທຸກຄົນ: ແອັບກວດລຸ້ນລ່າສຸດຕອນເປີດ,
  * ເລກ build ສູງກວ່າຂອງເຄື່ອງ = ຂຶ້ນແຖບ "ມີເວີຊັນໃໝ່" ໃຫ້ກົດອັບເດດເອງ; ອັບເດດແລ້ວແຖບຫາຍເອງ.
+ * ແອັບໃຊ້ຮ່ວມກັນທຸກບໍລິສັດ: ບໍລິສັດຂອງເຈົ້າຂອງລະບົບອັບໂຫຼດ / ປ່ຽນ / ລຶບ (canManage), ບໍລິສັດລູກຄ້າເບິ່ງ ແລະ ສຳເນົາລິ້ງຢ່າງດຽວ.
  * iPhone ຕິດຕັ້ງຈາກ APK ບໍ່ໄດ້ — ໃຊ້ລິ້ງ TestFlight / App Store ທີ່ແປະໄວ້ໃນບັດ iPhone.
  * ເກັບໄວ້ລຸ້ນດຽວ: ອັບໂຫຼດລຸ້ນໃໝ່ = ລຸ້ນເກົ່າຖືກລຶບອອກເອງ (ບໍ່ໃຫ້ເຊີບເວີໜັກ); ລຶບລຸ້ນນີ້ = ແອັບບໍ່ເຫັນແຖບອັບເດດຈົນອັບໂຫຼດໃໝ່
  */
@@ -245,6 +237,7 @@ const AppReleasePage = () => {
   const [rows, setRows] = useState<AppRelease[]>([]);
   /** undefined = ຍັງໂຫຼດບໍ່ໄດ້ (ບໍ່ສະແດງບັດ) */
   const [iphone, setIphone] = useState<IphoneLink | null>();
+  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
 
@@ -254,6 +247,7 @@ const AppReleasePage = () => {
       const res = await getApi('/app-release/fetch');
       setRows(res.data?.data ?? []);
       setIphone(res.data?.iphone);
+      setCanManage(res.data?.can_manage === true);
     } catch (error) {
       Notific.error(getErrorMessage(error));
     } finally {
@@ -280,8 +274,8 @@ const AppReleasePage = () => {
 
   return (
     <div className="acs-page">
-      <SettingToolbar stats={[{ label: t('hrAppVersions'), value: rows.length }]} addLabel={t('hrAppUpload')} onAdd={() => setAdding(true)} canAdd={canCreate} />
-      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('hrAppNote')} — {t('hrAppKeepOne')}</p>
+      <SettingToolbar stats={[{ label: t('hrAppVersions'), value: rows.length }]} addLabel={t('hrAppUpload')} onAdd={canManage ? () => setAdding(true) : undefined} canAdd={canCreate} />
+      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {canManage ? `${t('hrAppNote')} — ${t('hrAppKeepOne')}` : t('hrAppViewNote')}</p>
 
       <ListState loading={loading} empty={!rows.length} icon="fa-mobile-screen-button">
         <div className="hr-apps">
@@ -298,21 +292,26 @@ const AppReleasePage = () => {
                   {row.createdby_name ? ` · ${row.createdby_name}` : ''}
                 </small>
                 {row.notes && <p>{row.notes}</p>}
+                <span className="hr-app-links">
+                  <button type="button" className="acc-rp-btn" onClick={() => copyText(row.url)}><i className="fa-solid fa-copy" /> {t('hrIosCopy')}</button>
+                </span>
               </span>
               <span className="hr-app-actions">
                 <a className="acc-gl-act" href={row.url} download title={t('hrAppDownload')}>
                   <i className="fa-solid fa-download" />
                 </a>
-                <button type="button" className="acc-gl-act is-danger" disabled={!canDelete} title={t('delete')} onClick={() => remove(row)}>
-                  <i className="fa-solid fa-trash" />
-                </button>
+                {canManage && (
+                  <button type="button" className="acc-gl-act is-danger" disabled={!canDelete} title={t('delete')} onClick={() => remove(row)}>
+                    <i className="fa-solid fa-trash" />
+                  </button>
+                )}
               </span>
             </article>
           ))}
         </div>
       </ListState>
 
-      {iphone !== undefined && <IphoneCard link={iphone} onChange={setIphone} />}
+      {(iphone || (iphone === null && canManage)) && <IphoneCard link={iphone} canManage={canManage} onChange={setIphone} />}
 
       {adding && <UploadForm latest={rows[0] ?? null} onClose={() => setAdding(false)} onSaved={reload} />}
     </div>
