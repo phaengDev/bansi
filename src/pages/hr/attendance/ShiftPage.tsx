@@ -10,7 +10,7 @@ import { openWindowPage } from '../../account/windowMemory';
 import { usePayMoney } from '../payroll/payrollApi';
 import { useHrList, workHours } from '../hrApi';
 import { daysOffText } from '../workTimeKit';
-import { shiftStyle, shiftTimeText, type Shift } from './shiftKit';
+import { shiftStyle, shiftTimeText, useFollowDaysOffLabel, type Shift } from './shiftKit';
 import ShiftForm from './ShiftForm';
 
 /**
@@ -19,6 +19,7 @@ import ShiftForm from './ShiftForm';
  */
 const ShiftPage = () => {
   const t = useT();
+  const followLabel = useFollowDaysOffLabel();
   const fx = usePayMoney();
   const { rows, loading, reload } = useHrList<Shift>('/shift/fetch');
   const statusToggle = useStatusToggle('/shift', reload);
@@ -78,7 +79,7 @@ const ShiftPage = () => {
                   <MetaChip icon={r.weekly_off ? 'fa-shuffle' : 'fa-mug-hot'} tone={r.days_off ? 'violet' : undefined}>
                     {r.weekly_off
                       ? t('shRotatingChip').replace('{n}', String(r.weekly_off))
-                      : r.days_off ? daysOffText(r.days_off, t) || t('brNoDayOff') : t('shDaysOffFollow')}
+                      : r.days_off ? daysOffText(r.days_off, t) || t('brNoDayOff') : followLabel}
                   </MetaChip>
                   {r.allowance > 0 && <MetaChip icon="fa-coins" tone="gold">{fx.money(r.allowance)} / {t('shDay')}</MetaChip>}
                   <MetaChip icon="fa-users" tone="green">{r.staff ?? 0} {t('hrPeople')}</MetaChip>

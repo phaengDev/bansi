@@ -23,14 +23,14 @@ export const CategoryIcon = ({ of, size = 'md' }: { of: CategoryRef | null | und
 };
 
 /** ພະນັກງານ: ຮູບ + ຊື່ + ລະຫັດ · ພະແນກ */
-export const AssetPersonLine = ({ person, small }: { person: AssetPerson | null; small?: boolean }) => {
+export const AssetPersonLine = ({ person, line, small }: { person: AssetPerson | null; /** ໃຕ້ຊື່ (BranchView.lineOf) — ບໍ່ສົ່ງ = ລະຫັດ · ພະແນກ */ line?: string; small?: boolean }) => {
   if (!person) return <span className="hr-person">—</span>;
   return (
     <span className={`hr-person${small ? ' is-small' : ''}`}>
       <HrAvatar url={person.profile_url} name={person.name} size={small ? 'sm' : 'md'} />
       <span>
         <b>{person.name}</b>
-        <small className="acc-gl-ref">{person.emp_code}{person.department ? ` · ${person.department}` : ''}</small>
+        <small className="acc-gl-ref">{line ?? [person.emp_code, person.department].filter(Boolean).join(' · ')}</small>
       </span>
     </span>
   );

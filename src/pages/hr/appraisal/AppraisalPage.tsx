@@ -9,9 +9,10 @@ import { useT } from '../../../context/LanguageContext';
 import { useMyBranches } from '../../account/accountMenus';
 import { useEmployees } from '../../../utils/selectOption';
 import { SearchBox } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 import { refreshHrPending } from '../hrPending';
 import TaskAssigneePicker from '../task/TaskAssigneePicker';
-import type { TaskPerson } from '../task/taskApi';
+import { taskPersonOf, type TaskPerson } from '../task/taskApi';
 import {
   AP_CONFIRMED, AP_SUBMITTED, AP_WAITING, GRADES, ROUND_CLOSED, ROUND_OPEN, day, isExcluded, personName, rangeText,
   type AppraisalRow, type Criterion, type Round,
@@ -43,10 +44,7 @@ const AddPeopleModal = ({ round, onClose, onDone }: { round: RoundDetail; onClos
   const [saving, setSaving] = useState(false);
   const excludedIds = new Set(round.people.filter(isExcluded).map((p) => p.employee?._uuid));
   const activeIds = new Set(round.people.filter((p) => !isExcluded(p)).map((p) => p.employee?._uuid));
-  const people: TaskPerson[] = employees.filter((e) => !activeIds.has(e._uuid)).map((e) => ({
-    employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null,
-    department: e.department ?? null,
-  }));
+  const people: TaskPerson[] = employees.filter((e) => !activeIds.has(e._uuid)).map(taskPersonOf);
   const submit = async () => {
     if (!ids.length) return Notific.warning(t('aprPickPeople'));
     try {
@@ -111,6 +109,7 @@ const AppraisalPage = () => {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [tab, setTab] = useState<Tab>('all');
   const [keyword, setKeyword] = useState('');
+  const branches = useBranchView();
   const [opening, setOpening] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [editingRound, setEditingRound] = useState(false);
@@ -199,13 +198,14 @@ const AppraisalPage = () => {
     open(id);
   };
 
-  const people = detail?.people ?? [];
+  const people = (detail?.people ?? []).filter((r) => branches.keep(r.employee?.branch_id));
   const q = keyword.trim().toLowerCase();
   const current = TABS.find((x) => x.key === tab)!;
   const shown = people.filter((r) => current.match(r)
     && (!q || `${r.employee?.emp_code ?? ''} ${personName(r.employee)} ${r.employee?.department ?? ''} ${personName(r.reviewer)}`.toLowerCase().includes(q)));
   const grades = GRADES.map((g) => ({ ...g, count: people.filter((p) => !isExcluded(p) && p.status === AP_CONFIRMED && p.grade === g.grade).length }));
-  const confirmedCount = people.filter((p) => !isExcluded(p) && p.status === AP_CONFIRMED).length;
+  /** ຄົນແຕ່ລະຂັ້ນ (ຕາມສາຂາທີ່ເລືອກ) */
+  const countOf = (status: number) => people.filter((p) => !isExcluded(p) && p.status === status).length;
   const excludedCount = people.filter(isExcluded).length;
   const roundOpen = detail?.status === ROUND_OPEN;
   // ແຖບ "ບໍ່ປະເມີນ" ຂຶ້ນສະເພາະຕອນມີຄົນ (ຫຼື ກຳລັງເບິ່ງຢູ່)
@@ -285,7 +285,7 @@ const AppraisalPage = () => {
                     <i className={`fa-solid ${detail.status === ROUND_OPEN ? 'fa-lock' : 'fa-lock-open'}`} /> {t(detail.status === ROUND_OPEN ? 'aprCloseRound' : 'aprReopenRound')}
                   </button>
                 )}
-                {!limited && !confirmedCount && (
+                {!limited && !detail.counts.confirmed && (
                   <button type="button" className="acc-rp-btn is-danger" disabled={!canDelete} onClick={() => removeRound(detail)}>
                     <i className="fa-solid fa-trash-can" /> {t('delete')}
                   </button>
@@ -295,11 +295,11 @@ const AppraisalPage = () => {
 
             <div className="apr-summary">
               <div className="apr-flow">
-                <div className="apr-flow-step is-waiting"><b>{detail.counts.waiting}</b><span>{t('aprWaitingScore')}</span></div>
+                <div className="apr-flow-step is-waiting"><b>{countOf(AP_WAITING)}</b><span>{t('aprWaitingScore')}</span></div>
                 <i className="fa-solid fa-chevron-right" />
-                <div className="apr-flow-step is-submitted"><b>{detail.counts.submitted}</b><span>{t('aprStatusSubmitted')}</span></div>
+                <div className="apr-flow-step is-submitted"><b>{countOf(AP_SUBMITTED)}</b><span>{t('aprStatusSubmitted')}</span></div>
                 <i className="fa-solid fa-chevron-right" />
-                <div className="apr-flow-step is-confirmed"><b>{detail.counts.confirmed}</b><span>{t('aprStatusConfirmed')}</span></div>
+                <div className="apr-flow-step is-confirmed"><b>{countOf(AP_CONFIRMED)}</b><span>{t('aprStatusConfirmed')}</span></div>
               </div>
               <div className="apr-grades">
                 {grades.map((g) => (
@@ -318,6 +318,7 @@ const AppraisalPage = () => {
                   </button>
                 ))}
               </div>
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
 
@@ -339,7 +340,7 @@ const AppraisalPage = () => {
                     <div key={r._uuid} className={`apr-tr is-click is-s${r.status}${excluded ? ' is-excluded' : ''}`} role="row" tabIndex={0}
                       onClick={() => open(r._uuid)} onKeyDown={(e) => openByKey(e, r._uuid)}
                     >
-                      <PersonCell person={r.employee} />
+                      <PersonCell person={r.employee} sub={branches.lineOf(r.employee)} />
                       <span className="apr-reviewer">
                         {r.reviewer ? personName(r.reviewer) : <em><i className="fa-solid fa-user-tie" /> {t('aprByHr')}</em>}
                       </span>

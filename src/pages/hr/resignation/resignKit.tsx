@@ -8,6 +8,7 @@ import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { SettingModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
+import type { BranchView } from '../branch/branchKit';
 import { downloadWithAuth, fullName } from '../hrApi';
 import { payMoney } from '../payroll/payrollApi';
 import { periodLabel } from '../attendance/attendanceApi';
@@ -62,11 +63,13 @@ export const ResignSettlement = ({ r }: { r: Resignation }) => {
  * ບັດການລາອອກ 1 ລາຍການ — ອະນຸມັດ / ບໍ່ອະນຸມັດ (ຜູ້ມີສິດ, ບໍ່ແມ່ນຂອງຕົນເອງ), ແກ້ໄຂ + ຍົກເລີກ (ຍັງບໍ່ຈົບ;
  * ອະນຸມັດແລ້ວ = ສະເພາະຜູ້ມີສິດອະນຸມັດ — backend ກວດ)
  */
-export const ResignCard = ({ item: r, canApprove, myEmployeeId, showPerson = true, onDecide, onEdit, onCancel }: {
+export const ResignCard = ({ item: r, canApprove, myEmployeeId, showPerson = true, lineOf, onDecide, onEdit, onCancel }: {
   item: Resignation;
   canApprove: boolean;
   myEmployeeId: number | null;
   showPerson?: boolean;
+  /** ຂໍ້ຄວາມໃຕ້ຊື່ (ລະຫັດ · ພະແນກ · ສາຂາ) */
+  lineOf?: BranchView['lineOf'];
   onDecide: (item: Resignation, approve: boolean) => void;
   onEdit: (item: Resignation) => void;
   onCancel: (item: Resignation) => void;
@@ -84,7 +87,7 @@ export const ResignCard = ({ item: r, canApprove, myEmployeeId, showPerson = tru
             <span>
               <b>{fullName(r.employee)}</b>
               <small className="acc-gl-ref">
-                {r.employee.emp_code}{r.employee.department ? ` · ${r.employee.department.depart_name}` : ''}
+                {lineOf?.(r.employee)}
               </small>
             </span>
           </span>

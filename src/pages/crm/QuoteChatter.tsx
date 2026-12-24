@@ -7,7 +7,7 @@ import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
 import { useEmployees } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
-import type { TaskPerson } from '../hr/task/taskApi';
+import { taskPersonOf, type TaskPerson } from '../hr/task/taskApi';
 import {
   ACTIVITY_KINDS, OUTCOMES, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUSES, USER_KINDS, activityStateOf, authorOf, dueText, durationText, isOpenQuote, quoteIdOf,
   stageAuthorOf, stageColor, stageName, type Quote, type QuoteActivity, type QuoteFile, type QuoteStage, type UserKind,
@@ -170,7 +170,7 @@ const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChange
   };
 
   const people = useMemo(() => {
-    const list: TaskPerson[] = employees.map((e) => ({ employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department }));
+    const list: TaskPerson[] = employees.map(taskPersonOf);
     // ຜູ້ຕິດຕາມທີ່ລາອອກແລ້ວ ຍັງສະແດງ
     for (const f of quote.followers) if (!list.some((p) => p.employee_id === f.employee_id)) list.push({ ...f, profile_url: f.profile_url ?? null });
     return list.filter((p) => p.employee_id !== quote.owner_id);

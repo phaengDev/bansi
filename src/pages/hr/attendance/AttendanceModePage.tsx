@@ -10,6 +10,7 @@ import { CardAction, ChoiceTiles, FormStep, ListState, MetaChip, SettingCard, Se
 import { useSettingList } from '../../account/setting/settingApi';
 import { fullName, type EmployeeRef } from '../hrApi';
 import { employeeLabel } from '../hrKit';
+import { useBranchView } from '../branch/branchKit';
 import { ATT_MODES, ATT_NO_DEDUCT, ATT_NO_SCAN, ATT_NORMAL } from './attendanceApi';
 
 /** ແຖວຂອງ GET /employee/attendance-mode — ຄົນທີ່ HR ຍົກເວັ້ນ (ຍັງເຮັດວຽກ) */
@@ -93,9 +94,11 @@ const AttendanceModePage = () => {
   const { rows, loading, reload } = useSettingList<ExemptPerson>('/employee/attendance-mode');
   const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<ExemptPerson | null | undefined>(undefined);
+  const branches = useBranchView();
   const q = keyword.trim().toLowerCase();
-  const shown = rows.filter((r) => !q || `${r.emp_code} ${fullName(r)} ${r.department?.depart_name ?? ''}`.toLowerCase().includes(q));
-  const countOf = (mode: number) => rows.filter((r) => Number(r.attendance_mode) === mode).length;
+  const inBranch = rows.filter((r) => branches.keep(r.branch_id));
+  const shown = inBranch.filter((r) => !q || `${r.emp_code} ${fullName(r)} ${r.department?.depart_name ?? ''}`.toLowerCase().includes(q));
+  const countOf = (mode: number) => inBranch.filter((r) => Number(r.attendance_mode) === mode).length;
 
   const restore = (row: ExemptPerson) =>
     Notific.confirm(`${t('amRestoreConfirm')} ${fullName(row)}`, async () => {
@@ -120,7 +123,9 @@ const AttendanceModePage = () => {
         addLabel={t('amAdd')}
         onAdd={() => setEditing(null)}
         canAdd={canEdit}
-      />
+      >
+        {branches.filter}
+      </SettingToolbar>
       <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('amNote')}</p>
 
       {!loading && !rows.length ? (
@@ -140,7 +145,7 @@ const AttendanceModePage = () => {
                   tone={CARD_TONE[Number(r.attendance_mode)] ?? 'is-sky'}
                   badge={<i className={`fa-solid ${meta.icon}`} />}
                   title={fullName(r)}
-                  subtitle={[r.emp_code, r.department?.depart_name, r.position?.position_name].filter(Boolean).join(' · ')}
+                  subtitle={[branches.lineOf(r), r.position?.position_name].filter(Boolean).join(' · ')}
                   meta={<MetaChip icon={meta.icon} tone={Number(r.attendance_mode) === ATT_NO_DEDUCT ? 'gold' : undefined}>{t(meta.label)}</MetaChip>}
                   pill={<span className={`att-mode-tag ${meta.tone}`}>{t(`${meta.label}Short`)}</span>}
                   active

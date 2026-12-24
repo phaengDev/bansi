@@ -3,6 +3,8 @@ import { getApi, postApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
+import type { EmployeeOption } from '../../../utils/selectOption';
+import type { PersonBranch } from '../branch/branchKit';
 
 /**
  * ມອບໝາຍວຽກ — api-bansi: /task/*. ມອບໝາຍ = ຜູ້ຮັບຜິດຊອບໄດ້ຮັບແຈ້ງເຕືອນເດັ້ງຂຶ້ນຈໍມືຖື, ອັບເດດສະຖານະ / ລາຍການຍ່ອຍໃນ app
@@ -86,6 +88,8 @@ export type TaskAssignee = {
   last_name: string | null;
   work_status: number | null;
   profile_url: string | null;
+  /** ສາຂາຂອງຄົນ (null = ສຳນັກງານໃຫຍ່; ຂອງຂ້ອຍ ບໍ່ໃຊ້) */
+  branch_id?: number | null;
   /** ຄວາມຄືບໜ້າສ່ວນຂອງຕົນ (ພະນັກງານອັບເດດໃນ app) — ເບິ່ງ PERSON_STATUSES */
   status: number;
   progress: number;
@@ -126,7 +130,12 @@ export type TaskLog = {
 export type TaskPerson = Pick<TaskAssignee, 'employee_id' | 'emp_code' | 'first_name' | 'last_name' | 'profile_url'> & {
   work_status?: number | null;
   department?: { _uuid: number; depart_name: string } | null;
+  branch?: PersonBranch;
 };
+/** ແຖວຕົວເລືອກພະນັກງານ (useEmployees) → ຄົນໃນກ່ອງເລືອກຫຼາຍຄົນ */
+export const taskPersonOf = (e: EmployeeOption): TaskPerson => ({
+  employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department ?? null, branch: e.branch ?? null,
+});
 
 /** ກົງກັບ MAX_ASSIGNEES ຂອງ api-bansi */
 export const MAX_TASK_ASSIGNEES = 50;

@@ -130,8 +130,10 @@ export const ActionComposer = ({ detail, options, onCancel, onSave }: {
   const [due, setDue] = useState<Date | null>(moment().add(7, 'days').toDate());
   const [busy, setBusy] = useState(false);
   const inside = new Set(detail.people.map((p) => p.employee_id));
-  // ຄົນໃນປະຊຸມຢູ່ກຸ່ມທຳອິດ
-  const data = [...(options?.employees ?? [])].sort((a, b) => Number(inside.has(b._uuid)) - Number(inside.has(a._uuid))).map((e) => ({
+  const listed = options?.employees ?? [];
+  // ຄົນໃນປະຊຸມຢູ່ກຸ່ມທຳອິດ — ລວມຄົນສາຂາອື່ນທີ່ຖືກເຊີນແລ້ວ (ລາຍຊື່ຂອງບັນຊີສາຂາມີແຕ່ຄົນຂອງຕົນ)
+  const others = options ? detail.people.filter((p) => !listed.some((e) => e._uuid === p.employee_id)).map((p) => ({ ...p, _uuid: p.employee_id })) : [];
+  const data = [...listed, ...others].sort((a, b) => Number(inside.has(b._uuid)) - Number(inside.has(a._uuid))).map((e) => ({
     value: e._uuid, label: `${e.emp_code} ${personName(e)}`, group: t(inside.has(e._uuid) ? 'mtgInMeeting' : 'mtgNotInMeeting'),
     employee: { ...e, department: e.department ? { depart_name: e.department } : null },
   }));

@@ -10,7 +10,7 @@ import { printElementByFrame } from '../../../utils/Print';
 import { useT } from '../../../context/LanguageContext';
 import { minutesText } from '../attendance/attendanceApi';
 import { AttModeTag } from '../attendance/attendanceKit';
-import { lineAdditions, DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isKip, payrollLabel, payrollState, useCompany, usePayroll, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
+import { lineAdditions, DRAFT, MODE_POLICY, SUBMITTED, accountText, cycleOfPeriod, cycleText, employeeDeductions, isKip, payrollLabel, payrollState, totalsOf, useCompany, usePayroll, type Payroll, type PayrollLine, usePayMoney } from './payrollApi';
 import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
 import { PAYSLIP_PRINT_CSS, Payslip, PayslipModal } from './Payslip';
@@ -20,6 +20,7 @@ import PayrollPayModal from './PayrollPayModal';
 import PayrollHrPayModal from './PayrollHrPayModal';
 import PayrollRateModal, { rateText } from './PayrollRateModal';
 import { ReasonModal, SettingModal } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 
 /** ແບບຟອມນຳເຂົ້າ BCEL i-Bank (ໂອນເງິນເດືອນເປັນຊຸດ) ແລະ ທະນາຄານທີ່ຮັບໄດ້ໃນໄຟລ໌ (ຕົວຫຍໍ້ຂອງທະນາຄານໃນຂໍ້ມູນພະນັກງານ) */
 const IBANK_TEMPLATE = '/assets/PayrollTemplate.xlsx';
@@ -106,6 +107,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   const [rateOpen, setRateOpen] = useState(false);
   const fx = usePayMoney(data?.currency);
   const breakdown = usePayBreakdown(data?.currency);
+  const branches = useBranchView();
 
   if (!data) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 
@@ -115,11 +117,17 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   const canPay = canEdit && (isAccountingView || hrPays);
   /** ປຸ່ມຂອງ HR (ຄິດໄລ່ໃໝ່, ລຶບ, ສົ່ງ / ດຶງຄືນ) — ບໍ່ສະແດງເມື່ອບັນຊີເປີດຈາກໜ້າຂອງບັນຊີ */
   const hrView = !isAccountingView;
-  const lines = data.lines ?? [];
+  /** ແຖວຂອງສາຂາທີ່ເລືອກ — ຕາຕະລາງ, ຍອດລວມ, Excel, ໄຟລ໌ທະນາຄານ ແລະ ສະລິບ ໃຊ້ຊຸດນີ້; ສົ່ງ / ຈ່າຍ = ທັງໃບສະເໝີ */
+  const ofBranch = (list: PayrollLine[]) => list.filter((l) => branches.keep(l.branch_id));
+  const lines = ofBranch(data.lines ?? []);
+  const totals = branches.branch === null ? data : totalsOf(lines);
   // ໃບສະກຸນຕ່າງປະເທດ: ອາກອນ / ປກສ ຄິດເປັນກີບດ້ວຍອັດຕາຂອງໃບ — ບໍ່ມີອັດຕາ = ສົ່ງ / ຈ່າຍບໍ່ໄດ້ (backend ປະຕິເສດ)
   const foreign = !isKip(data.currency);
   const noRate = foreign && !(Number(data.fx_rate) > 0);
   const title = `${t('accountAppPayroll')} ${payrollLabel(data)}`;
+  /** ຊື່ໄຟລ໌ / ຫົວຂໍ້ທີ່ສົ່ງອອກ ບອກສາຂາທີ່ກັ່ນ */
+  const exportTitle = (text: string) => [text, branches.chosen].filter(Boolean).join(' · ');
+  const fileOf = (name: string) => [name, branches.chosen?.replace(/[\\/:*?"<>|\s]+/g, '-')].filter(Boolean).join('_');
 
   const updated = (next: Payroll) => {
     setData(next);
@@ -198,6 +206,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       { head: t('hrEmployee'), value: (l) => l.employee_name },
       { head: t('hrDepartment'), value: (l) => l.department_name ?? '' },
       { head: t('hrPosition'), value: (l) => l.position_name ?? '' },
+      ...Object.keys(branches.column(null)).map((head): Col => ({ head, value: (l) => branches.column(l.branch_id)[head] })),
       { head: t('hrBasicSalary'), value: (l) => l.basic_salary },
       { head: t('attWorkdays'), value: (l) => `${l.employed_days}/${l.workdays}` },
       { head: t('attPresentDays'), value: (l) => l.present_days },
@@ -244,18 +253,19 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       seen.add(head);
       c.head = head;
     });
-    exportExcel(rows.map(({ l, b }) => Object.fromEntries(cols.map((c) => [c.head, c.value(l, b)]))), `payroll_${data.period}`, title);
+    exportExcel(rows.map(({ l, b }) => Object.fromEntries(cols.map((c) => [c.head, c.value(l, b)]))), fileOf(`payroll_${data.period}`), exportTitle(title));
   };
 
   const exportBank = () => exportExcel(lines.map((l, i) => ({
     '#': i + 1,
     [t('hrEmployeeCode')]: l.emp_code,
     [t('hrEmployee')]: l.employee_name,
+    ...branches.column(l.branch_id),
     [t('hrBank')]: l.bank_name ?? '',
     [t('hrBankAccountNo')]: l.bank_account_no ?? '',
     [t('hrBankAccountName')]: l.bank_account_name ?? '',
     [t('payNet')]: l.net,
-  })), `payroll-bank_${data.period}${isKip(data.currency) ? '' : `_${data.currency!.code}`}`, `${t('payBankList')} ${payrollLabel(data)}`);
+  })), fileOf(`payroll-bank_${data.period}${isKip(data.currency) ? '' : `_${data.currency!.code}`}`), exportTitle(`${t('payBankList')} ${payrollLabel(data)}`));
 
   const noBank = lines.filter((l) => !l.bank_account_no).length;
 
@@ -281,9 +291,9 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
     const total = rows.reduce((n, r) => n + Number(r[1]), 0);
     const noName = ready.filter((l) => !String(l.bank_account_name ?? '').trim()).length;
     try {
-      await exportFromTemplate(IBANK_TEMPLATE, rows, `BCEL-iBank_payroll_${data.period}`, { textCols: [0] });
+      await exportFromTemplate(IBANK_TEMPLATE, rows, fileOf(`BCEL-iBank_payroll_${data.period}`), { textCols: [0] });
       // ສະຫຼຸບໃຫ້ທຽບກັບຍອດທີ່ i-Bank ສະແດງຫຼັງອັບໂຫຼດ
-      Notific.success(`${t('payIBankDone')} ${rows.length} ${t('hrPeople')} · ${fx.money(total)} (${basis})`);
+      Notific.success(`${t('payIBankDone')} ${rows.length} ${t('hrPeople')} · ${fx.money(total)} (${exportTitle(basis)})`);
       if (noName) Notific.warning(`${noName} ${t('payIBankNoName')}`);
       if (skipped) Notific.warning(`${skipped} ${t('payIBankSkipped')}`);
     } catch (error) {
@@ -311,7 +321,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       const next: Payroll = (await putApi(`/payroll/recalc/${btoa(String(id))}`)).data.data;
       updated(next);
       setIBankOpen(false);
-      await exportIBank(next.lines ?? [], t('payIBankBasisRecalc'));
+      await exportIBank(ofBranch(next.lines ?? []), t('payIBankBasisRecalc'));
     } catch (error) {
       Notific.error(getErrorMessage(error));
     } finally {
@@ -322,8 +332,6 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
   const printAll = () => {
     if (printRef.current) printElementByFrame(printRef.current, PAYSLIP_PRINT_CSS);
   };
-
-  const sumOf = (pick: (l: PayrollLine) => number) => lines.reduce((n, l) => n + pick(l), 0);
 
   return (
     <div className="acc-rp pay-page">
@@ -432,33 +440,40 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       )}
       {!!noBank && <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {noBank} {t('payNoBankAccount')}</p>}
 
+      {branches.filter && (
+        <div className="pay-branch">
+          {branches.filter}
+          {branches.chosen && <span><i className="fa-solid fa-circle-info" /> {t('payBranchNote').replace('{b}', branches.chosen)}</span>}
+        </div>
+      )}
+
       <div className={`acc-rp-body${loading || busy ? ' is-refreshing' : ''}`}>
         <div className="acc-rp-kpis">
           <div className="acc-rp-kpi is-main">
             <small>{t('payNetTotal')}</small>
-            <b>{fx.money(data.total_net)}</b>
-            <em>{data.employees} {t('hrPeople')}</em>
+            <b>{fx.money(totals.total_net)}</b>
+            <em>{totals.employees} {t('hrPeople')}</em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payGross')}</small>
-            <b>{fx.amount(data.total_gross)}</b>
+            <b>{fx.amount(totals.total_gross)}</b>
             <em className="is-flat">
-              {data.total_attendance_deduction ? `−${fx.amount(data.total_attendance_deduction)} ${t('payAttendanceShort')}` : ''}
-              {data.total_additions ? ` +${fx.amount(data.total_additions)} ${t('payAdditionsShort')}` : ''}
+              {totals.total_attendance_deduction ? `−${fx.amount(totals.total_attendance_deduction)} ${t('payAttendanceShort')}` : ''}
+              {totals.total_additions ? ` +${fx.amount(totals.total_additions)} ${t('payAdditionsShort')}` : ''}
             </em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payDeductionTotal')}</small>
-            <b>{fx.amount(employeeDeductions(data))}</b>
+            <b>{fx.amount(employeeDeductions(totals))}</b>
             <em className="is-flat">
-              {t('paySso')} {fx.amount(data.total_sso_employee)} · {t('payTax')} {fx.amount(data.total_tax)}
-              {!!data.total_advance_deduction && <> · {t('payAdvanceShort')} {fx.amount(data.total_advance_deduction)}</>}
+              {t('paySso')} {fx.amount(totals.total_sso_employee)} · {t('payTax')} {fx.amount(totals.total_tax)}
+              {!!totals.total_advance_deduction && <> · {t('payAdvanceShort')} {fx.amount(totals.total_advance_deduction)}</>}
             </em>
           </div>
           <div className="acc-rp-kpi">
             <small>{t('payCompanyCost')}</small>
-            <b>{fx.amount(data.total_gross + data.total_sso_employer)}</b>
-            <em className="is-flat">{t('paySsoEmployer')} {fx.amount(data.total_sso_employer)}</em>
+            <b>{fx.amount(totals.total_gross + totals.total_sso_employer)}</b>
+            <em className="is-flat">{t('paySsoEmployer')} {fx.amount(totals.total_sso_employer)}</em>
           </div>
         </div>
 
@@ -492,7 +507,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                         <td>
                           <b>{l.employee_name}<AttModeTag mode={l.attendance_mode} compact /></b>
                           <small className="acc-gl-ref">
-                            {l.emp_code}{l.department_name ? ` · ${l.department_name}` : ''}
+                            {branches.lineOf({ emp_code: l.emp_code, department: l.department_name, branch_id: l.branch_id })}
                             {manual && <> · <i className="fa-solid fa-hand" title={t('payHasManual')} /></>}
                             {l.note && <> · <i className="fa-regular fa-note-sticky" title={l.note} /></>}
                           </small>
@@ -538,15 +553,15 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
                 <tfoot>
                   <tr>
                     <td colSpan={2}><b>{t('total')}</b></td>
-                    <td className="is-num">{fx.amount(data.total_base)}</td>
-                    <td className="is-num pay-minus">{data.total_attendance_deduction ? `−${fx.amount(data.total_attendance_deduction)}` : '—'}</td>
-                    <td className="is-num pay-plus">{data.total_additions ? `+${fx.amount(data.total_additions)}` : '—'}</td>
-                    <td className="is-num"><b>{fx.amount(data.total_gross)}</b></td>
-                    <td className="is-num">{fx.amount(data.total_sso_employee)}</td>
-                    <td className="is-num">{fx.amount(data.total_tax)}</td>
-                    <td className="is-num">{fx.amount(sumOf(otherOf))}</td>
-                    <td className="is-num">{fx.amount(data.total_advance_deduction)}</td>
-                    <td className="is-num pay-net"><b>{fx.amount(data.total_net)}</b></td>
+                    <td className="is-num">{fx.amount(totals.total_base)}</td>
+                    <td className="is-num pay-minus">{totals.total_attendance_deduction ? `−${fx.amount(totals.total_attendance_deduction)}` : '—'}</td>
+                    <td className="is-num pay-plus">{totals.total_additions ? `+${fx.amount(totals.total_additions)}` : '—'}</td>
+                    <td className="is-num"><b>{fx.amount(totals.total_gross)}</b></td>
+                    <td className="is-num">{fx.amount(totals.total_sso_employee)}</td>
+                    <td className="is-num">{fx.amount(totals.total_tax)}</td>
+                    <td className="is-num">{fx.amount(totals.total_other_deduction)}</td>
+                    <td className="is-num">{fx.amount(totals.total_advance_deduction)}</td>
+                    <td className="is-num pay-net"><b>{fx.amount(totals.total_net)}</b></td>
                     <td />
                   </tr>
                 </tfoot>

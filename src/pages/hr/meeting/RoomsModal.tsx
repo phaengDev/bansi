@@ -95,7 +95,7 @@ const RoomsModal = ({ onClose, onChanged }: { onClose: () => void; onChanged: ()
                 <i className="fa-solid fa-door-open" />
                 <span>
                   <b>{room.name}</b>
-                  <small>{[room.branch?.name, room.seats ? `${room.seats} ${t('mtgSeats')}` : null, room.note].filter(Boolean).join(' · ') || '—'}</small>
+                  <small>{[features.branches && room.branch?.name, room.seats ? `${room.seats} ${t('mtgSeats')}` : null, room.note].filter(Boolean).join(' · ') || '—'}</small>
                 </span>
                 {room.upcoming > 0 && <em>{room.upcoming} {t('mtgRoomUpcoming')}</em>}
                 <Toggle size="sm" checked={Number(room.status) === 1} disabled={!canEdit || busy} onChange={(on) => toggle(room, on)} aria-label={t('active')} />

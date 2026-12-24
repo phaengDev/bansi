@@ -4,8 +4,9 @@ import { canCreate, canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import PartnerLogo from '../account/arap/PartnerLogo';
 import {
-  ACTIVITY_KINDS, OUTCOMES, QUOTE_STATUS_ORDER, isOpenQuote, isStandardStage, personName, quoteMoney, sumByCurrency, type GroupBy, type Quote,
+  ACTIVITY_KINDS, OUTCOMES, QUOTE_STATUS_ORDER, isOpenQuote, isStandardStage, personName, quoteBranch, quoteMoney, sumByCurrency, type GroupBy, type Quote,
 } from './crmApi';
+import { useBranchName } from '../hr/branch/branchKit';
 import { ActivityClock, DocIcon, DocLabel, FileCount, Money, PersonChip, ProjectBadge, StageBadge, TeamBadge } from './crmKit';
 
 /** ລຳດັບຂັ້ນ: ປະເພດກ່ອນ (ຮ່າງ → ຍົກເລີກ) ແລ້ວລຳດັບໃນໂປຣເຈັກ */
@@ -27,7 +28,7 @@ const sortValue = (q: Quote, key: SortKey): string | number => {
 type Group = { key: string; order: string | number; head: ReactNode; rows: Quote[] };
 
 /**
- * ທໍ່ການຂາຍແບບລາຍການ: ກົດຫົວຖັນ = ລຽງ, ຈັດກຸ່ມໄດ້ (ຂັ້ນ / ໂປຣເຈັກ / ທີມ / ຜູ້ຮັບຜິດຊອບ / ລູກຄ້າ / ປະເພດ) — ຫົວກຸ່ມບອກຈຳນວນ + ຍອດລວມ ແລະ ພັບໄດ້
+ * ທໍ່ການຂາຍແບບລາຍການ: ກົດຫົວຖັນ = ລຽງ, ຈັດກຸ່ມໄດ້ (ຂັ້ນ / ໂປຣເຈັກ / ທີມ / ຜູ້ຮັບຜິດຊອບ / ລູກຄ້າ / ປະເພດ / ສາຂາ) — ຫົວກຸ່ມບອກຈຳນວນ + ຍອດລວມ ແລະ ພັບໄດ້
  */
 const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
   rows: Quote[];
@@ -38,6 +39,7 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
   onLog: (q: Quote) => void;
 }) => {
   const t = useT();
+  const branchName = useBranchName();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
   const [closed, setClosed] = useState<string[]>([]);
 
@@ -70,6 +72,10 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
         case 'team': return { key: `t${q.team?._uuid ?? 0}`, order: q.team?.name ?? '\uffff', head: <TeamBadge team={q.team} showNone /> };
         case 'owner': return { key: `o${q.owner?.employee_id ?? 0}`, order: q.owner ? personName(q.owner) : '\uffff', head: <PersonChip person={q.owner} empty={t('crmNoOwner')} /> };
         case 'customer': return { key: `c${q.partner_id}`, order: q.partner?.name ?? '\uffff', head: <b>{q.partner?.name ?? '—'}</b> };
+        case 'branch': {
+          const name = q.owner ? branchName(q.owner.branch_id) : null;
+          return { key: `b${quoteBranch(q) ?? 'none'}`, order: q.owner ? quoteBranch(q)! : Number.MAX_SAFE_INTEGER, head: name ? <b>{name}</b> : <span className="crm-muted">{t('crmNoOwner')}</span> };
+        }
         default: return { key: `d${q.doc?._uuid ?? 0}`, order: q.doc?.sort_order ?? 999, head: <b><DocLabel doc={q.doc} /></b> };
       }
     };
@@ -80,7 +86,7 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
       else map.set(g.key, { ...g, rows: [q] });
     }
     return [...map.values()].sort((a, b) => (typeof a.order === 'number' && typeof b.order === 'number' ? a.order - b.order : String(a.order).localeCompare(String(b.order))));
-  }, [sorted, groupBy, t]);
+  }, [sorted, groupBy, branchName, t]);
 
   const head = (k: SortKey, label: string, num = false) => (
     <th className={num ? 'is-num' : ''} aria-sort={sort?.key === k ? (sort.desc ? 'descending' : 'ascending') : 'none'}>

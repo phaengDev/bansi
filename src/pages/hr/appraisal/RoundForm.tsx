@@ -12,10 +12,12 @@ import { useDepartments, useEmployees } from '../../../utils/selectOption';
 import { ChoiceTiles, FormStep, SettingModal } from '../../account/setting/settingKit';
 import { toApiDate } from '../../account/setting/settingApi';
 import { employeeLabel } from '../hrKit';
+import { useBranchChoices } from '../branch/branchKit';
+import { useHrFeatures } from '../../account/accountSettings';
 import { fitTo100, kindOf, startedCount, type Criterion, type Round } from './appraisalApi';
 import { WeightBar } from './appraisalKit';
 
-type Scope = 'all' | 'departments' | 'people';
+type Scope = 'all' | 'branches' | 'departments' | 'people';
 /** ເກນໃນຮອບນີ້: ໃຊ້ບໍ ແລະ % ສະເພາະຮອບ */
 type Pick = { on: boolean; weight: number };
 
@@ -30,7 +32,7 @@ const PRESETS: { key: string; label: string; range: () => [moment.Moment, moment
 ];
 
 /**
- * ເປີດຮອບປະເມີນ (3 ຂັ້ນ) — 1 ຊື່ + ຊ່ວງວັນທີ + ກຳນົດສົ່ງ, 2 ຄົນທີ່ຈະປະເມີນ (ທຸກຄົນ / ພະແນກ / ເລືອກຄົນ),
+ * ເປີດຮອບປະເມີນ (3 ຂັ້ນ) — 1 ຊື່ + ຊ່ວງວັນທີ + ກຳນົດສົ່ງ, 2 ຄົນທີ່ຈະປະເມີນ (ທຸກຄົນ / ສາຂາ / ພະແນກ / ເລືອກຄົນ),
  * 3 ເກນ: ໝາຍເອົາເກນທີ່ໃຊ້ ແລະ ປ່ຽນ % ສະເພາະຮອບນີ້ (ລວມ 100 %) — ເກນຂອງບໍລິສັດບໍ່ປ່ຽນ; ຮອບເກັບສຳເນົາໄວ້. ຫົວໜ້າສາຍງານຂອງແຕ່ລະຄົນໄດ້ແຈ້ງເຕືອນ.
  * ສົ່ງ round = ແກ້ໄຂຮອບນັ້ນ: ຂັ້ນ 1 ແລະ ເກນ (ຄົນ ແກ້ຢູ່ໜ້າຮອບ: ເພີ່ມຄົນ / ບໍ່ປະເມີນ). ໃຫ້ຄະແນນແລ້ວ = ລັອກຊ່ວງວັນທີ ແລະ ເກນ
  */
@@ -51,6 +53,11 @@ const RoundForm = ({ round, criteria, onClose, onSaved, onEditCriteria }: {
   const [scope, setScope] = useState<Scope>('all');
   const [departmentIds, setDepartmentIds] = useState<number[]>([]);
   const [employeeIds, setEmployeeIds] = useState<number[]>([]);
+  const { branches: branchesOn } = useHrFeatures();
+  const branches = useBranchChoices();
+  const byBranch = branchesOn && branches.length > 1;
+  const [branchIds, setBranchIds] = useState<number[]>([]);
+  const inBranches = employees.filter((e) => branchIds.includes(Number(e.branch_id) || 0));
   const [inputs, setInputs] = useState<any>(() => {
     if (round) {
       const date = (value: string | null) => (value ? moment(value).toDate() : null);
@@ -120,7 +127,8 @@ const RoundForm = ({ round, criteria, onClose, onSaved, onEditCriteria }: {
   };
   const peopleCount = scope === 'all' ? employees.length
     : scope === 'people' ? employeeIds.length
-      : employees.filter((e) => !!e.department && departmentIds.includes(e.department._uuid)).length;
+      : scope === 'branches' ? inBranches.length
+        : employees.filter((e) => !!e.department && departmentIds.includes(e.department._uuid)).length;
 
   const save = async (request: () => Promise<{ data: { message?: string; data: Round } }>) => {
     try {
@@ -157,12 +165,13 @@ const RoundForm = ({ round, criteria, onClose, onSaved, onEditCriteria }: {
     }
     if (scope === 'departments' && !departmentIds.length) return Notific.warning(t('aprPickDepartments'));
     if (scope === 'people' && !employeeIds.length) return Notific.warning(t('aprPickPeople'));
+    if (scope === 'branches' && !inBranches.length) return Notific.warning(t(branchIds.length ? 'aprBranchNobody' : 'aprPickBranches'));
     return save(() => postApi('/appraisal/round', {
       ...info,
       start_date: start,
       end_date: end,
       department_ids: scope === 'departments' ? departmentIds : [],
-      employee_ids: scope === 'people' ? employeeIds : [],
+      employee_ids: scope === 'people' ? employeeIds : scope === 'branches' ? inBranches.map((e) => e._uuid) : [],
       criteria: picksOut,
     }));
   };
@@ -203,15 +212,22 @@ const RoundForm = ({ round, criteria, onClose, onSaved, onEditCriteria }: {
         </FormStep>
 
         {!round && (
-          <FormStep no={2} done={scope === 'all' || (scope === 'departments' ? !!departmentIds.length : !!employeeIds.length)}
+          <FormStep no={2} done={scope === 'all' || peopleCount > 0}
             title={t('aprStepPeople')} hint={t('aprStepPeopleHint')}
             note={<><i className="fa-solid fa-users" /> {peopleCount} {t('aprPeople')}</>}
           >
             <ChoiceTiles className="is-wide" label={t('aprScope')} value={scope} onChange={setScope} options={[
               { value: 'all', label: t('aprScopeAll'), icon: 'fa-users', hint: t('aprScopeAllHint') },
+              ...(byBranch ? [{ value: 'branches' as const, label: t('aprScopeBranches'), icon: 'fa-code-branch', hint: t('aprScopeBranchesHint') }] : []),
               { value: 'departments', label: t('aprScopeDepartments'), icon: 'fa-sitemap', hint: t('aprScopeDepartmentsHint') },
               { value: 'people', label: t('aprScopePeople'), icon: 'fa-user-check', hint: t('aprScopePeopleHint') },
             ]} />
+            {scope === 'branches' && (
+              <div className="is-wide rs-form-group">
+                <label className="form-label">{t('aprScopeBranches')}<span className="text-danger">*</span></label>
+                <CheckPicker block data={branches} value={branchIds} onChange={setBranchIds} placeholder={t('select')} countable placement="autoVerticalStart" />
+              </div>
+            )}
             {scope === 'departments' && (
               <div className="is-wide rs-form-group">
                 <label className="form-label">{t('aprScopeDepartments')}<span className="text-danger">*</span></label>

@@ -120,7 +120,7 @@ export const passesFilters = (q: Quote, filters: PipelineFilter[]) => {
 };
 
 /** ຈັດກຸ່ມລາຍການຕາມ (null = ບໍ່ຈັດ) */
-export type GroupBy = 'stage' | 'project' | 'team' | 'owner' | 'customer' | 'doc' | null;
+export type GroupBy = 'stage' | 'project' | 'team' | 'owner' | 'customer' | 'doc' | 'branch' | null;
 export const GROUP_OPTIONS: { key: Exclude<GroupBy, null>; label: string; icon: string }[] = [
   { key: 'stage', label: 'crmStage', icon: 'fa-bars-progress' },
   { key: 'project', label: 'taskProject', icon: 'fa-diagram-project' },
@@ -128,7 +128,10 @@ export const GROUP_OPTIONS: { key: Exclude<GroupBy, null>; label: string; icon: 
   { key: 'owner', label: 'crmOwner', icon: 'fa-user' },
   { key: 'customer', label: 'crmCustomer', icon: 'fa-building' },
   { key: 'doc', label: 'crmDocType', icon: 'fa-file-lines' },
+  { key: 'branch', label: 'hrBranch', icon: 'fa-code-branch' },
 ];
+/** ສາຂາຂອງໃບ = ສາຂາຂອງຜູ້ຮັບຜິດຊອບ (0 = ສຳນັກງານໃຫຍ່); ບໍ່ມີຜູ້ຮັບຜິດຊອບ = null (ກົງກັບ branchWhere ຂອງ api) */
+export const quoteBranch = (q: Pick<Quote, 'owner'>) => (q.owner ? Number(q.owner.branch_id) || 0 : null);
 
 /** ຍອດລວມແຍກສະກຸນ (ຊື່ສະກຸນ → ຍອດ) — ສະກຸນທີ່ຍອດຫຼາຍສຸດກ່ອນ */
 export const sumByCurrency = (rows: Pick<Quote, 'total' | 'currency'>[]) => {
@@ -186,6 +189,8 @@ export type CrmPerson = {
   first_name: string;
   last_name: string | null;
   profile_url: string | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) — ສາຂາຂອງໃບ = ສາຂາຂອງຜູ້ຮັບຜິດຊອບ */
+  branch_id?: number | null;
   work_status?: number | null;
 };
 
@@ -414,8 +419,8 @@ export const dueText = (date: string | null | undefined, t: (key: string) => str
 const teamParam = (team: TeamFilter) => (team === null ? {} : { team_id: team });
 export const useQuotes = (scope: Scope, team: TeamFilter = null) =>
   useGetData<{ data: Quote[]; top: boolean; shared?: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
-export const useCrmSummary = (scope: Scope, team: TeamFilter, projectId: number | null, range: SummaryRange) =>
-  useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}), ...range });
+export const useCrmSummary = (scope: Scope, team: TeamFilter, projectId: number | null, branch: { branch_id?: number }, range: SummaryRange) =>
+  useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}), ...branch, ...range });
 /** ທີມຂາຍ — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງ / ແກ້ທີມໄດ້ (ມີເມນູ CRM) */
 export const useCrmTeams = (all = false) => useGetData<{ data: CrmTeam[]; can_manage: boolean }>('/crm/team/fetch', all ? { all: 1 } : {});
 

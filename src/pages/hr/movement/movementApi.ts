@@ -74,7 +74,7 @@ export type Movement = {
   created_by: string | null;
   reviewed_by: string | null;
   employee: {
-    _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; work_status: number;
+    _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; work_status: number; branch_id: number | null;
     department: { _uuid: number; depart_name: string } | null; position: { _uuid: number; position_name: string } | null;
   } | null;
 };

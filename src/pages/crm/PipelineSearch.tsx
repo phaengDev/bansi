@@ -3,15 +3,21 @@ import { useT } from '../../context/LanguageContext';
 import { GROUP_OPTIONS, PIPELINE_FILTERS, TEAM_CLOSED, type CrmTeam, type GroupBy, type PipelineFilter } from './crmApi';
 
 /** ສິ່ງທີ່ກຳລັງກັ່ນຢູ່ (ຕົວກັ່ນກຸ່ມດຽວກັນ = ຫຼື, ຄົນລະກຸ່ມ = ແລະ) */
-export type PipelineQuery = { keyword: string; filters: PipelineFilter[]; teams: (number | 'none')[]; groupBy: GroupBy };
+export type PipelineQuery = { keyword: string; filters: PipelineFilter[]; teams: (number | 'none')[]; branches: number[]; groupBy: GroupBy };
 
 const toggled = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
 /**
  * ຊ່ອງຄົ້ນຫາແບບ Odoo: ຕົວກັ່ນທີ່ເລືອກເປັນປ້າຍຢູ່ໃນຊ່ອງ (✕ = ເອົາອອກ, Backspace ຕອນຊ່ອງວ່າງ = ເອົາອັນສຸດທ້າຍອອກ),
- * ປຸ່ມ ▾ = ແຜງ ຕົວກັ່ນ / ຈັດກຸ່ມ / ທີມ
+ * ປຸ່ມ ▾ = ແຜງ ຕົວກັ່ນ / ຈັດກຸ່ມ / ທີມ / ສາຂາ
  */
-const PipelineSearch = ({ query, onChange, teams }: { query: PipelineQuery; onChange: (query: PipelineQuery) => void; teams: CrmTeam[] }) => {
+const PipelineSearch = ({ query, onChange, teams, branches }: {
+  query: PipelineQuery;
+  onChange: (query: PipelineQuery) => void;
+  teams: CrmTeam[];
+  /** ສາຂາໃຫ້ເລືອກ — ວ່າງ = ບໍ່ມີຫົວຂໍ້ສາຂາ */
+  branches: { value: number; label: string }[];
+}) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -36,6 +42,7 @@ const PipelineSearch = ({ query, onChange, teams }: { query: PipelineQuery; onCh
       }] : [];
     }),
     ...(query.teams.length ? [{ key: 'teams', icon: 'fa-people-group', text: query.teams.map(teamName).join(or), clear: () => patch({ teams: [] }) }] : []),
+    ...(query.branches.length ? [{ key: 'branches', icon: 'fa-code-branch', text: branches.filter((b) => query.branches.includes(b.value)).map((b) => b.label).join(or), clear: () => patch({ branches: [] }) }] : []),
     ...(query.groupBy ? [{ key: 'groupBy', icon: 'fa-layer-group', text: t(GROUP_OPTIONS.find((g) => g.key === query.groupBy)?.label ?? ''), clear: () => patch({ groupBy: null }) }] : []),
   ];
   const option = (key: string, on: boolean, icon: string, label: string, pick: () => void) => (
@@ -73,7 +80,7 @@ const PipelineSearch = ({ query, onChange, teams }: { query: PipelineQuery; onCh
           </section>
           <section>
             <h6><i className="fa-solid fa-layer-group" /> {t('crmGroupBy')}</h6>
-            {GROUP_OPTIONS.map((g) => option(g.key, query.groupBy === g.key, g.icon, t(g.label), () => patch({ groupBy: query.groupBy === g.key ? null : g.key })))}
+            {GROUP_OPTIONS.filter((g) => g.key !== 'branch' || branches.length > 0).map((g) => option(g.key, query.groupBy === g.key, g.icon, t(g.label), () => patch({ groupBy: query.groupBy === g.key ? null : g.key })))}
           </section>
           <section>
             <h6><i className="fa-solid fa-people-group" /> {t('crmTeam')}</h6>
@@ -81,6 +88,8 @@ const PipelineSearch = ({ query, onChange, teams }: { query: PipelineQuery; onCh
               option(`t${tm._uuid}`, query.teams.includes(tm._uuid), 'fa-circle', tm.name, () => patch({ teams: toggled(query.teams, tm._uuid) }))
             ))}
             {option('none', query.teams.includes('none'), 'fa-circle-minus', t('crmNoTeam'), () => patch({ teams: toggled(query.teams, 'none' as const) }))}
+            {branches.length > 0 && <h6 className="is-next"><i className="fa-solid fa-code-branch" /> {t('hrBranch')}</h6>}
+            {branches.map((b) => option(`b${b.value}`, query.branches.includes(b.value), 'fa-circle', b.label, () => patch({ branches: toggled(query.branches, b.value) })))}
           </section>
         </div>
       )}

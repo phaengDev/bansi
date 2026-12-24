@@ -1,5 +1,6 @@
 import moment from 'moment';
 import type { PersonRef } from '../appraisal/appraisalApi';
+import type { PersonBranch } from '../branch/branchKit';
 
 /**
  * ການປະຊຸມ — api-bansi. ມີ 2 ທາງທີ່ຄືກັນທຸກຢ່າງ:
@@ -122,6 +123,8 @@ export type Meeting = MeetingHead & {
   chair: PersonRef | null;
   faces: Pick<PersonRef, '_uuid' | 'first_name' | 'last_name' | 'profile_url'>[];
   people_total: number;
+  /** ສາຂາຂອງຄົນໃນປະຊຸມ (0 = ສຳນັກງານໃຫຍ່) */
+  branch_ids?: number[];
   guests_total: number;
   rsvp_yes: number;
   rsvp_no: number;
@@ -141,6 +144,8 @@ export type MeetingList = { data: Meeting[]; from: string; to: string; today: st
 
 export type MeetingPerson = Omit<PersonRef, '_uuid'> & {
   employee_id: number;
+  /** ມີຊື່ສະເພາະບໍລິສັດທີ່ໃຊ້ສາຂາ */
+  branch?: PersonBranch;
   required: boolean;
   rsvp: number;
   rsvp_note: string | null;
@@ -223,7 +228,11 @@ export type MeetingDetail = MeetingHead & {
 export type MeetingRoom = { _uuid: number; name: string; branch_id: number | null; seats: number | null; note: string | null };
 export type MeetingRoomRow = MeetingRoom & { branch: { _uuid: number; name: string } | null; status: number; upcoming: number };
 /** ພະນັກງານໃນຟອມນັດ — ຊື່, ຮູບ, ຕຳແໜ່ງ ເທົ່ານັ້ນ */
-export type MeetingEmployee = PersonRef & { department_id: number | null; branch_id: number | null };
+export type MeetingEmployee = PersonRef & { department_id: number | null; branch_id: number | null; branch?: PersonBranch };
+
+/** ໃຕ້ຊື່ຄົນໃນປະຊຸມ: "ຕຳແໜ່ງ · ພະແນກ · ສາຂາ" */
+export const workOf = (p: MeetingPerson) => [p.position, p.department, p.branch?.name].filter(Boolean).join(' · ') || p.emp_code;
+
 export type MeetingOptions = {
   can_create: boolean;
   me: number | null;

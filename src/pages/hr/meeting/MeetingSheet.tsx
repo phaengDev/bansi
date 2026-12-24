@@ -12,7 +12,7 @@ import { personName } from '../appraisal/appraisalApi';
 import FileDropField, { useFileDrop, type SavedFile } from '../FileDrop';
 import {
   ATTEND_LEAVE, ATTEND_NONE, ATTEND_ON_TIME, MAX_MEETING_FILES, MINUTES_APPROVED, MINUTES_DRAFT, MY_MEETINGS, NOTE_OPINION, NOTE_RESOLUTION, RSVP_NO, RSVP_NONE, RSVP_SUBSTITUTE,
-  RSVP_YES, day, durationText, formatIcon, kindOfMeeting, meetingFileUrl, meetingUrl, placeText, weekdayDate,
+  RSVP_YES, day, durationText, formatIcon, kindOfMeeting, meetingFileUrl, meetingUrl, placeText, weekdayDate, workOf,
   type MeetingBase, type MeetingDetail, type MeetingNote, type MeetingOptions,
 } from './meetingApi';
 import { AttendanceControl, DateBlock, JoinLink, MeetingStatus, RoleChip, RsvpTag, SheetSection, attendanceCounts } from './meetingKit';
@@ -430,7 +430,7 @@ const MeetingSheet = ({ id, base, closing = false, onClose, onChanged }: {
                         {!p.required && <em className="is-soft">{t('mtgOptional')}</em>}
                       </b>
                       <small>
-                        {p.substitute_for ? `${t('mtgInsteadOf')} ${p.substitute_for}` : p.substitute ? `${t('mtgReplacedBy')} ${p.substitute}` : [p.position, p.department].filter(Boolean).join(' · ') || p.emp_code}
+                        {p.substitute_for ? `${t('mtgInsteadOf')} ${p.substitute_for}` : p.substitute ? `${t('mtgReplacedBy')} ${p.substitute}` : workOf(p)}
                         {p.check_in && ` · ${t('mtgCameAt')} ${p.check_in}`}
                       </small>
                       {p.rsvp_note && <small className="mtg-rsvp-note">“{p.rsvp_note}”</small>}

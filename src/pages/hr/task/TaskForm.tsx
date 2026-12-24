@@ -13,7 +13,7 @@ import { HrAvatar } from '../hrKit';
 import { downloadWithAuth } from '../hrApi';
 import FileDropField, { useFileDrop, type SavedFile } from '../FileDrop';
 import {
-  MAX_TASK_FILES, TASK_STATUSES, assigneeName, idOf, type Task, type TaskFile, type TaskPerson, type TaskProject,
+  MAX_TASK_FILES, TASK_STATUSES, assigneeName, idOf, taskPersonOf, type Task, type TaskFile, type TaskPerson, type TaskProject,
 } from './taskApi';
 import TaskAssigneePicker from './TaskAssigneePicker';
 import { QuadrantPicker, TaskChecklistEditor, TaskChoice, checklistBody, newChecklistRow, type ChecklistRow } from './TaskBits';
@@ -94,7 +94,7 @@ const TaskForm = ({ task, template, projects, onProjectsChanged, onClose, onSave
 
   // ພະນັກງານທີ່ເຮັດວຽກຢູ່ + ຜູ້ຮັບຜິດຊອບເດີມທີ່ລາອອກແລ້ວ (ຍັງຢູ່ໃນວຽກເກົ່າໄດ້)
   const people = useMemo(() => {
-    const list: TaskPerson[] = employees.map((e) => ({ employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department }));
+    const list: TaskPerson[] = employees.map(taskPersonOf);
     for (const a of task?.assignees ?? []) if (!list.some((p) => p.employee_id === a.employee_id)) list.push(a);
     return list;
   }, [employees, task]);

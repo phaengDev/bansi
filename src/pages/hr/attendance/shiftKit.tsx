@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { useT } from '../../../context/LanguageContext';
+import { useHrFeatures } from '../../account/accountSettings';
 import type { ShiftOption } from '../../../utils/selectOption';
 
 /**
@@ -18,6 +20,12 @@ export const shiftStyle = (shift: Pick<ShiftOption, 'color'> | null | undefined)
 /** "22:00–06:00 (+1)" — ກະຂ້າມທ່ຽງຄືນມີ +1 */
 export const shiftTimeText = (shift: Pick<ShiftOption, 'work_start' | 'work_end'>) =>
   `${shift.work_start}–${shift.work_end}${shift.work_end <= shift.work_start ? ' (+1)' : ''}`;
+
+/** ກະທີ່ບໍ່ຕັ້ງວັນພັກເອງ: "ຕາມສາຂາ / ບໍລິສັດ" — ບໍລິສັດບໍ່ເປີດໃຊ້ສາຂາ = "ຕາມບໍລິສັດ" */
+export const useFollowDaysOffLabel = () => {
+  const t = useT();
+  return t(useHrFeatures().branches ? 'shDaysOffFollow' : 'shDaysOffFollowCompany');
+};
 
 /** ປ້າຍລະຫັດກະ ສີຕາມກະ — solid = ຈາກຕາຕະລາງກະ, ບໍ່ solid = ກະປະຈຳ */
 export const ShiftChip = ({ shift, solid = true, title }: { shift: Pick<ShiftOption, 'code' | 'color'>; solid?: boolean; title?: string }) => (

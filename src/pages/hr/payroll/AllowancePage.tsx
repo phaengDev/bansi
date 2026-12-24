@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Form, Loader, NumberInput } from 'rsuite';
 import type { FormInstance } from 'rsuite';
 import { deleteApi, getApi } from '../../../utils/configApi';
@@ -15,6 +15,7 @@ import {
 import { runSave, saveSetting, useStatusToggle } from '../../account/setting/settingApi';
 import { HrAvatar } from '../hrKit';
 import { fullName, useHrList } from '../hrApi';
+import { useBranchView } from '../branch/branchKit';
 import { payAmount, usePayMoney, type PayCurrencyInfo } from './payrollApi';
 import { CurrencyChip, sameCurrency } from './payCurrencyKit';
 import { ALLOWANCE_MONTHLY, ALLOWANCE_PER_DAY, AllowanceModal, BasisChip, type AllowanceType } from './allowanceKit';
@@ -160,7 +161,7 @@ const TypesTab = ({ rows, loading, reload }: { rows: AllowanceType[]; loading: b
 
 /** currency / currency_change = ສະກຸນເງິນເດືອນຂອງຄົນ (ສະກຸນອື່ນ = ບໍ່ມີຈຳນວນຕາມຕຳແໜ່ງ, ລາຍຄົນເທົ່ານັ້ນ) */
 type OverviewRow = PayCurrencyInfo & {
-  _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; department_id: number;
+  _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; department_id: number; branch_id: number | null;
   position: { _uuid: number; position_name: string } | null;
   amounts: Record<string, { amount: number; source: 'position' | 'personal' }>;
 };
@@ -172,6 +173,7 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
   const company = fx.cur;
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [keyword, setKeyword] = useState('');
+  const branches = useBranchView();
   const [editing, setEditing] = useState<{ row: OverviewRow; type: AllowanceType } | null>(null);
   const active = types.filter((x) => x.status === 1);
   const load = () => getApi('/allowance/overview').then((res) => setRows(res.data?.data ?? [])).catch((error) => Notific.error(getErrorMessage(error)));
@@ -179,14 +181,16 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
     load();
   }, []);
   const q = keyword.trim().toLowerCase();
-  const shown = useMemo(() => (rows ?? []).filter((r) => !q || `${r.emp_code} ${fullName(r)} ${r.position?.position_name ?? ''}`.toLowerCase().includes(q)), [rows, q]);
+  const inBranch = (rows ?? []).filter((r) => branches.keep(r.branch_id));
+  const shown = inBranch.filter((r) => !q || `${r.emp_code} ${fullName(r)} ${r.position?.position_name ?? ''}`.toLowerCase().includes(q));
   const monthlyTotal = (r: OverviewRow) => active.filter((x) => x.basis === ALLOWANCE_MONTHLY).reduce((n, x) => n + (r.amounts[x._uuid]?.amount ?? 0), 0);
 
   if (!rows) return <div className="text-center py-5"><Loader size="md" content={t('loadingDots')} vertical /></div>;
   return (
     <>
       <div className="acs-toolbar">
-        <div className="acs-stats"><span><b>{rows.length}</b> {t('hrEmployees')}</span></div>
+        <div className="acs-stats"><span><b>{inBranch.length}</b> {t('hrEmployees')}</span></div>
+        {branches.filter}
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
       </div>
       {!active.length ? (
@@ -210,7 +214,7 @@ const PeopleTab = ({ types }: { types: AllowanceType[] }) => {
                         <HrAvatar url={r.profile_url} name={r.first_name} size="sm" />
                         <span>
                           <b>{fullName(r)}{r.currency && !sameCurrency(r.currency, company) && <> <CurrencyChip currency={r.currency} /></>}</b>
-                          <small className="acc-gl-ref">{r.emp_code}{r.position ? ` · ${r.position.position_name}` : ''}</small>
+                          <small className="acc-gl-ref">{[r.emp_code, r.position?.position_name, branches.nameIn(r.branch_id)].filter(Boolean).join(' · ')}</small>
                         </span>
                       </span>
                     </td>

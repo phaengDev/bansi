@@ -16,7 +16,7 @@ export const HrAvatar = ({ url, name, size = 'md' }: { url?: string | null; name
 
 /** ທະນາຄານໃນ picker — ໂລໂກ້ + ຕົວຫຍໍ້ + ຊື່ (item = option ຈາກ useBanks) */
 /**
- * ແຖວພະນັກງານໃນ SelectPicker / CheckPicker (renderOption / renderValue) — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ;
+ * ແຖວພະນັກງານໃນ SelectPicker / CheckPicker (renderOption / renderValue) — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ · ສາຂາ (ບໍ່ໃຊ້ສາຂາ = ບໍ່ມີ);
  * item ຕ້ອງມີ employee (ແຖວ /employee/option)
  */
 export const employeeLabel = (_: unknown, item: any) => item?.employee && (
@@ -24,7 +24,7 @@ export const employeeLabel = (_: unknown, item: any) => item?.employee && (
     <HrAvatar url={item.employee.profile_url} name={item.employee.first_name} size="sm" />
     <span>
       <b>{item.employee.emp_code}</b> {fullName(item.employee)}
-      {item.employee.department && <small>{item.employee.department.depart_name}</small>}
+      <small>{[item.employee.department?.depart_name, item.employee.branch?.name].filter(Boolean).join(' · ')}</small>
     </span>
   </span>
 );

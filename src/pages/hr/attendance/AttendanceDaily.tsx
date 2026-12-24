@@ -14,7 +14,7 @@ import {
   type DailyData, type DailyRow, type DayState,
 } from './attendanceApi';
 import { AttModeTag, ClockCell, HalfTag, LateCell, StatePill, planFormProps } from './attendanceKit';
-import { BranchFilter, useBranchName, type BranchFilterValue } from '../branch/branchKit';
+import { useBranchView } from '../branch/branchKit';
 import { ExtraChip, ShiftChip, shiftTimeText } from './shiftKit';
 import AttendanceForm from './AttendanceForm';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
@@ -41,9 +41,8 @@ const AttendanceDaily = () => {
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<DailyRow | null>(null);
-  const [branch, setBranch] = useState<BranchFilterValue>(null);
-  const branchName = useBranchName();
-  const { data, loading, reload } = usePostData<DailyData>('/attendance/daily', { date, ...(branch === null ? {} : { branch_id: branch }) });
+  const branches = useBranchView();
+  const { data, loading, reload } = usePostData<DailyData>('/attendance/daily', { date, ...branches.body });
 
   const rows = data?.data ?? [];
   const count = (...states: DayState[]) => rows.filter((r) => states.includes(r.state)).length;
@@ -79,7 +78,7 @@ const AttendanceDaily = () => {
       [t('attEarlyMinutes')]: r.record?.early_minutes ?? 0,
       [t('status')]: t(DAY_STATES[r.state].label),
       ...(data?.use_shifts ? { [t('shShift')]: r.plan?.shift ? `${r.plan.shift.code} ${r.plan.shift.name}${r.plan.extra ? ` + ${r.plan.extra.code}` : ''}` : '' } : {}),
-      ...(data?.use_branches ? { [t('hrBranch')]: branchName(r.employee.branch_id) ?? '' } : {}),
+      ...branches.column(r.employee.branch_id),
       [t('attNote')]: r.record?.note ?? '',
     })), `attendance_${date}`, `${t('attDaily')} ${dayLabel(date)}`);
   };
@@ -165,7 +164,7 @@ const AttendanceDaily = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
-              <BranchFilter value={branch} onChange={setBranch} />
+              {branches.filter}
               <DepartmentFilter departments={departments} value={department} onChange={setDepartment} width={260} />
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
@@ -198,10 +197,7 @@ const AttendanceDaily = () => {
                               <HrAvatar url={r.employee.profile_url} name={r.employee.first_name} />
                               <span>
                                 <b>{fullName(r.employee)}<AttModeTag mode={r.employee.attendance_mode} /></b>
-                                <small className="acc-gl-ref">
-                                  {r.employee.emp_code}{r.employee.department ? ` · ${r.employee.department.depart_name}` : ''}
-                                  {data.use_branches && branch === null && branchName(r.employee.branch_id) && <> · {branchName(r.employee.branch_id)}</>}
-                                </small>
+                                <small className="acc-gl-ref">{branches.lineOf(r.employee)}</small>
                                 {r.plan?.shift && (
                                   <small className="att-shift"><ShiftChip shift={r.plan.shift} /> {r.plan.shift.name} · {shiftTimeText(r.plan.shift)}</small>
                                 )}

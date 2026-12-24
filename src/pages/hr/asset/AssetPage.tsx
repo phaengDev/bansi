@@ -4,6 +4,7 @@ import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { useMyBranches } from '../../account/accountMenus';
 import { FilterSelect, SearchBox } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 import { HrAvatar } from '../hrKit';
 import AssetItemForm from './AssetItemForm';
 import { useAssetActions } from './useAssetActions';
@@ -62,6 +63,7 @@ const AssetPage = () => {
   const [tab, setTab] = useState<Tab>('items');
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState<string | null>(null);
+  const branches = useBranchView();
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [showRetired, setShowRetired] = useState(false);
   const [editing, setEditing] = useState<AssetRow | null | undefined>(undefined);
@@ -74,26 +76,29 @@ const AssetPage = () => {
     return options;
   }, [list, items, t]);
 
-  const allIssues = issues.data ?? [];
+  const allIssues = (issues.data ?? []).filter((i) => branches.keep(i.employee?.branch_id));
   const holding = allIssues.filter((i) => i.status === ISSUE_HOLDING);
-  const allRequests = requests.data ?? [];
+  const allRequests = (requests.data ?? []).filter((r) => branches.keep(r.employee?.branch_id));
   const openRequests = allRequests.filter((r) => r.status === REQ_PENDING || r.status === REQ_APPROVED);
 
-  const shownItems = items.filter((r) => (showRetired || r.status === ITEM_ACTIVE)
+  /** ເລືອກສາຂາ = ລາຍການທີ່ຄົນຂອງສາຂານັ້ນຖືຢູ່ (ຄົນສາຂາອື່ນທີ່ຖືນຳ ນັບເປັນ "ສາຂາອື່ນ") */
+  const branchItems = branches.branch === null ? items : items.flatMap((r) => {
+    const holders = r.holders.filter((h) => branches.keep(h.employee?.branch_id));
+    return holders.length ? [{ ...r, holders, held_elsewhere: r.holders.reduce((n, h) => n + h.qty, 0) - holders.reduce((n, h) => n + h.qty, 0) }] : [];
+  });
+  const shownItems = branchItems.filter((r) => (showRetired || r.status === ITEM_ACTIVE)
     && (!category || r.category === category)
     && (!q || text(r.name, r.code, r.serial_no, r.note, ...r.holders.map((h) => `${h.employee?.name ?? ''} ${h.employee?.emp_code ?? ''}`)).includes(q)));
 
   /** ໃຜຖືຫຍັງ: ການເບີກທີ່ຍັງຖືຢູ່ ແຍກຕາມພະນັກງານ (ຖືຫຼາຍອັນກ່ອນ) */
-  const people = useMemo(() => {
-    const map = new Map<number, { person: AssetPerson; issues: AssetIssue[] }>();
-    for (const issue of holding) {
-      if (!issue.employee) continue;
-      const entry = map.get(issue.employee._uuid) ?? { person: issue.employee, issues: [] };
-      entry.issues.push(issue);
-      map.set(issue.employee._uuid, entry);
-    }
-    return [...map.values()].sort((a, b) => b.issues.length - a.issues.length || a.person.name.localeCompare(b.person.name));
-  }, [holding]);
+  const byPerson = new Map<number, { person: AssetPerson; issues: AssetIssue[] }>();
+  for (const issue of holding) {
+    if (!issue.employee) continue;
+    const entry = byPerson.get(issue.employee._uuid) ?? { person: issue.employee, issues: [] };
+    entry.issues.push(issue);
+    byPerson.set(issue.employee._uuid, entry);
+  }
+  const people = [...byPerson.values()].sort((a, b) => b.issues.length - a.issues.length || a.person.name.localeCompare(b.person.name));
   const shownPeople = people.filter((p) => (!category || p.issues.some((i) => i.item?.category === category))
     && (!q || text(p.person.name, p.person.emp_code, p.person.department, ...p.issues.map((i) => `${i.item?.name ?? ''} ${i.item?.serial_no ?? ''}`)).includes(q)));
 
@@ -111,9 +116,9 @@ const AssetPage = () => {
     && (!q || text(i.item?.name, i.item?.code, i.item?.serial_no, i.employee?.name, i.employee?.emp_code, i.issue_note, i.return_note).includes(q)));
 
   const totals = {
-    items: items.filter((r) => r.status === ITEM_ACTIVE).length,
+    items: branchItems.filter((r) => r.status === ITEM_ACTIVE).length,
     out: holding.reduce((n, i) => n + i.qty, 0),
-    free: items.filter((r) => r.status === ITEM_ACTIVE).reduce((n, r) => n + r.available, 0),
+    free: branchItems.filter((r) => r.status === ITEM_ACTIVE).reduce((n, r) => n + r.available, 0),
     unconfirmed: holding.filter((i) => !i.received_at).length,
   };
 
@@ -150,6 +155,7 @@ const AssetPage = () => {
             </button>
           ))}
         </div>
+        {branches.filter}
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('astSearch')} />
         <FilterSelect data={categoryFilter} value={category} onChange={setCategory}
           placeholder={t('astAllCategories')} width={170}
@@ -247,7 +253,7 @@ const AssetPage = () => {
                     {shownPeople.map(({ person, issues: held }) => (
                       <article key={person._uuid} className="ast-person">
                         <header>
-                          <AssetPersonLine person={person} />
+                          <AssetPersonLine person={person} line={branches.lineOf(person)} />
                           <em className="ast-count">{t('astHoldsN').replace('{n}', String(held.length))}</em>
                           <span className="ast-row-actions">
                             {handover && (
@@ -302,7 +308,7 @@ const AssetPage = () => {
                       return (
                         <article key={r._uuid} className={`mv-card ast-req is-s${r.status}`}>
                           <header>
-                            <AssetPersonLine person={r.employee} />
+                            <AssetPersonLine person={r.employee} line={branches.lineOf(r.employee)} />
                             <RequestStatus status={r.status} />
                           </header>
                           <div className="ast-req-body">
@@ -376,7 +382,7 @@ const AssetPage = () => {
                                 </span>
                               </span>
                             </td>
-                            <td><AssetPersonLine person={i.employee} small /></td>
+                            <td><AssetPersonLine person={i.employee} line={branches.lineOf(i.employee)} small /></td>
                             <td>
                               {day(i.issued_date)}
                               <small className="ast-by">{i.issued_by ?? ''}</small>

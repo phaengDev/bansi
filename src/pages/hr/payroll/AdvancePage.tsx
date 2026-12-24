@@ -21,6 +21,7 @@ import {
 import ViewSwitch, { type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { useHrPays } from '../../account/accountMenus';
 import { refreshAccountingPending } from '../../account/accountingPending';
+import { useBranchView } from '../branch/branchKit';
 import AdvanceDetail from './AdvanceDetail';
 import AdvanceRepayments from './AdvanceRepayments';
 
@@ -278,7 +279,8 @@ const AdvancePage = () => {
   const [status, setStatus] = useState(ADV_PENDING);
   const [keyword, setKeyword] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const { data, loading, reload: reloadList } = usePostData<AdvanceData>('/advance/fetch', { year, status });
+  const branches = useBranchView();
+  const { data, loading, reload: reloadList } = usePostData<AdvanceData>('/advance/fetch', { year, status, ...branches.body });
   // ແຕ່ລະແຖວ = ສະກຸນຂອງໃບ (ສະກຸນເງິນເດືອນຂອງຄົນ); ຍອດຄ້າງລວມແຍກຕາມສະກຸນ; fx = ສະກຸນຫຼັກ (ບໍ່ມີຍອດ)
   const fx = usePayMoney();
   const currencyOf = useCurrencyOf();
@@ -370,6 +372,7 @@ const AdvancePage = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
           </div>
@@ -400,7 +403,7 @@ const AdvancePage = () => {
                             <span>
                               <b>{fullName(r.employee) || '—'}</b>
                               <small className="acc-gl-ref">
-                                {r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}
+                                {branches.lineOf(r.employee)}
                                 {Number(r.employee?.work_status) === 2 && <> · <span className="adv-resigned">{t('hrResigned')}</span></>}
                               </small>
                             </span>

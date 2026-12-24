@@ -86,6 +86,8 @@ export type AssetPerson = {
   profile_url: string | null;
   department: string | null;
   position: string | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) */
+  branch_id: number | null;
   working: boolean;
 };
 

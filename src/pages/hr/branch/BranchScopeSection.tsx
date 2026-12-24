@@ -1,8 +1,6 @@
 import { CheckPicker } from 'rsuite';
 import { useT } from '../../../context/LanguageContext';
-import { useHrFeatures } from '../../account/accountSettings';
 import { useMyBranches } from '../../account/accountMenus';
-import { requestRailKey } from '../../account/windowMemory';
 import { ChoiceTiles, FormSection } from '../../account/setting/settingKit';
 import { useBranchChoices } from './branchKit';
 
@@ -12,38 +10,20 @@ export type BranchScopeValue = { mode: 'all' | 'branch' | null; ids: number[] };
 /**
  * ສ່ວນ "ຂອບເຂດສາຂາ" ຂອງຟອມຜູ້ໃຊ້ (ບໍ່ໃຊ້ກັບ ຜູ້ດູແລລະບົບ = ທຸກສາຂາສະເໝີ). ຫົວໜ້າສາຂາ = ເລືອກສາຂາໃນ dropdown (ຫຼາຍແຫ່ງໄດ້);
  * ຜູ້ໃຊ້ທົ່ວໄປ = ທຸກສາຂາ ຫຼື ສະເພາະສາຂາ. ຫົວໜ້າສາຂາທີ່ສ້າງບັນຊີ ໃຫ້ໄດ້ສະເພາະສາຂາຂອງຕົນ (ບໍ່ມີຕົວເລືອກ ທຸກສາຂາ).
- * ບໍລິສັດຍັງບໍ່ເປີດໃຊ້ສາຂາ: ຫົວໜ້າສາຂາ = ບອກວິທີເປີດ, ຜູ້ໃຊ້ທົ່ວໄປ = ບໍ່ສະແດງ (ເຫັນຂໍ້ມູນທັງໝົດຢູ່ແລ້ວ)
+ * ຂຶ້ນສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ສາຂາ (UserPage)
  */
-const BranchScopeSection = ({ value, onChange, isHead, invalid, onClose }: {
+const BranchScopeSection = ({ value, onChange, isHead, invalid }: {
   value: BranchScopeValue;
   onChange: (next: BranchScopeValue) => void;
   /** ບັນຊີນີ້ແມ່ນຫົວໜ້າສາຂາ */
   isHead: boolean;
   /** ກົດບັນທຶກແລ້ວ ແຕ່ຍັງເລືອກບໍ່ຄົບ — ເນັ້ນບ່ອນທີ່ຂາດ */
   invalid: boolean;
-  /** ປິດຟອມ ກ່ອນໄປໜ້າຕັ້ງຄ່າ */
-  onClose: () => void;
 }) => {
   const t = useT();
-  const { branches: on } = useHrFeatures();
   const mine = useMyBranches();
   const inBranch = isHead || value.mode === 'branch';
-  const choices = useBranchChoices(inBranch);
-
-  // ບໍລິສັດຍັງບໍ່ເປີດໃຊ້ສາຂາ (ບັນຊີທີ່ຈຳກັດໄວ້ກ່ອນແລ້ວ ຍັງແກ້ໄດ້)
-  if (!on && !value.ids.length) {
-    return isHead && (
-      <FormSection title={t('hrScope')}>
-        <div className="is-wide hr-scope-off">
-          <i className="fa-solid fa-code-branch" />
-          <span>{t('hrScopeOff')}</span>
-          <button type="button" className="acc-rp-btn" onClick={() => { requestRailKey('hr', 'company'); onClose(); }}>
-            <i className="fa-solid fa-toggle-on" /> {t('hrScopeOffGo')}
-          </button>
-        </div>
-      </FormSection>
-    );
-  }
+  const choices = useBranchChoices();
 
   // ຫົວໜ້າສາຂາຄຸມແຫ່ງດຽວ = ບໍ່ມີຫຍັງໃຫ້ເລືອກ
   const fixed = !!mine && choices.length === 1;

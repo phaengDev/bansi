@@ -6,6 +6,7 @@ import type { Task, TaskFile, TaskItem } from '../hr/task/taskApi';
 import type { DueInput } from '../hr/task/TaskBits';
 import type { AttendanceDay } from '../hr/attendance/attendanceKit';
 import type { EmployeeRef } from '../hr/hrApi';
+import type { PersonBranch } from '../hr/branch/branchKit';
 import type { LeaveFile } from '../hr/attendance/LeaveFiles';
 
 /**
@@ -121,7 +122,7 @@ export type MyTask = Task & {
   follower?: { employee_id: number; name: string; profile_url: string | null } | null;
 };
 /** ລູກທີມທີ່ມອບໝາຍວຽກໃຫ້ໄດ້ (ຕາມໂຄງຮ່າງ) */
-export type MyTeamMember = { _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; position: string | null; department: string | null; depth: number };
+export type MyTeamMember = { _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; position: string | null; department: string | null; branch?: PersonBranch; depth: number };
 /** ຫົວໜ້າຂັ້ນ 1 ຂອງຂ້ອຍຕາມໂຄງຮ່າງ — ເລືອກເປັນຜູ້ຕິດຕາມວຽກທີ່ຂ້ອຍມອບໝາຍໄດ້ */
 export type MyBoss = { _uuid: number; first_name: string; last_name: string | null; profile_url: string | null; position: string | null };
 /** /task/me/assigned ສົ່ງ team + boss + following (ວຽກທີ່ລູກທີມມອບໝາຍ ແລະ ໃຫ້ຂ້ອຍຕິດຕາມ) ນຳ */
@@ -193,7 +194,8 @@ export type ApprovalItem = {
   reviewer: string | null;
   /** OT / ແລກກະ: ຍັງບໍ່ຮອດຂັ້ນຂອງຂ້ອຍ (ລໍເພື່ອນຕອບ / ລໍຫົວໜ້າທີມຄົນອື່ນ) — ເຫດຜົນ; ສະແດງແຕ່ບໍ່ມີປຸ່ມ */
   locked?: string | null;
-  person: { _uuid: number; emp_code: string; name: string; profile_url: string | null; department: string | null; position: string | null };
+  /** branch = ຊື່ສາຂາ (null = ບໍລິສັດບໍ່ໃຊ້ສາຂາ) */
+  person: { _uuid: number; emp_code: string; name: string; profile_url: string | null; department: string | null; position: string | null; branch?: string | null };
 };
 /** GET /approve/me/:kind — ລໍຖ້າ (ເກົ່າສຸດກ່ອນ) + ທີ່ຕັດສິນແລ້ວໃນ 30 ມື້ */
 export type ApprovalList = { pending: ApprovalItem[]; recent: ApprovalItem[] };
@@ -207,6 +209,7 @@ export type Colleague = {
   phone: string | null;
   profile_url: string | null;
   department: { _uuid: number; depart_name: string } | null;
+  branch?: PersonBranch;
   position: { _uuid: number; position_name: string } | null;
   birthday_today: boolean;
   on_leave_today: boolean;

@@ -6,6 +6,7 @@ import { Notific } from '../../../utils/Notification';
 import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { SearchBox } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 import { refreshHrPending } from '../hrPending';
 import { fullName } from '../hrApi';
 import { MV_APPLIED, MV_APPROVED, MV_PENDING, type Movement, type MovementList } from './movementApi';
@@ -83,7 +84,8 @@ const MovementPage = () => {
   const actions = useMovementActions(reload);
   const [tab, setTab] = useState<Tab>('pending');
   const [keyword, setKeyword] = useState('');
-  const rows = list?.data ?? [];
+  const branches = useBranchView();
+  const rows = (list?.data ?? []).filter((m) => branches.keep(m.employee?.branch_id));
   const q = keyword.trim().toLowerCase();
   const current = TABS.find((x) => x.key === tab)!;
   const shown = rows.filter((m) => current.match(m)
@@ -99,6 +101,7 @@ const MovementPage = () => {
             </button>
           ))}
         </div>
+        {branches.filter}
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
         <button type="button" className="acc-class-add" disabled={!canCreate} onClick={() => actions.setEditing(null)}>
           <i className="fa-solid fa-plus" /> {t('mvAdd')}
@@ -116,7 +119,7 @@ const MovementPage = () => {
       ) : (
         <div className={`mv-list${loading ? ' is-refreshing' : ''}`}>
           {shown.map((m) => (
-            <MovementCard key={m._uuid} movement={m} canApprove={list.can_approve} myEmployeeId={list.my_employee_id}
+            <MovementCard key={m._uuid} movement={m} canApprove={list.can_approve} myEmployeeId={list.my_employee_id} lineOf={branches.lineOf}
               onDecide={actions.decide} onEdit={(x) => actions.setEditing(x)} onCancel={actions.cancel}
             />
           ))}

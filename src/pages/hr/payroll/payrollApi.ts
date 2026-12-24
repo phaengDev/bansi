@@ -49,6 +49,8 @@ export type PayrollLine = {
   employee_name: string;
   department_name: string | null;
   position_name: string | null;
+  /** ສາຂາປັດຈຸບັນຂອງຄົນ (null = ສຳນັກງານໃຫຍ່) */
+  branch_id?: number | null;
   bank_name: string | null;
   bank_account_no: string | null;
   bank_account_name: string | null;
@@ -288,6 +290,25 @@ export const lineAdditions = (l: Pick<PayrollLine, 'allowance' | 'overtime' | 'b
 /** "01–15/11 ₭ 3,000,000 · 16–30/11 ₭ 3,600,000" — ເງິນເດືອນປ່ຽນກາງເດືອນ */
 export const segmentsText = (segments: { from: string; to: string; salary: number }[] | null | undefined, cur?: PayCurrency | null) =>
   (segments ?? []).map((s) => `${s.from.slice(8)}–${s.to.slice(8)}/${s.to.slice(5, 7)} ${payMoney(s.salary, cur)}`).join(' · ');
+
+type PayrollTotals = Pick<Payroll, 'employees' | 'total_base' | 'total_attendance_deduction' | 'total_additions' | 'total_gross' | 'total_sso_employee' | 'total_sso_employer' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction' | 'total_net'>;
+/** ຍອດລວມຂອງບາງແຖວໃນໃບ (ເຊັ່ນ ສາຂາດຽວ) — ສູດດຽວກັບຍອດຂອງໃບໃນ api */
+export const totalsOf = (lines: PayrollLine[]): PayrollTotals => {
+  const sum = (pick: (l: PayrollLine) => number) => lines.reduce((n, l) => n + (Number(pick(l)) || 0), 0);
+  return {
+    employees: lines.length,
+    total_base: sum((l) => l.base_pay),
+    total_attendance_deduction: sum((l) => l.absence_deduction + l.late_deduction),
+    total_additions: sum(lineAdditions),
+    total_gross: sum((l) => l.gross),
+    total_sso_employee: sum((l) => l.sso_employee),
+    total_sso_employer: sum((l) => l.sso_employer),
+    total_tax: sum((l) => l.tax),
+    total_other_deduction: sum((l) => l.other_deduction + (Number(l.asset_deduction) || 0)),
+    total_advance_deduction: sum((l) => l.advance_deduction),
+    total_net: sum((l) => l.net),
+  };
+};
 
 /** ຫັກຈາກພະນັກງານທັງໝົດ (ປກສ + ອາກອນ + ຫັກອື່ນ + ເງິນເບີກ) */
 export const employeeDeductions = (p: Pick<Payroll, 'total_sso_employee' | 'total_tax' | 'total_other_deduction' | 'total_advance_deduction'>) =>

@@ -9,6 +9,7 @@ import { useT } from '../../../context/LanguageContext';
 import { useMyBranches } from '../../account/accountMenus';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
 import { SettingToolbar } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 import {
   AssigneeStack, DueAgenda, DueCell, DueRow, PAGE_SIZES, QuadrantBoard, QuadrantChip, QuadrantFilter, TaskBoardCard, TaskPager, TaskStatusPill, TaskStatusSelect,
   TeamProgress, dueOfTeamTask, quadrantKeyOf, slicePage,
@@ -79,6 +80,8 @@ const TaskPage = () => {
   const [tab, setTab] = useState<Tab>(0);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
+  const branches = useBranchView();
+  const { branch } = branches;
   const [starredOnly, setStarredOnly] = useState(false);
   const [quadrant, setQuadrant] = useState<QuadrantKey | null>(null);
   const [view, pickView] = useSavedView<PageView>('taskPageView', PAGE_VIEWS, 'agenda');
@@ -117,13 +120,18 @@ const TaskPage = () => {
     setPage(1);
   };
 
+  /** ວຽກຂອງສາຂາທີ່ເລືອກ (ມີຄົນຂອງສາຂານັ້ນຮັບຜິດຊອບ) */
+  const inBranch = useMemo(
+    () => (rows ?? []).filter((task) => branch === null || task.assignees.some((a) => (Number(a.branch_id) || 0) === branch)),
+    [rows, branch],
+  );
   /** ກັ່ນທຸກຢ່າງ ຍົກເວັ້ນແຖບ ແລະ ຄວາມສຳຄັນ — ໃຊ້ນັບຕົວເລກຂອງປຸ່ມຄວາມສຳຄັນ */
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase();
-    return (rows ?? []).filter((task) => (!starredOnly || task.starred)
+    return inBranch.filter((task) => (!starredOnly || task.starred)
       && (!projectId || task.project_id === projectId)
       && (!q || searchText(task).includes(q)));
-  }, [rows, keyword, starredOnly, projectId]);
+  }, [inBranch, keyword, starredOnly, projectId]);
   /** + ຄວາມສຳຄັນ (ບໍ່ໃຊ້ໃນຕາຕະລາງ 4 ຊ່ອງ ເພາະແບ່ງໃຫ້ແລ້ວ) — ໃຊ້ນັບຕົວເລກໃນແຖບ */
   const base = useMemo(
     () => (quadrant && !matrix ? filtered.filter((task) => quadrantKeyOf(task) === quadrant) : filtered),
@@ -271,10 +279,10 @@ const TaskPage = () => {
     <div className="acs-page task-page">
       <SettingToolbar
         stats={archived
-          ? [{ label: t('taskArchiveView'), value: rows?.length ?? 0 }]
+          ? [{ label: t('taskArchiveView'), value: inBranch.length }]
           : [
-            { label: t('taskTasks'), value: summary?.total ?? 0 },
-            { label: t('taskOverdue'), value: summary?.overdue ?? 0, tone: 'red' },
+            { label: t('taskTasks'), value: branch === null ? summary?.total ?? 0 : inBranch.length },
+            { label: t('taskOverdue'), value: branch === null ? summary?.overdue ?? 0 : inBranch.filter((task) => task.overdue).length, tone: 'red' },
           ]}
         keyword={keyword}
         onKeyword={(v) => filterBy(() => setKeyword(v))}
@@ -292,6 +300,7 @@ const TaskPage = () => {
             </button>
           ))}
         </div>
+        {branches.filter}
         <SelectPicker size="sm" className="hr-filter" data={projectOptions} value={projectId} onChange={(v) => filterBy(() => setProjectId(v))}
           placeholder={t('taskAllProjects')} searchable={projectOptions.length > 8} popupClassName="acc-book-menu"
           renderOption={(label, item) => <span className="task-project-opt"><i style={{ background: String(item.color) }} />{label}</span>}

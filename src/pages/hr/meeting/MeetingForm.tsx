@@ -5,6 +5,7 @@ import { getApi, postApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
+import { useMyBranches } from '../../account/accountMenus';
 import { ChoiceTiles, FilterSelect, FormStep, SettingModal, SwitchRow } from '../../account/setting/settingKit';
 import { toApiDate } from '../../account/setting/settingApi';
 import { toHHmm, toTime } from '../workTimeKit';
@@ -61,6 +62,9 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
 }) => {
   const t = useT();
   const [options, setOptions] = useState<MeetingOptions | null>(null);
+  const branches = options?.branches ?? [];
+  // ບັນຊີຂອງສາຂາ: API ສົ່ງມາສະເພາະພະນັກງານຂອງສາຂາຕົນ
+  const limited = !!useMyBranches();
   const [title, setTitle] = useState(meeting?.title ?? '');
   const [detail, setDetail] = useState(meeting?.detail ?? '');
   const [kind, setKind] = useState(meeting?.kind ?? 'general');
@@ -150,6 +154,9 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
   };
   const removePerson = (id: number) => setPeople(people.filter((p) => p.id !== id));
   const employees = options?.employees ?? [];
+  // ປຸ່ມ "ທັງພະແນກ / ທັງສາຂາ" ມີສະເພາະບ່ອນທີ່ມີຄົນໃຫ້ເລືອກ
+  const departmentsToAdd = (options?.departments ?? []).filter((d) => employees.some((e) => e.department_id === d._uuid));
+  const branchesToAdd = branches.filter((b) => employees.some((e) => e.branch_id === b._uuid));
 
   // ກວດຫ້ອງ / ຄົນຕິດ ເອງ ຫຼັງປ້ອນຢຸດ 400ms
   const checkable = !!options && !!dateText && !!startText && endText > startText && (!repeating || (!!untilText && untilText > dateText));
@@ -275,7 +282,7 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
   }));
   const pickerPeople: TaskPerson[] = employees.map((e) => ({
     employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url,
-    department: e.department_id && e.department ? { _uuid: e.department_id, depart_name: e.department } : null,
+    department: e.department_id && e.department ? { _uuid: e.department_id, depart_name: e.department } : null, branch: e.branch,
   }));
   const presenters = rows.flatMap((r) => employeeData.find((e) => e.value === r.id) ?? []);
   const pickerProps = { block: true, popupClassName: 'acc-book-menu', renderOption: employeeLabel, renderValue: employeeLabel, locale: { searchPlaceholder: t('search') }, placeholder: t('select') };
@@ -384,7 +391,7 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
                         {options.rooms.map((room) => {
                           const busy = busyRoom(room._uuid);
                           const on = roomId === room._uuid;
-                          const branch = options.branches.find((b) => b._uuid === room.branch_id);
+                          const branch = branches.find((b) => b._uuid === room.branch_id);
                           const small = !!room.seats && rows.length + guests.filter((g) => g.name.trim()).length > room.seats;
                           return (
                             <button key={room._uuid} type="button" role="radio" aria-checked={on} disabled={!!busy && !on}
@@ -427,7 +434,7 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
                 )}
               </FormStep>
 
-              <FormStep no={3} done={peopleDone} title={t('mtgStepPeople')} hint={t('mtgStepPeopleHint')}
+              <FormStep no={3} done={peopleDone} title={t('mtgStepPeople')} hint={t(limited ? 'mtgStepPeopleBranchHint' : 'mtgStepPeopleHint')}
                 note={<><i className="fa-solid fa-users" /> {ids.length} {t('mtgPeople')}</>}
               >
                 <Field label={t('mtgChair')} required>
@@ -438,13 +445,13 @@ const MeetingForm = ({ base, meeting, defaultDate, onClose, onSaved }: {
                 </Field>
                 <div className="is-wide mtg-add-people">
                   <button type="button" className="acc-class-add" onClick={() => setPicking(true)}><i className="fa-solid fa-user-plus" /> {t('mtgPickPeople')}</button>
-                  {!!options.departments.length && (
-                    <FilterSelect<number> data={options.departments.map((d) => ({ value: d._uuid, label: d.depart_name }))} value={null} placeholder={t('mtgAddDepartment')} width={210}
+                  {!!departmentsToAdd.length && (
+                    <FilterSelect<number> data={departmentsToAdd.map((d) => ({ value: d._uuid, label: d.depart_name }))} value={null} placeholder={t('mtgAddDepartment')} width={210}
                       onChange={(id) => id && addPeople(employees.filter((e) => e.department_id === id).map((e) => e._uuid))}
                     />
                   )}
-                  {options.branches.length > 1 && (
-                    <FilterSelect<number> data={options.branches.map((b) => ({ value: b._uuid, label: b.name }))} value={null} placeholder={t('mtgAddBranch')} width={190}
+                  {branchesToAdd.length > 1 && (
+                    <FilterSelect<number> data={branchesToAdd.map((b) => ({ value: b._uuid, label: b.name }))} value={null} placeholder={t('mtgAddBranch')} width={190}
                       onChange={(id) => id && addPeople(employees.filter((e) => e.branch_id === id).map((e) => e._uuid))}
                     />
                   )}

@@ -9,6 +9,7 @@ import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
+import { useBranchView } from '../branch/branchKit';
 import { dayLabel, usePostData } from './attendanceApi';
 import { REQUEST_STATUSES, REQ_PENDING, TimePair, type Correction } from './requestKit';
 import { SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
@@ -118,7 +119,8 @@ const CorrectionPage = () => {
   const [status, setStatus] = useState(PENDING);
   const [keyword, setKeyword] = useState('');
   const [reviewing, setReviewing] = useState<{ row: Correction; mode: 'approve' | 'reject' } | null>(null);
-  const { data, loading, reload: reloadList } = usePostData<CorrectionData>('/correction/fetch', { year, status });
+  const branches = useBranchView();
+  const { data, loading, reload: reloadList } = usePostData<CorrectionData>('/correction/fetch', { year, status, ...branches.body });
   // ລາຍການປ່ຽນ (ອະນຸມັດ / ປະຕິເສດ / ຈ່າຍ) = ຕົວເລກລໍຖ້າຢູ່ເມນູຊ້າຍ ແລະ ໄອຄອນ desktop ອັບເດດນຳ
   const reload = () => {
     reloadList();
@@ -167,6 +169,7 @@ const CorrectionPage = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
           </div>
@@ -200,7 +203,7 @@ const CorrectionPage = () => {
                               <span>
                                 <b>{fullName(r.employee) || '—'}</b>
                                 <small className="acc-gl-ref">
-                                  {r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}
+                                  {branches.lineOf(r.employee)}
                                 </small>
                               </span>
                             </span>

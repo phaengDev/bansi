@@ -8,9 +8,10 @@ import { Notific } from '../../../utils/Notification';
 import { printElementByFrame } from '../../../utils/Print';
 import { ListState, SettingModal, SettingToolbar } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
+import { useBranchView } from '../branch/branchKit';
 import { BossSelect, jobOf, useBossOptions } from './OrgBits';
 import {
-  buildOrgTree, inMainTree, isExecutive, personName, realDepartments, suggestBoss, toneClass, useOrgData,
+  branchOrg, buildOrgTree, inMainTree, isExecutive, personName, realDepartments, suggestBoss, toneClass, useOrgData,
   type OrgData, type OrgNode, type OrgTree,
 } from './orgModel';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../../components/Elements/ViewSwitch';
@@ -419,7 +420,12 @@ const OrgChartPage = () => {
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const fitted = useRef(false);
 
-  const tree = useMemo(() => buildOrgTree(org.data), [org.data]);
+  const branches = useBranchView();
+  const { branch } = branches;
+  const shown = useMemo(() => branchOrg(org.data, branch), [org.data, branch]);
+  const tree = useMemo(() => buildOrgTree(shown), [shown]);
+  /** ເລືອກຫົວໜ້າ = ຈາກທຸກຄົນ ບໍ່ແມ່ນສະເພາະສາຂາທີ່ກຳລັງເບິ່ງ */
+  const fullTree = useMemo(() => (shown === org.data ? tree : buildOrgTree(org.data)), [shown, tree, org.data]);
   const query = keyword.trim().toLowerCase();
   const ctx: Ctx = { query, onEdit: canEdit ? setEditing : undefined };
   const noBoss = tree.roots.filter((r) => r !== tree.main).length;
@@ -526,13 +532,14 @@ const OrgChartPage = () => {
       <SettingToolbar
         stats={[
           { label: t('hrDepartments'), value: realDepartments(tree.departments).length },
-          { label: t('hrEmployees'), value: org.data.people.length, tone: 'green' },
+          { label: t('hrEmployees'), value: shown.people.length, tone: 'green' },
           ...(noBoss ? [{ label: t('hrNoBoss'), value: noBoss, tone: 'gold' as const }] : []),
         ]}
         keyword={keyword}
         onKeyword={setKeyword}
         placeholder={t('hrOrgSearch')}
       >
+        {branches.filter}
         <ViewSwitch views={VIEWS} value={view} onChange={chooseView} />
         <div className="org-zoom">
           <button type="button" className="acc-gl-act" title={t('hrZoomOut')} aria-label={t('hrZoomOut')} onClick={() => step(-0.1)} disabled={zoom <= ZOOM_MIN}>
@@ -549,7 +556,7 @@ const OrgChartPage = () => {
         <button type="button" className="acc-rp-btn" onClick={print} disabled={!tree.byPerson.size}>
           <i className="fa-solid fa-print" /> {t('print')}
         </button>
-        {canEdit && noBoss > 0 && (
+        {canEdit && noBoss > 0 && branch === null && (
           <button type="button" className="acc-rp-btn is-primary" onClick={autoAssign} disabled={assigning}>
             <i className="fa-solid fa-wand-magic-sparkles" /> {t('hrAutoBoss')}
           </button>
@@ -574,7 +581,7 @@ const OrgChartPage = () => {
         </div>
       </ListState>
 
-      {editing && <BossModal node={editing} data={org.data} tree={tree} onClose={() => setEditing(null)} onSaved={org.setData} />}
+      {editing && <BossModal node={editing} data={org.data} tree={fullTree} onClose={() => setEditing(null)} onSaved={org.setData} />}
     </div>
   );
 };

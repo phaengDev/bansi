@@ -11,7 +11,7 @@ import { HrAvatar } from '../hrKit';
 import { personName } from '../appraisal/appraisalApi';
 import {
   ATTEND_NONE, ATTEND_ON_TIME, NOTE_OPINION, NOTE_RESOLUTION, meetingUrl, minutesText, weekdayDate,
-  type Meeting, type MeetingBase, type MeetingDetail, type MeetingOptions,
+  type Meeting, type MeetingBase, type MeetingDetail, type MeetingOptions, workOf,
 } from './meetingApi';
 import { AttendanceControl, attendanceCounts } from './meetingKit';
 import { ActionComposer, ActionItem, NoteComposer, NoteItem, type ActionInput, type NoteInput } from './MinutesKit';
@@ -220,7 +220,7 @@ export const CloseMeeting = ({ detail: d, fetchedAt, options, timeOnly, busy, on
                     {people.map((p) => (
                       <li key={p.employee_id}>
                         <HrAvatar url={p.profile_url} name={p.first_name} size="sm" />
-                        <span className="mtg-people-name"><b>{personName(p)}</b><small>{[p.position, p.department].filter(Boolean).join(' · ') || p.emp_code}</small></span>
+                        <span className="mtg-people-name"><b>{personName(p)}</b><small>{workOf(p)}</small></span>
                         <AttendanceControl value={p.attendance} onChange={(attendance) => onMark([{ employee_id: p.employee_id, attendance }])} />
                       </li>
                     ))}

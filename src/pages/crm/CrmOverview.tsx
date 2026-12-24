@@ -4,6 +4,7 @@ import moment from 'moment';
 import { useCurrency } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import { FilterSelect } from '../account/setting/settingKit';
+import { useBranchView } from '../hr/branch/branchKit';
 import { CountUp, Sparkline } from '../account/journal/OverviewCharts';
 import { DeltaPill } from '../account/journal/OverviewCards';
 import { previousRange, rangeOf, type Range } from '../account/journal/reportData';
@@ -88,7 +89,7 @@ const PointsPill = ({ now, before }: { now: number | null; before: number | null
 const winRateText = (won: number, lost: number) => (won + lost ? `${Math.round((won * 100) / (won + lost))}%` : '—');
 
 /**
- * ແທັບ ລາຍງານການຂາຍ ຂອງໂປຣແກຣມ CRM — ເລືອກໄລຍະ (ທຽບໄລຍະກ່ອນ), ສະກຸນ, ຂອງຂ້ອຍ / ທັງໝົດ, ໂປຣເຈັກ, ທີມ.
+ * ແທັບ ລາຍງານການຂາຍ ຂອງໂປຣແກຣມ CRM — ເລືອກໄລຍະ (ທຽບໄລຍະກ່ອນ), ສະກຸນ, ຂອງຂ້ອຍ / ທັງໝົດ, ສາຂາ, ໂປຣເຈັກ, ທີມ.
  * ບັດ (ນັບຂຶ້ນ + ທຽບໄລຍະກ່ອນ), ແນວໂນ້ມ 12 ເດືອນ, ກວຍການຂາຍ, ອັນດັບນັກຂາຍ (ແທ່ນ), ຕ້ອງເອົາໃຈໃສ່ (ນັດ / ງຽບ / ໃກ້ໝົດອາຍຸ),
  * ຕາມຂັ້ນ + ເວລາໃນແຕ່ລະຂັ້ນ, ການຕິດຕາມລາຍອາທິດ, ຕາມທີມ. ກົດຕົວເລກ / ແທ່ງ = ລາຍຊື່ໃບ (QuoteDrawer, ຈາກ quotes ທີ່ໜ້າຕ່າງໂຫຼດແລ້ວ).
  * ເປີດແທັບ = ບັດ ແລະ ກຣາບ ຄ່ອຍໆຂຶ້ນ (ປິດ animation ຂອງເຄື່ອງ = ຂຶ້ນທັນທີ). api: controllers/crm/crmReport.ts
@@ -106,7 +107,8 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
   const prev = previousFor(period, range);
   const [start, end, prevStart, prevEnd] = [day(range.start), day(range.end), day(prev.start), day(prev.end)];
   const span = useMemo(() => ({ start, end, prev_start: prevStart, prev_end: prevEnd }), [start, end, prevStart, prevEnd]);
-  const { data, loading, reload } = useCrmSummary(scope, team, projectId, span);
+  const branches = useBranchView();
+  const { data, loading, reload } = useCrmSummary(scope, team, projectId, branches.body, span);
   const { data: projectData } = useCrmProjects();
   const projectOptions = useMemo(() => (projectData?.data ?? []).map((p) => ({ value: p._uuid as number | string, label: p.name })), [projectData]);
   const { data: teamData } = useCrmTeams(true);
@@ -212,6 +214,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
               ))}
             </div>
           )}
+          {(summary.shared ?? summary.top) && branches.filter}
           {projectOptions.length > 1 && (
             <FilterSelect data={projectOptions} value={projectId} onChange={(v) => setProjectId(v === null ? null : Number(v))} placeholder={t('taskAllProjects')} width={190} />
           )}

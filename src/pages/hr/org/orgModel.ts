@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
+import type { PersonBranch } from '../branch/branchKit';
 
 /**
  * ໂຄງຮ່າງການຈັດຕັ້ງ — ຂໍ້ມູນຈາກ GET /org/chart (api-bansi orgController).
@@ -22,6 +23,9 @@ export type OrgPerson = {
   profile_url: string | null;
   department_id: number;
   position_id: number | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່); branch = ຊື່ສາຂາ ສະເພາະ /org/me */
+  branch_id?: number | null;
+  branch?: PersonBranch;
   /** ຫົວໜ້າທີ່ຍັງເຮັດວຽກຢູ່ (ເຊີບເວີຂ້າມຄົນລາອອກໃຫ້ແລ້ວ) */
   reports_to_id: number | null;
 };
@@ -97,6 +101,18 @@ export const buildOrgTree = (data: OrgData): OrgTree => {
   const biggest = roots.reduce<OrgNode | null>((best, r) => (!best || subtreeSize(r) > subtreeSize(best) ? r : best), null);
   const main = biggest && biggest.children.length ? biggest : null;
   return { roots: main ? [main, ...roots.filter((r) => r !== main)] : roots, main, byPerson, departments: data.departments, positions };
+};
+
+/** ໂຄງຮ່າງຂອງສາຂາດຽວ (0 = ສຳນັກງານໃຫຍ່): ຄົນຂອງສາຂາ + ຫົວໜ້າສາຍງານທຸກຂັ້ນຂອງເຂົາ; null = ທັງໝົດ */
+export const branchOrg = (data: OrgData, branch: number | null): OrgData => {
+  if (branch === null) return data;
+  const byId = new Map(data.people.map((p) => [p._uuid, p]));
+  const keep = new Set<number>();
+  for (const person of data.people) {
+    if ((Number(person.branch_id) || 0) !== branch) continue;
+    for (let p: OrgPerson | undefined = person; p && !keep.has(p._uuid); p = p.reports_to_id ? byId.get(p.reports_to_id) : undefined) keep.add(p._uuid);
+  }
+  return { ...data, people: data.people.filter((p) => keep.has(p._uuid)) };
 };
 
 /** ຢູ່ໃນຕົ້ນຫຼັກບໍ່ (ກຳນົດຫົວໜ້າຂຶ້ນໄປຮອດຜູ້ອຳນວຍການແລ້ວ) */

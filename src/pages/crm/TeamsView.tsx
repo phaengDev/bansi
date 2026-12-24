@@ -9,7 +9,7 @@ import { useT } from '../../context/LanguageContext';
 import { SettingModal } from '../account/setting/settingKit';
 import { HrAvatar, employeeLabel } from '../hr/hrKit';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
-import type { TaskPerson } from '../hr/task/taskApi';
+import { taskPersonOf, type TaskPerson } from '../hr/task/taskApi';
 import { TEAM_ACTIVE, TEAM_CLOSED, TEAM_COLORS, personName, quoteMoney, type CrmPerson, type CrmTeam } from './crmApi';
 import { AvatarStack, ColorPicks, DropMenu, LoadFailed, PersonChip } from './crmKit';
 
@@ -32,7 +32,7 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
 
   /** ພະນັກງານທີ່ເຮັດວຽກ + ຄົນເດີມຂອງທີມ (ລາອອກແລ້ວກໍ່ຍັງສະແດງ) */
   const people = useMemo(() => {
-    const list: TaskPerson[] = employees.map((e) => ({ employee_id: e._uuid, emp_code: e.emp_code, first_name: e.first_name, last_name: e.last_name, profile_url: e.profile_url ?? null, department: e.department }));
+    const list: TaskPerson[] = employees.map(taskPersonOf);
     const extra = [team?.leader, ...(team?.members ?? [])].filter((p): p is CrmPerson => !!p);
     for (const p of extra) if (!list.some((x) => x.employee_id === p.employee_id)) list.push({ ...p, profile_url: p.profile_url ?? null });
     return list;

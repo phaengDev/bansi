@@ -8,6 +8,7 @@ import { canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { SettingModal } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
+import type { BranchView } from '../branch/branchKit';
 import { downloadWithAuth, fullName } from '../hrApi';
 import { MOVEMENT_STATUSES, MV_PENDING, isOpen, kindOf, type Movement } from './movementApi';
 
@@ -49,11 +50,13 @@ export const MovementChanges = ({ movement }: { movement: Movement }) => {
  * ບັດການເຄື່ອນໄຫວ 1 ລາຍການ — ໜ້າ ການເຄື່ອນໄຫວພະນັກງານ ແລະ ປະຫວັດໃນລາຍລະອຽດພະນັກງານ.
  * actions: ອະນຸມັດ / ບໍ່ອະນຸມັດ (ຜູ້ມີສິດ, ບໍ່ແມ່ນຂອງຕົນເອງ), ແກ້ໄຂ (ລໍຖ້າອະນຸມັດ), ຍົກເລີກ (ຍັງບໍ່ມີຜົນ)
  */
-export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson = true, readOnly, onDecide, onEdit, onCancel }: {
+export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson = true, lineOf, readOnly, onDecide, onEdit, onCancel }: {
   movement: Movement;
   canApprove: boolean;
   myEmployeeId: number | null;
   showPerson?: boolean;
+  /** ຂໍ້ຄວາມໃຕ້ຊື່ (ລະຫັດ · ພະແນກ · ສາຂາ) */
+  lineOf?: BranchView['lineOf'];
   /** ເບິ່ງຢ່າງດຽວ (ຫົວໜ້າສາຂາ) */
   readOnly?: boolean;
   onDecide: (movement: Movement, approve: boolean) => void;
@@ -72,7 +75,7 @@ export const MovementCard = ({ movement: m, canApprove, myEmployeeId, showPerson
             <span>
               <b>{fullName(m.employee)}</b>
               <small className="acc-gl-ref">
-                {m.employee.emp_code}{m.employee.department ? ` · ${m.employee.department.depart_name}` : ''}
+                {lineOf?.(m.employee)}
               </small>
             </span>
           </span>

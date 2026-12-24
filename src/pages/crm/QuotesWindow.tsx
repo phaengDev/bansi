@@ -7,13 +7,15 @@ import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import ViewSwitch, { useSavedView, type ViewOption } from '../../components/Elements/ViewSwitch';
 import {
-  PROJECT_CLOSED, docTypeName, passesFilters, personName, stageName, useCrmProjects, useCrmTeams, useQuoteRequests, useQuotes, type CrmProject, type Quote,
+  PROJECT_CLOSED, docTypeName, passesFilters, personName, quoteBranch, stageName, useCrmProjects, useCrmTeams, useQuoteRequests, useQuotes, type CrmProject, type Quote,
 } from './crmApi';
 import { DropMenu, LoadFailed } from './crmKit';
 import { FollowUpModal } from './FollowUpComposer';
 import PipelineKanban from './PipelineKanban';
 import PipelineList from './PipelineList';
 import PipelineSearch, { type PipelineQuery } from './PipelineSearch';
+import { useHrFeatures } from '../account/accountSettings';
+import { useBranchChoices, useBranchName } from '../hr/branch/branchKit';
 import type { QuoteDraft } from './quoteDraft';
 
 /** ຟອມ, ໂປຣເຈັກ, ທີມ ແລະ ລາຍງານ ໂຫຼດເມື່ອເປີດເທື່ອທຳອິດ — ບໍ່ໃຫ້ທໍ່ການຂາຍຊ້າ */
@@ -36,7 +38,8 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'teams', label: 'crmTeams', icon: 'fa-people-group' },
   { key: 'report', label: 'crmReport', icon: 'fa-chart-simple' },
 ];
-const EMPTY_QUERY: PipelineQuery = { keyword: '', filters: [], teams: [], groupBy: null };
+const NO_BRANCHES: { value: number; label: string }[] = [];
+const EMPTY_QUERY: PipelineQuery = { keyword: '', filters: [], teams: [], branches: [], groupBy: null };
 
 /** ໂປຣເຈັກທີ່ເບິ່ງຄັ້ງຫຼ້າສຸດ ('all' = ທຸກໂປຣເຈັກ) */
 const PROJECT_KEY = 'crmPipelineProject';
@@ -63,6 +66,11 @@ const QuotesWindow = () => {
   const rows = useMemo(() => data?.data ?? [], [data]);
   /** ເຫັນທຸກໃບ (ມີເມນູ CRM) — server ເກົ່າບໍ່ສົ່ງ shared = ລະດັບສູງສຸດ */
   const shared = data?.shared ?? !!data?.top;
+  // ສາຂາ (ຕົວກັ່ນ, ຈັດກຸ່ມ, ຖັນ Excel): ບໍລິສັດໃຊ້ສາຂາ ແລະ ບັນຊີເຫັນຫຼາຍກວ່າ 1 ແຫ່ງ
+  const { branches: branchesOn } = useHrFeatures();
+  const branchChoices = useBranchChoices();
+  const branchName = useBranchName();
+  const branches = shared && branchesOn && branchChoices.length > 1 ? branchChoices : NO_BRANCHES;
   const { data: teamData, loading: teamsLoading, failed: teamsFailed, reload: reloadTeams } = useCrmTeams(true);
   const teams = useMemo(() => teamData?.data ?? [], [teamData]);
   const { data: projectData, loading: projectsLoading, failed: projectsFailed, reload: reloadProjects } = useCrmProjects();
@@ -137,6 +145,7 @@ const QuotesWindow = () => {
     const words = query.keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return pool.filter((r) => passesFilters(r, query.filters)
       && (!query.teams.length || query.teams.includes(r.team_id ?? 'none'))
+      && (!query.branches.length || query.branches.includes(quoteBranch(r) ?? -1))
       && (!words.length || words.every((w) => searchText(r).includes(w))));
   }, [pool, query]);
   /** ເປີດແທັບ = ໂຫຼດຂໍ້ມູນຂອງມັນຄືນ (ຄົນອື່ນຫາກໍ່ແກ້ ຫຼື ໂຫຼດຄັ້ງກ່ອນບໍ່ສຳເລັດ) */
@@ -170,11 +179,12 @@ const QuotesWindow = () => {
       [c.next]: r.next_follow_up ? moment(r.next_follow_up).format('DD/MM/YYYY') : '',
       [c.owner]: personName(r.owner),
       [c.team]: r.team?.name ?? '',
+      ...(branches.length ? { [t('hrBranch')]: r.owner ? branchName(r.owner.branch_id) ?? '' : '' } : {}),
     })), `quotations_${moment().format('YYYY-MM-DD')}`, t('accountAppCrmQuotes'));
   };
 
   const pageIndex = page?.id ? page.ids.indexOf(page.id) : -1;
-  const filtering = !!(query.keyword.trim() || query.filters.length || query.teams.length);
+  const filtering = !!(query.keyword.trim() || query.filters.length || query.teams.length || query.branches.length);
   const tabs = TABS.filter((x) => x.key === 'pipeline' || shared);
 
   return (
@@ -231,7 +241,7 @@ const QuotesWindow = () => {
                   <i className={`fa-solid ${project ? 'fa-diagram-project' : 'fa-layer-group'}`} style={{ color: project?.color ?? undefined }} /> <b>{project?.name ?? t('taskAllProjects')}</b> <i className="fa-solid fa-caret-down" />
                 </DropMenu>
               )}
-              <PipelineSearch query={query} onChange={setQuery} teams={teams} />
+              <PipelineSearch query={query} onChange={setQuery} teams={teams} branches={branches} />
               <div className="crm-cp-right">
                 <span className="crm-count" aria-live="polite">{filtering ? `${shown.length} / ${pool.length}` : pool.length}</span>
                 <DropMenu icon="fa-gear" label={t('crmMoreActions')} items={[

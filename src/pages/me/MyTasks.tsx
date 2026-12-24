@@ -33,6 +33,7 @@ const toPeople = (team: MyTeamMember[]): TaskPerson[] => {
     last_name: m.last_name,
     profile_url: m.profile_url,
     department: m.department ? { _uuid: deptIds.get(m.department)!, depart_name: m.department } : null,
+    branch: m.branch ?? null,
   }));
 };
 

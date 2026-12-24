@@ -4,11 +4,12 @@ import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
+import { usePeopleBranches } from '../branch/branchKit';
 import { TaskPager, slicePage } from './TaskBits';
 import { MAX_TASK_ASSIGNEES, assigneeName, type TaskPerson } from './taskApi';
 
 /**
- * ເລືອກພະນັກງານຫຼາຍຄົນ — ຄົ້ນຫາ, ກັ່ນຕາມພະແນກ, ຕິກຫຼາຍຄົນ (ກົດແຖວໄດ້), ຕິກຫົວຕາຕະລາງ = ທຸກຄົນທີ່ກັ່ນໄດ້.
+ * ເລືອກພະນັກງານຫຼາຍຄົນ — ຄົ້ນຫາ, ກັ່ນຕາມສາຂາ (ມີຫຼາຍແຫ່ງ) ແລະ ພະແນກ, ຕິກຫຼາຍຄົນ (ກົດແຖວໄດ້), ຕິກຫົວຕາຕະລາງ = ທຸກຄົນທີ່ກັ່ນໄດ້.
  * ໃຊ້ຮ່ວມ: ຜູ້ຮັບຜິດຊອບວຽກ (onLead = ກົດມົງກຸດຂອງຄົນທີ່ເລືອກແລ້ວ = ຫົວໜ້າວຽກ), ຜູ້ຕິດຕາມໃບສະເໜີລາຄາ (CRM — title/hint/max ຂອງຕົນ),
  * ຜູ້ເຂົ້າປະຊຸມ, ເພີ່ມຄົນເຂົ້າຮອບປະເມີນ (submit = ປຸ່ມບັນທຶກຂອງຕົນ ແທນ "ຕົກລົງ", tagOf = ປ້າຍຂ້າງຊື່).
  * ການເລືອກມີຜົນທັນທີ (ຟອມຍັງບໍ່ບັນທຶກຈົນກວ່າຈະກົດບັນທຶກ)
@@ -39,15 +40,16 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
   const [department, setDepartment] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const branches = usePeopleBranches(people, () => setPage(1));
 
   const departments = [...new Map(people.filter((p) => p.department).map((p) => [p.department!._uuid, p.department!])).values()];
   const q = keyword.trim().toLowerCase();
-  const shown = people.filter((p) => (!department || p.department?._uuid === department)
+  const shown = people.filter((p) => (!department || p.department?._uuid === department) && branches.keep(p)
     && (!q || `${p.emp_code} ${assigneeName(p)}`.toLowerCase().includes(q)));
   const { rows, current } = slicePage(shown, page, pageSize);
   const shownIds = shown.map((p) => p.employee_id);
   const selectedShown = shownIds.filter((id) => value.includes(id)).length;
-  const filtered = !!q || !!department;
+  const filtered = !!q || !!department || branches.branch !== null;
 
   const select = (ids: number[]) => {
     if (ids.length > max) return Notific.warning(maxWarning);
@@ -76,12 +78,13 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
       <Modal.Body>
         <div className="task-picker-tools">
           <SearchBox grow value={keyword} onChange={(v) => filterBy(() => setKeyword(v))} placeholder={t('taskPickerSearch')} />
+          {branches.filter}
           <DepartmentFilter departments={departments} value={department} onChange={(v) => filterBy(() => setDepartment(v))} width={200} />
         </div>
         {note && <p className="task-picker-note">{note}</p>}
         <div className="task-picker-count">
           <span>{t('hrEmployee')} {shown.length} {t('taskPersons')}</span>
-          {filtered && <button type="button" onClick={() => filterBy(() => { setKeyword(''); setDepartment(null); })}>{t('taskPickerClear')}</button>}
+          {filtered && <button type="button" onClick={() => filterBy(() => { setKeyword(''); setDepartment(null); branches.clear(); })}>{t('taskPickerClear')}</button>}
         </div>
         {!shown.length ? (
           <div className="acc-class-empty"><i className="fa-solid fa-user-slash" /><p>{t('noData')}</p></div>
@@ -122,7 +125,7 @@ const TaskAssigneePicker = ({ people, value, lead = null, onChange, onLead, onCl
                             </span>
                             <span>
                               <b>{assigneeName(p)}{tagOf?.(p)}</b>
-                              <small className="acc-gl-ref">{Number(p.work_status) === 2 ? t('hrResigned') : p.department?.depart_name ?? ''}</small>
+                              <small className="acc-gl-ref">{Number(p.work_status) === 2 ? t('hrResigned') : [p.department?.depart_name, branches.nameOf(p)].filter(Boolean).join(' · ')}</small>
                             </span>
                           </span>
                         </td>

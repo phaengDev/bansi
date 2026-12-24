@@ -11,6 +11,7 @@ import { useCanSeeSalary } from '../../account/accountMenus';
 import { fullName } from '../hrApi';
 import { refreshHrPending, useRequestedOvertimeView } from '../hrPending';
 import { HrAvatar } from '../hrKit';
+import { useBranchView, type BranchView } from '../branch/branchKit';
 import { SearchBox } from '../../account/setting/settingKit';
 import { payAmount, payMoney, totalByCurrency, usePayrollCurrentPeriod, usePayCurrency } from '../payroll/payrollApi';
 import {
@@ -42,7 +43,7 @@ const PayCell = ({ row, rate }: { row: Overtime; rate: number }) => {
  * ມາວຽກວັນພັກ ແຕ່ບໍ່ມີ OT (45 ມື້ຫຼ້າສຸດ, ຮອບທີ່ຍັງບໍ່ຈ່າຍ) — ບັນທຶກ OT = ເປີດຟອມ OT ທີ່ໃສ່ຂໍ້ມູນຈາກສະແກນໃຫ້ແລ້ວ;
  * ບໍ່ແມ່ນ OT (ຊົດເຊີຍດ້ວຍມື້ພັກ, ມາເອງ …) = ອອກຈາກລາຍການ. ພະນັກງານແຈ້ງ OT ຂອງມື້ນີ້ເອງໃນ app ກໍໄດ້
  */
-const OffdayList = ({ rows, onRecord, onSkip }: { rows: OffdayWork[]; onRecord: (row: OffdayWork) => void; onSkip: (row: OffdayWork) => void }) => {
+const OffdayList = ({ rows, lineOf, onRecord, onSkip }: { rows: OffdayWork[]; lineOf: BranchView['lineOf']; onRecord: (row: OffdayWork) => void; onSkip: (row: OffdayWork) => void }) => {
   const t = useT();
   if (!rows.length) return <div className="acc-class-empty"><i className="fa-solid fa-mug-hot" /><p>{t('otOffdayEmpty')}</p></div>;
   return (
@@ -66,7 +67,7 @@ const OffdayList = ({ rows, onRecord, onSkip }: { rows: OffdayWork[]; onRecord: 
                     <HrAvatar url={r.employee?.profile_url} name={r.employee?.first_name} />
                     <span>
                       <b>{fullName(r.employee) || '—'}</b>
-                      <small className="acc-gl-ref">{r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}</small>
+                      <small className="acc-gl-ref">{lineOf(r.employee)}</small>
                     </span>
                   </span>
                 </td>
@@ -111,6 +112,7 @@ const OvertimePage = () => {
   const period = picked ?? current;
   const [view, setView] = useState<'daily' | 'summary' | 'offday'>('daily');
   const [keyword, setKeyword] = useState('');
+  const branches = useBranchView();
   const [editing, setEditing] = useState<Overtime | 'new' | null>(null);
   /** ບັນທຶກ OT ຈາກ "ມາວຽກວັນພັກ" — ຟອມເປີດເມື່ອເດືອນຂອງມື້ນັ້ນໂຫຼດແລ້ວ */
   const [preset, setPreset] = useState<(OvertimePreset & { period?: string }) | null>(null);
@@ -122,7 +124,6 @@ const OvertimePage = () => {
     offday.reload();
   };
   useRequestedOvertimeView(setView);
-  const offdayRows = (offday.data?.data ?? []).filter((r) => !keyword.trim() || `${r.employee?.emp_code ?? ''} ${fullName(r.employee)}`.toLowerCase().includes(keyword.trim().toLowerCase()));
 
   const recordOffday = (row: OffdayWork) => {
     setPreset({
@@ -155,9 +156,10 @@ const OvertimePage = () => {
   const formReady = !!data && (!preset?.period || data.period === preset.period);
 
   const q = keyword.trim().toLowerCase();
-  const match = (e: Overtime['employee']) => !q || `${e?.emp_code ?? ''} ${fullName(e)}`.toLowerCase().includes(q);
+  const match = (e: Overtime['employee']) => branches.keep(e?.branch_id) && (!q || `${e?.emp_code ?? ''} ${fullName(e)}`.toLowerCase().includes(q));
   const rows = (data?.data ?? []).filter((r) => match(r.employee));
   const summary = (data?.summary ?? []).filter((s) => match(s.employee));
+  const offdayRows = (offday.data?.data ?? []).filter((r) => match(r.employee));
   const byDate = [...rows.reduce((map, r) => map.set(r.work_date, [...(map.get(r.work_date) ?? []), r]), new Map<string, Overtime[]>())];
   const totalHours = summary.reduce((n, s) => n + s.hours, 0);
   // ຄົນທີ່ຮັບສະກຸນອື່ນ ລວມແຍກຕາມສະກຸນ: "₭ 1,200,000 + $ 85.50"
@@ -181,6 +183,7 @@ const OvertimePage = () => {
       [t('date')]: dayLabel(r.work_date),
       [t('hrEmployeeCode')]: r.employee?.emp_code ?? '',
       [t('hrEmployee')]: fullName(r.employee),
+      ...branches.column(r.employee?.branch_id),
       [t('otStart')]: r.start_time ?? '',
       [t('otEnd')]: r.end_time ?? '',
       [t('otHours')]: r.hours,
@@ -206,6 +209,7 @@ const OvertimePage = () => {
             {period !== current && <button type="button" className="acc-rp-btn" onClick={() => setPeriod(current)}>{t('attThisMonth')}</button>}
             <CycleChip start={data?.start} end={data?.end} />
           </div>
+          {branches.filter}
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
           <div className="acc-rp-actions">
             <button type="button" className="acc-rp-btn" onClick={reload} disabled={loading}><i className="fa-solid fa-rotate-right" /></button>
@@ -264,10 +268,10 @@ const OvertimePage = () => {
                 </button>
               ))}
               {canEdit && (
-                <button type="button" role="tab" aria-selected={view === 'offday'} className={`${view === 'offday' ? 'is-active' : ''}${offday.data?.data.length ? ' has-alert' : ''}`}
+                <button type="button" role="tab" aria-selected={view === 'offday'} className={`${view === 'offday' ? 'is-active' : ''}${offdayRows.length ? ' has-alert' : ''}`}
                   onClick={() => setView('offday')}
                 >
-                  <i className="fa-solid fa-mug-hot" /> {t('otOffdayTab')} <em>{offday.data?.data.length ?? 0}</em>
+                  <i className="fa-solid fa-mug-hot" /> {t('otOffdayTab')} <em>{offdayRows.length}</em>
                 </button>
               )}
             </div>
@@ -276,7 +280,7 @@ const OvertimePage = () => {
           {view === 'offday' ? (
             <>
               <p className="acc-bg-note is-warn"><i className="fa-solid fa-mug-hot" /> {t('otOffdayHint')}</p>
-              <OffdayList rows={offdayRows} onRecord={recordOffday} onSkip={skipOffday} />
+              <OffdayList rows={offdayRows} lineOf={branches.lineOf} onRecord={recordOffday} onSkip={skipOffday} />
             </>
           ) : !rows.length ? (
             <div className="acc-class-empty"><i className="fa-solid fa-business-time" /><p>{t('otEmpty')}</p></div>
@@ -311,7 +315,7 @@ const OvertimePage = () => {
                                   <span>
                                     <b>{fullName(r.employee) || '—'}</b>
                                     <small className="acc-gl-ref">
-                                      {r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}
+                                      {branches.lineOf(r.employee)}
                                     </small>
                                   </span>
                                 </span>

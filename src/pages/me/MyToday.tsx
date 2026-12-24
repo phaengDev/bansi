@@ -70,6 +70,7 @@ const MyToday = ({ onOpen }: { onOpen: MyOpen }) => {
             {me.emp_code}
             {me.position ? ` · ${me.position.position_name}` : ''}
             {me.department ? ` · ${me.department.depart_name}` : ''}
+            {me.branch ? ` · ${me.branch.name}` : ''}
           </span>
         </div>
         <div className="my-hero-date">

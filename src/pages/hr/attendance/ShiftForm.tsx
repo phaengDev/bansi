@@ -10,7 +10,7 @@ import { runSave, saveSetting } from '../../account/setting/settingApi';
 import { usePayMoney } from '../payroll/payrollApi';
 import { workHours } from '../hrApi';
 import { WeekDays, WorkTimeFields, toHHmm, toTime, toggleDayOff } from '../workTimeKit';
-import { DEFAULT_SHIFT_COLOR, SHIFT_COLORS, ShiftChip, type Shift } from './shiftKit';
+import { DEFAULT_SHIFT_COLOR, SHIFT_COLORS, ShiftChip, useFollowDaysOffLabel, type Shift } from './shiftKit';
 
 /** ວັນພັກຂອງກະ: 0 ຕາມສາຂາ/ບໍລິສັດ, 1 ວັນພັກປະຈຳອາທິດຂອງກະເອງ, 2 ພັກໝູນ N ມື້/ອາທິດ ຕາມຕາຕະລາງກະ */
 type DaysOffMode = 0 | 1 | 2;
@@ -28,6 +28,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
   onSaved: () => void;
 }) => {
   const t = useT();
+  const followLabel = useFollowDaysOffLabel();
   const fx = usePayMoney();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
@@ -150,7 +151,7 @@ const ShiftForm = ({ data, count, onClose, onSaved }: {
             value={offMode}
             onChange={setOffMode}
             options={[
-              { value: 0, label: t('shDaysOffFollow'), icon: 'fa-building', hint: t('shDaysOffFollowHint') },
+              { value: 0, label: followLabel, icon: 'fa-building', hint: t('shDaysOffFollowHint') },
               { value: 1, label: t('shDaysOffOwn'), icon: 'fa-calendar-week', hint: t('shDaysOffOwnHint') },
               { value: 2, label: t('shDaysOffRotating'), icon: 'fa-shuffle', hint: t('shDaysOffRotatingHint') },
             ]}

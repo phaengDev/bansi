@@ -118,6 +118,8 @@ export type PersonRef = {
   profile_url: string | null;
   department: string | null;
   position: string | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) */
+  branch_id: number | null;
 };
 
 export type AppraisalRow = {

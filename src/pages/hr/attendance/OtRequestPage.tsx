@@ -9,6 +9,7 @@ import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
+import { useBranchView } from '../branch/branchKit';
 import { OT_KINDS, dayLabel, hoursText, usePostData } from './attendanceApi';
 import { KindPill, TimeField } from './attendanceKit';
 import { ChainStatusCell, OT_BEFORE, OT_TIMINGS, REQ_PENDING, type OtRequest } from './requestKit';
@@ -187,7 +188,8 @@ const OtRequestPage = () => {
   const [status, setStatus] = useState(REQ_PENDING);
   const [keyword, setKeyword] = useState('');
   const [reviewing, setReviewing] = useState<{ row: OtRequest; mode: 'approve' | 'reject' } | null>(null);
-  const { data, loading, reload: reloadList } = usePostData<OtRequestData>('/overtime/request/fetch', { year, status });
+  const branches = useBranchView();
+  const { data, loading, reload: reloadList } = usePostData<OtRequestData>('/overtime/request/fetch', { year, status, ...branches.body });
   const reload = () => {
     reloadList();
     refreshHrPending();
@@ -234,6 +236,7 @@ const OtRequestPage = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
           </div>
@@ -265,7 +268,7 @@ const OtRequestPage = () => {
                             <span>
                               <b>{fullName(r.employee) || '—'}</b>
                               <small className="acc-gl-ref">
-                                {r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}
+                                {branches.lineOf(r.employee)}
                               </small>
                             </span>
                           </span>

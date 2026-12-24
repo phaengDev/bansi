@@ -415,6 +415,7 @@ button.crm-clock {
   section { min-width: 0; padding: 0 10px; &:not(:first-child) { border-left: 1px solid $line; } }
   h6 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; padding: 0 8px; color: $ink; font-size: 12.5px; font-weight: 700; i { color: $crm; } }
   .is-split { margin-top: 5px; padding-top: 5px; border-top: 1px solid $line; }
+  h6.is-next { margin-top: 10px; padding-top: 10px; border-top: 1px solid $line; }
   button {
     display: flex;
     width: 100%;

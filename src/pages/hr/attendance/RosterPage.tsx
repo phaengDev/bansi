@@ -11,7 +11,7 @@ import { useMyBranches } from '../../account/accountMenus';
 import { openWindowPage } from '../../account/windowMemory';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
-import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
+import { useBranchView } from '../branch/branchKit';
 import { toPeriod, usePostData } from './attendanceApi';
 import { MonthStepper } from './attendanceKit';
 import { ExtraChip, ShiftChip, shiftTimeText, type ExtraBrush, type RosterBrush, type RosterData } from './shiftKit';
@@ -33,7 +33,6 @@ const RosterPage = () => {
   const t = useT();
   const [period, setPeriod] = useState(toPeriod(new Date()));
   const limited = !!useMyBranches();
-  const [branch, setBranch] = useState<BranchFilterValue>(null);
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [brush, setBrush] = useState<RosterBrush | null>(null);
@@ -45,8 +44,19 @@ const RosterPage = () => {
   const [pendingExtra, setPendingExtra] = useState<Map<string, number | null>>(new Map());
   const [saving, setSaving] = useState(false);
   const [patternOpen, setPatternOpen] = useState(false);
-  const body = useMemo(() => ({ ...rosterRange(period), ...(branch === null ? {} : { branch_id: branch }) }), [period, branch]);
-  const { data: full, loading, reload } = usePostData<RosterData>('/shift/roster', body);
+  const changeCount = new Set([...pending.keys(), ...pendingExtra.keys()]).size;
+  const dirty = changeCount > 0;
+  /** ປ່ຽນເດືອນ / ສາຂາ ທີ່ຍັງມີການປ່ຽນບໍ່ບັນທຶກ = ຖາມກ່ອນ */
+  const guard = (go: () => void) => {
+    if (!dirty) return go();
+    Notific.confirm(t('shRosterDiscardConfirm'), () => {
+      setPending(new Map());
+      setPendingExtra(new Map());
+      go();
+    });
+  };
+  const branches = useBranchView(guard);
+  const { data: full, loading, reload } = usePostData<RosterData>('/shift/roster', { ...rosterRange(period), ...branches.body });
   // ເດືອນຂອງຂໍ້ມູນທີ່ໄດ້ມາ (ວັນອາທິດຂອງອາທິດທຳອິດຢູ່ໃນເດືອນສະເໝີ) — ລະຫວ່າງໂຫຼດເດືອນໃໝ່ ຍັງສະແດງເດືອນເກົ່າໄດ້
   const shownPeriod = full?.days[6]?.date.slice(0, 7) ?? period;
   const view = useMemo(() => (full ? monthView(full, shownPeriod) : null), [full, shownPeriod]);
@@ -65,8 +75,6 @@ const RosterPage = () => {
     (!department || r.employee.department?._uuid === department)
     && (!q || `${r.employee.emp_code} ${fullName(r.employee)}`.toLowerCase().includes(q)));
   const today = moment().format('YYYY-MM-DD');
-  const changeCount = new Set([...pending.keys(), ...pendingExtra.keys()]).size;
-  const dirty = changeCount > 0;
   const painting = brush !== null || extraBrush !== null;
   /** ກະເພີ່ມຂອງຕາລາງ (ລວມທີ່ຍັງບໍ່ບັນທຶກ) — ມື້ທີ່ກາຍເປັນມື້ພັກ = ບໍ່ມີ (server ລຶບໃຫ້) */
   const extraOf = (row: Row, i: number) => {
@@ -127,16 +135,6 @@ const RosterPage = () => {
     if (c.status === 'partial') lines.push(t('shWeekPartial'));
     if (c.holidays) lines.push(t('shWeekHolidays').replace('{n}', String(c.holidays)));
     return lines.join('\n');
-  };
-
-  /** ປ່ຽນເດືອນ / ສາຂາ ທີ່ຍັງມີການປ່ຽນບໍ່ບັນທຶກ = ຖາມກ່ອນ */
-  const guard = (go: () => void) => {
-    if (!dirty) return go();
-    Notific.confirm(t('shRosterDiscardConfirm'), () => {
-      setPending(new Map());
-      setPendingExtra(new Map());
-      go();
-    });
   };
 
   const paint = (row: Row, i: number) => {
@@ -249,7 +247,7 @@ const RosterPage = () => {
       <div className="acc-rp-filters">
         <div className="acc-rp-filter-row">
           <MonthStepper future period={period} onChange={(p) => guard(() => setPeriod(p))} />
-          <BranchFilter value={branch} onChange={(b) => guard(() => setBranch(b))} />
+          {branches.filter}
           <DepartmentFilter departments={departments} value={department} onChange={setDepartment} width={220} />
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
           <div className="acc-rp-actions">
@@ -349,7 +347,7 @@ const RosterPage = () => {
                           <span>
                             <b>{fullName(r.employee)}</b>
                             <small className="acc-gl-ref">
-                              {r.employee.emp_code}
+                              {[r.employee.emp_code, branches.nameIn(r.employee.branch_id)].filter(Boolean).join(' · ')}
                               {fixed && <> · <ShiftChip shift={fixed} solid={false} title={t('hrFixedShift')} /></>}
                             </small>
                           </span>

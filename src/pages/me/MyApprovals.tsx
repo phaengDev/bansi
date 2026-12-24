@@ -29,13 +29,13 @@ const stateMeta = (state: ApprovalState) => REQUEST_STATUSES[STATE_STATUS[state]
 
 const when = (date: string | null) => (date ? moment(date).format('DD/MM/YYYY HH:mm') : '—');
 
-/** ຜູ້ຂໍ — ຮູບ, ຊື່, ລະຫັດ · ພະແນກ · ຕຳແໜ່ງ */
+/** ຜູ້ຂໍ — ຮູບ, ຊື່, ລະຫັດ · ພະແນກ · ສາຂາ · ຕຳແໜ່ງ */
 const Requester = ({ item, trailing }: { item: ApprovalItem; trailing?: ReactNode }) => (
   <div className="lv-review-person">
     <HrAvatar url={item.person.profile_url} name={item.person.name} />
     <span>
       <b>{item.person.name || '—'}</b>
-      <small>{[item.person.emp_code, item.person.department, item.person.position].filter(Boolean).join(' · ')}</small>
+      <small>{[item.person.emp_code, item.person.department, item.person.branch, item.person.position].filter(Boolean).join(' · ')}</small>
     </span>
     {trailing}
   </div>
@@ -239,7 +239,7 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
                           <td>
                             <span className="my-apv-who">
                               <HrAvatar url={item.person.profile_url} name={item.person.name} size="sm" />
-                              <span><b>{item.person.name}</b><small className="acc-gl-ref d-block">{item.person.department ?? item.person.emp_code}</small></span>
+                              <span><b>{item.person.name}</b><small className="acc-gl-ref d-block">{[item.person.department, item.person.branch].filter(Boolean).join(' · ') || item.person.emp_code}</small></span>
                             </span>
                           </td>
                           <td>

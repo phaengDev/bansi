@@ -9,6 +9,7 @@ import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
+import { useBranchView } from '../branch/branchKit';
 import { PAID_LEAVE, usePostData, type LeaveBalance } from './attendanceApi';
 import {
   LEAD_WAITING, LEAVE_FROM_HR, LeaveStatusCell, LeaveTypePicker, REQUEST_STATUSES, REQ_APPROVED, REQ_PENDING, isOver, rangeLabel, typeLabel, type LeaveRequest,
@@ -206,7 +207,8 @@ const LeavePage = () => {
   const [reviewing, setReviewing] = useState<{ row: LeaveRequest; mode: ReviewMode } | null>(null);
   const [recording, setRecording] = useState(false);
   const [printing, setPrinting] = useState<LeaveRequest | null>(null);
-  const { data, loading, reload: reloadList } = usePostData<LeaveData>('/leave/fetch', { year, status });
+  const branches = useBranchView();
+  const { data, loading, reload: reloadList } = usePostData<LeaveData>('/leave/fetch', { year, status, ...branches.body });
   // ລາຍການປ່ຽນ (ອະນຸມັດ / ປະຕິເສດ / ຈ່າຍ) = ຕົວເລກລໍຖ້າຢູ່ເມນູຊ້າຍ ແລະ ໄອຄອນ desktop ອັບເດດນຳ
   const reload = () => {
     reloadList();
@@ -263,6 +265,7 @@ const LeavePage = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
           </div>
@@ -297,7 +300,7 @@ const LeavePage = () => {
                               <span>
                                 <b>{fullName(r.employee) || '—'}</b>
                                 <small className="acc-gl-ref">
-                                  {r.employee?.emp_code}{r.employee?.department ? ` · ${r.employee.department.depart_name}` : ''}
+                                  {branches.lineOf(r.employee)}
                                 </small>
                               </span>
                             </span>

@@ -67,6 +67,9 @@ export type EmployeeOption = {
   phone?: string | null;
   profile_url?: string | null;
   department?: { _uuid: number; depart_name: string } | null;
+  /** ສາຂາຂອງຄົນ — ບໍລິສັດບໍ່ໃຊ້ສາຂາ ຫຼື ບັນຊີເຫັນສາຂາດຽວ = null */
+  branch_id?: number | null;
+  branch?: { _uuid: number; name: string } | null;
   user_id: number | null;
   /** ສະກຸນເງິນເດືອນຂອງຄົນ — ບໍ່ມີສິດເງິນເດືອນ = api ບໍ່ສົ່ງ */
   pay_currency?: PayCurrency;

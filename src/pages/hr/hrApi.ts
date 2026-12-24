@@ -17,8 +17,9 @@ export const DENY = 2;
 
 /** ປະເພດຜູ້ໃຊ້ (tbl_users.type_user) — ກົງກັບ USER_TYPE ຂອງ backend: ກຳນົດວ່າໃຜຈັດການຫຍັງໄດ້ ບໍ່ກ່ຽວກັບເມນູທີ່ຕິກ */
 export const USER_TYPE = { admin: 1, head: 2, general: 3 } as const;
-export const USER_TYPES = [
-  { value: USER_TYPE.admin, label: 'hrTypeAdmin', hint: 'hrTypeAdminHint', icon: 'fa-crown' },
+/** plainHint = ຄຳອະທິບາຍຂອງບໍລິສັດທີ່ບໍ່ເປີດໃຊ້ສາຂາ */
+export const USER_TYPES: { value: number; label: string; hint: string; plainHint?: string; icon: string }[] = [
+  { value: USER_TYPE.admin, label: 'hrTypeAdmin', hint: 'hrTypeAdminHint', plainHint: 'hrTypeAdminPlainHint', icon: 'fa-crown' },
   { value: USER_TYPE.head, label: 'hrTypeHead', hint: 'hrTypeHeadHint', icon: 'fa-user-tie' },
   { value: USER_TYPE.general, label: 'hrTypeGeneral', hint: 'hrTypeGeneralHint', icon: 'fa-user' },
 ];
@@ -71,6 +72,8 @@ export type EmployeeRef = {
   profile_url?: string | null;
   /** depart_code ມາກັບ /employee/fetch — WAIT = ລໍຈັດພະແນກ (employeeMissing) */
   department?: { _uuid: number; depart_name: string; depart_code?: string } | null;
+  /** ສາຂາ (null = ສຳນັກງານໃຫຍ່) */
+  branch_id?: number | null;
 };
 
 export type User = {
@@ -212,6 +215,8 @@ export const useHrOptions = () => {
 };
 
 export type Employee = EmployeeRef & {
+  /** ສະເພາະ /employee/me (ຂອງຂ້ອຍ) — null = ບໍລິສັດບໍ່ໃຊ້ສາຂາ */
+  branch?: { _uuid: number; name: string } | null;
   gender: number;
   birthday: string | null;
   email: string | null;

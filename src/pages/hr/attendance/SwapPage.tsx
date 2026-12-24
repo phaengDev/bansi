@@ -9,8 +9,10 @@ import { refreshHrPending } from '../hrPending';
 import { useT } from '../../../context/LanguageContext';
 import { fullName } from '../hrApi';
 import { HrAvatar } from '../hrKit';
+import { useBranchView, type BranchView } from '../branch/branchKit';
 import { dayLabel, usePostData } from './attendanceApi';
 import { ChainStatusCell, REQ_PENDING, type ChainPerson, type ShiftSwapRequest, type SwapShift } from './requestKit';
+import { useHrFeatures } from '../../account/accountSettings';
 import { ShiftChip, shiftTimeText } from './shiftKit';
 import { SearchBox, SettingModal, YearStepper } from '../../account/setting/settingKit';
 
@@ -33,7 +35,7 @@ const ShiftText = ({ shift }: { shift: SwapShift | null }) => {
 };
 
 /** ຄົນ + ກະເດີມ → ກະໃໝ່ (ຫຼັງອະນຸມັດ) */
-const SwapSide = ({ person, from, to, tag }: { person: ChainPerson | null; from: SwapShift | null; to: SwapShift | null; tag: string }) => {
+const SwapSide = ({ person, from, to, tag, lineOf }: { person: ChainPerson | null; from: SwapShift | null; to: SwapShift | null; tag: string; lineOf: BranchView['lineOf'] }) => {
   const t = useT();
   return (
     <div className="swp-side">
@@ -41,7 +43,7 @@ const SwapSide = ({ person, from, to, tag }: { person: ChainPerson | null; from:
         <HrAvatar url={person?.profile_url} name={person?.first_name} />
         <span>
           <b>{fullName(person) || '—'}</b>
-          <small className="acc-gl-ref">{t(tag)} · {person?.emp_code}{person?.department ? ` · ${person.department.depart_name}` : ''}</small>
+          <small className="acc-gl-ref">{t(tag)} · {lineOf(person)}</small>
         </span>
       </span>
       <span className="swp-move">
@@ -54,9 +56,10 @@ const SwapSide = ({ person, from, to, tag }: { person: ChainPerson | null; from:
 };
 
 /** ອະນຸມັດ (ຕາຕະລາງກະຂອງທັງສອງປ່ຽນ) ຫຼື ປະຕິເສດ + ໝາຍເຫດ */
-const ReviewModal = ({ row, mode, onClose, onSaved }: {
+const ReviewModal = ({ row, mode, lineOf, onClose, onSaved }: {
   row: ShiftSwapRequest;
   mode: 'approve' | 'reject';
+  lineOf: BranchView['lineOf'];
   onClose: () => void;
   onSaved: () => void;
 }) => {
@@ -99,8 +102,8 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: {
           </span>
         </div>
         <div className="swp-pair">
-          <SwapSide person={row.employee} from={row.my_shift} to={row.partner_shift} tag="swpRequester" />
-          <SwapSide person={row.partner} from={row.partner_shift} to={row.my_shift} tag="swpPartner" />
+          <SwapSide person={row.employee} from={row.my_shift} to={row.partner_shift} tag="swpRequester" lineOf={lineOf} />
+          <SwapSide person={row.partner} from={row.partner_shift} to={row.my_shift} tag="swpPartner" lineOf={lineOf} />
         </div>
         <div className="lv-review-reason">
           <small><i className="fa-solid fa-quote-left" /> {t('leaveReason')}</small>
@@ -121,11 +124,13 @@ const ReviewModal = ({ row, mode, onClose, onSaved }: {
  */
 const SwapPage = () => {
   const t = useT();
+  const branchesOn = useHrFeatures().branches;
   const [year, setYear] = useState(moment().year());
   const [status, setStatus] = useState(REQ_PENDING);
   const [keyword, setKeyword] = useState('');
   const [reviewing, setReviewing] = useState<{ row: ShiftSwapRequest; mode: 'approve' | 'reject' } | null>(null);
-  const { data, loading, reload: reloadList } = usePostData<SwapData>('/swap/fetch', { year, status });
+  const branches = useBranchView();
+  const { data, loading, reload: reloadList } = usePostData<SwapData>('/swap/fetch', { year, status, ...branches.body });
   const reload = () => {
     reloadList();
     refreshHrPending();
@@ -156,7 +161,7 @@ const SwapPage = () => {
           </div>
         </div>
       </div>
-      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('swpNote')}</p>
+      <p className="acc-bg-note"><i className="fa-solid fa-circle-info" /> {t('swpNote')}{branchesOn && ` ${t('swpNoteBranch')}`}</p>
 
       {!data ? (
         <div className="text-center py-5">
@@ -173,6 +178,7 @@ const SwapPage = () => {
               ))}
             </div>
             <div className="att-toolbar-tools">
+              {branches.filter}
               <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
             </div>
           </div>
@@ -200,8 +206,8 @@ const SwapPage = () => {
                           <small className="acc-gl-ref d-block">{t('leaveRequestedAt')} {moment(r.createdAt).format('DD/MM/YYYY HH:mm')}</small>
                         </td>
                         <td>
-                          <SwapSide person={r.employee} from={r.my_shift} to={r.partner_shift} tag="swpRequester" />
-                          <SwapSide person={r.partner} from={r.partner_shift} to={r.my_shift} tag="swpPartner" />
+                          <SwapSide person={r.employee} from={r.my_shift} to={r.partner_shift} tag="swpRequester" lineOf={branches.lineOf} />
+                          <SwapSide person={r.partner} from={r.partner_shift} to={r.my_shift} tag="swpPartner" lineOf={branches.lineOf} />
                         </td>
                         <td className="att-note">{r.reason}</td>
                         <td><ChainStatusCell row={r} /></td>
@@ -227,7 +233,7 @@ const SwapPage = () => {
         </div>
       )}
 
-      {reviewing && <ReviewModal row={reviewing.row} mode={reviewing.mode} onClose={() => setReviewing(null)} onSaved={reload} />}
+      {reviewing && <ReviewModal row={reviewing.row} mode={reviewing.mode} lineOf={branches.lineOf} onClose={() => setReviewing(null)} onSaved={reload} />}
     </div>
   );
 };

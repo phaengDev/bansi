@@ -9,6 +9,7 @@ import { useDepartments } from '../../../utils/selectOption';
 import { DepartmentFilter, SettingToolbar } from '../../account/setting/settingKit';
 import { HrAvatar } from '../hrKit';
 import { fullName } from '../hrApi';
+import { useBranchView } from '../branch/branchKit';
 import { payMoney, totalByCurrency, usePayCurrency, type PayCurrencyInfo } from './payrollApi';
 import { CurrencyChip, sameCurrency } from './payCurrencyKit';
 import {
@@ -18,7 +19,7 @@ import {
 
 /** currency / currency_change = ສະກຸນເງິນເດືອນຂອງຄົນ (ຍອດເປັນສະກຸນນີ້) */
 type OverviewRow = PayCurrencyInfo & {
-  _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; department_id: number;
+  _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null; department_id: number; branch_id: number | null;
   position: { _uuid: number; position_name: string } | null;
   amounts: Record<string, WelfareNow>;
 };
@@ -56,6 +57,7 @@ const WelfarePage = () => {
   const [data, setData] = useState<{ items: WelfareItem[]; data: OverviewRow[] } | null>(null);
   const [keyword, setKeyword] = useState('');
   const [department, setDepartment] = useState<number | null>(null);
+  const branches = useBranchView();
   const [only, setOnly] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: OverviewRow; items: WelfareItem[]; current: ReturnType<typeof cellOf> } | null>(null);
 
@@ -71,9 +73,9 @@ const WelfarePage = () => {
 
   const columns = useMemo(() => welfareColumns(data?.items ?? []), [data]);
   const q = keyword.trim().toLowerCase();
-  // ພະແນກ + ຄົ້ນຫາ (ກ່ອນກັ່ນຕາມລາຍການ — ຕົວເລກໃນປ້າຍລາຍການນັບຈາກຊຸດນີ້)
-  const found = useMemo(() => (data?.data ?? []).filter((r) => (!department || r.department_id === department)
-    && (!q || `${r.emp_code} ${fullName(r)} ${r.position?.position_name ?? ''}`.toLowerCase().includes(q))), [data, department, q]);
+  // ພະແນກ + ສາຂາ + ຄົ້ນຫາ (ກ່ອນກັ່ນຕາມລາຍການ — ຕົວເລກໃນປ້າຍລາຍການນັບຈາກຊຸດນີ້)
+  const found = (data?.data ?? []).filter((r) => (!department || r.department_id === department) && branches.keep(r.branch_id)
+    && (!q || `${r.emp_code} ${fullName(r)} ${r.position?.position_name ?? ''}`.toLowerCase().includes(q)));
   const onlyColumn = columns.find((c) => c.key === only) ?? null;
   const shown = onlyColumn ? found.filter((r) => cellOf(r, onlyColumn)) : found;
 
@@ -95,6 +97,7 @@ const WelfarePage = () => {
         onKeyword={setKeyword}
         placeholder={t('search')}
       >
+        {branches.filter}
         <DepartmentFilter departments={departments} value={department} onChange={setDepartment} />
       </SettingToolbar>
       {!columns.length ? (
@@ -134,7 +137,7 @@ const WelfarePage = () => {
                       <HrAvatar url={r.profile_url} name={r.first_name} size="sm" />
                       <span>
                         <b>{fullName(r)}{r.currency && !sameCurrency(r.currency, company) && <> <CurrencyChip currency={r.currency} /></>}</b>
-                        <small>{r.emp_code}{r.position ? ` · ${r.position.position_name}` : ''}</small>
+                        <small>{[r.emp_code, r.position?.position_name, branches.nameIn(r.branch_id)].filter(Boolean).join(' · ')}</small>
                       </span>
                     </span>
                     <div className="wf-tags">

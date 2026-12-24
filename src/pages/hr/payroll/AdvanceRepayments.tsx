@@ -8,6 +8,7 @@ import { ListState, SearchBox } from '../../account/setting/settingKit';
 import { useHrPays } from '../../account/accountMenus';
 import { accountText, payAmount, totalByCurrency, usePayCurrency } from './payrollApi';
 import { BY_CASH, REPAY_PENDING, type RepaymentRow } from './advanceApi';
+import { useBranchView } from '../branch/branchKit';
 import AdvanceDetail from './AdvanceDetail';
 
 type Filter = 'all' | 'payroll' | 'cash' | 'waiting';
@@ -33,12 +34,13 @@ const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; ha
   const [filter, setFilter] = useState<Filter>('all');
   const [keyword, setKeyword] = useState('');
   const [openId, setOpenId] = useState<number | null>(null);
+  const branches = useBranchView();
 
   // ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ: HR ຮັບເງິນເອງ ບໍ່ມີຂັ້ນ "ລໍຖ້າບັນຊີ" (ເຫຼືອແຕ່ຂອງເກົ່າ ຖ້າເຄີຍມີ)
   const hrPays = useHrPays();
   const waitingText = t(hrPays ? 'advRepayWaitingHr' : 'advRepayWaiting');
 
-  const rows = data?.data ?? [];
+  const rows = (data?.data ?? []).filter((r) => branches.keep(r.employee?.branch_id));
   const filters = FILTERS.filter((f) => f.key !== 'waiting' || !hrPays || rows.some(isWaiting));
   const q = keyword.trim().toLowerCase();
   const found = rows.filter((r) => !q || `${r.number ?? ''} ${r.employee?.emp_code ?? ''} ${fullName(r.employee)} ${r.note ?? ''}`.toLowerCase().includes(q));
@@ -56,6 +58,7 @@ const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; ha
           ))}
         </div>
         <div className="att-toolbar-tools">
+          {branches.filter}
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
         </div>
       </div>
@@ -81,7 +84,7 @@ const AdvanceRepayments = ({ year, handlesMoney, onChanged }: { year: number; ha
                     <td>
                       <span className="hr-person">
                         <HrAvatar url={r.employee?.profile_url} name={r.employee?.first_name} />
-                        <span><b>{fullName(r.employee) || '—'}</b><small className="acc-gl-ref">{r.employee?.emp_code}</small></span>
+                        <span><b>{fullName(r.employee) || '—'}</b><small className="acc-gl-ref">{branches.lineOf(r.employee)}</small></span>
                       </span>
                     </td>
                     <td>

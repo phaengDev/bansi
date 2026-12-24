@@ -1068,140 +1068,76 @@
   .hr-map-search-btn { width: 100%; justify-content: center; }
 }
 
-// ---- ຜູ້ໃຊ້ລະບົບ (UserPage) — ບັດຜູ້ໃຊ້: ແຖບສີຕາມປະເພດ + ຮູບໃຫຍ່, ຂໍ້ມູນເຂົ້າລະບົບ, ສິດ 3 ຊ່ອງ, ປຸ່ມຄຳສັ່ງ ----
+// ---- ຜູ້ໃຊ້ລະບົບ (UserPage) — ຜູ້ໃຊ້ 1 ຄົນ = 1 ແຖວຍາວເຕັມໜ້າ; ຖັນກວ້າງເທົ່າກັນທຸກແຖວ ຈຶ່ງກົງກັນລົງມາ ----
 .hr-users {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  container: hr-users / inline-size;
 }
 
 .hr-user {
   --user-tone: #1d7fc4;
   --user-soft: #e6f2fb;
-  --user-cover: linear-gradient(120deg, #cfe6fa 0%, #e8f3fd 55%, #f6fbff 100%);
 
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  overflow: hidden;
+  display: grid;
+  grid-template-areas: 'id info perms access state actions';
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 240px minmax(0, 1.4fr) 96px 244px;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 12px 16px;
   background: #fff;
   border: 1px solid #e3eaf0;
-  border-radius: 18px;
-  box-shadow: 0 4px 16px rgba(27, 62, 94, 0.06);
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
+  border-left: 4px solid var(--user-tone);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(27, 62, 94, 0.05);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 
-  &:hover { box-shadow: 0 12px 28px rgba(27, 62, 94, 0.12); transform: translateY(-2px); }
+  &:hover { background: #fbfdff; box-shadow: 0 6px 18px rgba(27, 62, 94, 0.1); }
 
-  // ສີຕາມລະດັບ: 1 ສູງສຸດ = ມ່ວງ, 2 ທຳມະດາ = ຟ້າ (ຄ່າເລີ່ມຕົ້ນຂ້າງເທິງ), 3 ທົ່ວໄປ = ຂຽວ
-  &.is-level-1 {
-    --user-tone: #604bd8;
-    --user-soft: #efeaff;
-    --user-cover: linear-gradient(120deg, #ddd3ff 0%, #efeaff 55%, #faf8ff 100%);
-  }
-
-  &.is-level-3 {
-    --user-tone: #0b7a5e;
-    --user-soft: #e3f5ef;
-    --user-cover: linear-gradient(120deg, #cdeee2 0%, #e7f7f1 55%, #f6fcf9 100%);
-  }
+  // ສີຕາມປະເພດ: 1 ຜູ້ດູແລລະບົບ = ມ່ວງ, 2 ຫົວໜ້າສາຂາ = ຟ້າ (ຄ່າເລີ່ມຕົ້ນຂ້າງເທິງ), 3 ຜູ້ໃຊ້ທົ່ວໄປ = ຂຽວ
+  &.is-level-1 { --user-tone: #604bd8; --user-soft: #efeaff; }
+  &.is-level-3 { --user-tone: #0b7a5e; --user-soft: #e3f5ef; }
 
   // ບັນຊີທີ່ປິດໃຊ້ງານ — ສີຈາງລົງ
   &.is-off {
-    .hr-user-cover { filter: grayscale(1); opacity: 0.7; }
-    .hr-user-photo,
-    .hr-user-name b { opacity: 0.6; }
+    background: #fafbfc;
+    border-left-color: #c3ccd4;
+
+    .hr-user-id,
+    .hr-user-info,
+    .hr-user-perms,
+    .hr-user-access { filter: grayscale(0.8); opacity: 0.6; }
   }
-}
-
-.hr-user-cover {
-  position: relative;
-  height: 66px;
-  overflow: hidden;
-  background: var(--user-cover);
-
-  // ວົງມົນຕົກແຕ່ງ
-  &::before,
-  &::after {
-    position: absolute;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.4);
-    content: '';
-  }
-
-  &::before { top: -48px; right: -26px; width: 140px; height: 140px; }
-  &::after { top: 18px; right: 96px; width: 46px; height: 46px; background: rgba(255, 255, 255, 0.28); }
-}
-
-.hr-user-state {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 8px;
-  color: #7b8a97;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 999px;
-  box-shadow: 0 1px 4px rgba(15, 42, 61, 0.08);
-  font-size: 12px;
-  font-weight: 700;
-
-  label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
-  &.is-on { color: #0e7a52; }
-}
-
-.hr-user-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 4px;
-  background: #0e9460;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px rgba(14, 148, 96, 0.18);
 }
 
 .hr-user-id {
-  position: relative;
   display: flex;
-  align-items: flex-start;
+  min-width: 0;
+  grid-area: id;
+  align-items: center;
   gap: 12px;
-  margin-top: -36px;
-  padding: 0 18px;
-}
 
-.hr-user-photo {
-  flex: none;
-  padding: 4px;
-  background: #fff;
-  border-radius: 50%;
-  box-shadow: 0 6px 16px rgba(27, 62, 94, 0.16);
-
-  .hr-avatar { display: grid; }
-  .hr-avatar.is-lg { width: 68px; height: 68px; }
+  .hr-avatar { width: 50px; height: 50px; box-shadow: 0 0 0 3px var(--user-soft); }
 }
 
 .hr-user-name {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
-  // ເລີ່ມໃຕ້ແຖບສີ (ຮູບຊ້ອນຂຶ້ນໄປ 36px) — ຊື່ບໍ່ທັບຂອບແຖບສີ
-  padding-top: 42px;
+  gap: 5px;
 
   > b {
     overflow: hidden;
     color: #14314d;
-    font-size: 17px;
+    font-size: 15.5px;
     font-weight: 800;
     line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  > span { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
   .hr-self { margin-left: 0; }
 }
 
@@ -1216,46 +1152,33 @@
   font-size: 11.5px;
   font-style: normal;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .hr-user-info {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 10px;
-  margin: 14px 18px 0;
-  padding-top: 14px;
-  border-top: 1px solid #eef2f5;
+  grid-area: info;
+  gap: 5px;
+  margin: 0;
 
-  > div { display: flex; min-width: 0; align-items: center; gap: 10px; }
-
-  dt {
-    display: grid;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    place-items: center;
-    margin: 0;
-    color: var(--user-tone);
-    background: var(--user-soft);
-    border-radius: 10px;
-    font-size: 12.5px;
-  }
+  > div { display: flex; min-width: 0; align-items: flex-start; gap: 8px; }
+  dt { flex: none; width: 16px; margin: 0; color: var(--user-tone); font-size: 12px; line-height: 20px; text-align: center; }
 
   dd {
     display: flex;
     min-width: 0;
     flex-direction: column;
     margin: 0;
-    line-height: 1.35;
+    line-height: 20px;
 
-    small { color: #7b8a97; font-size: 11px; font-weight: 600; }
-    b { overflow: hidden; color: #14314d; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+    b { overflow: hidden; color: #14314d; font-size: 13.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     b.is-muted { color: #9aa7b3; font-weight: 600; }
-    span { overflow: hidden; color: #5b6f80; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    small { overflow: hidden; color: #5b6f80; font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   }
 }
 
-// ສິດ — 3 ຊ່ອງເທົ່າກັນ: ອະນຸຍາດ = ຂຽວ ✓, ບໍ່ອະນຸຍາດ = ເທົາ ✕
 // ສິດອະນຸມັດຜ່ານແອັບ — ຍັງບໍ່ຜູກພະນັກງານ = ຈາງ (ຕິກບໍ່ໄດ້)
 .hr-app-perms.is-locked { opacity: 0.55; }
 
@@ -1272,36 +1195,17 @@
   &.is-warn i { color: #c26a04; }
 }
 
-// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນບັດ): ທຸກສາຂາ = ຂຽວ, ສະເພາະສາຂາ = ສົ້ມ ----
+// ---- ຂອບເຂດສາຂາ (ຟອມຜູ້ໃຊ້ + ປ້າຍໃນແຖວ): ທຸກສາຂາ = ຂຽວ, ສະເພາະສາຂາ = ສົ້ມ ----
 .hr-scope-tiles.is-invalid .acs-tiles button { border-color: #e5a3a3; background: #fff7f7; }
 .hr-scope-branches .rs-picker.is-invalid .rs-picker-toggle { border-color: #e5a3a3; background: #fff7f7; }
 .hr-scope-opt i { width: 16px; margin-right: 6px; color: #5b8f7f; text-align: center; }
 .hr-scope-value { color: #14314d; font-weight: 600; }
 
-.hr-scope-off {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 12px 14px;
-  color: #7a5a1e;
-  background: #fff8ea;
-  border: 1px solid #f3e0b8;
-  border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.5;
-
-  > i { color: #c26a04; font-size: 16px; }
-  > span { flex: 1 1 240px; }
-}
-
 .hr-scope-tag {
   display: inline-flex;
   max-width: 100%;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
-  margin-top: 4px;
   padding: 2px 10px;
   color: #a4570a;
   background: #fff3e2;
@@ -1326,23 +1230,6 @@
     button { flex: none; min-width: 0; white-space: normal; }
   }
   .hr-user-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; button { flex: none; white-space: nowrap; } }
-}
-
-.hr-user-app {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 10px 18px 0;
-  padding: 7px 10px;
-  color: #0b7f58;
-  background: #ebf8f2;
-  border-radius: 10px;
-  font-size: 12px;
-
-  i { font-size: 12px; }
-  span { color: #4a7a68; }
-  b { font-weight: 700; }
 }
 
 // ---- ເມນູທີ່ໃຊ້ໄດ້ (ຟອມຜູ້ໃຊ້): ກຸ່ມ ບັນຊີ / ບຸກຄະລາກອນ / ທົ່ວໄປ, ແຕ່ລະເມນູເປັນບັດມີໄອຄອນສີຂອງເມນູ ----
@@ -1448,110 +1335,110 @@
   &[data-disabled='true'] label { cursor: not-allowed; }
 }
 
-// ບັດຜູ້ໃຊ້: ເມນູທີ່ໃຊ້ໄດ້ — ທຸກເມນູ ຫຼື ໄອຄອນສີນ້ອຍ + ຈຳນວນ
-.hr-user-menus {
+// ແຖວຜູ້ໃຊ້: ສິດ — ອະນຸຍາດ = ຂຽວ ✓, ບໍ່ອະນຸຍາດ = ເທົາ ✕
+.hr-user-perms {
   display: flex;
-  align-items: center;
+  grid-area: perms;
   gap: 6px;
-  margin: 10px 18px 0;
-  padding: 6px 10px;
-  color: #3d5163;
-  background: #f4f7fb;
-  border-radius: 10px;
-  font-size: 12px;
 
-  > i { color: #2f8fd0; font-size: 12px; }
-  > span:not(.hr-user-menu-icons) { color: #6b7d8c; }
-  > b { margin-left: auto; font-weight: 700; white-space: nowrap; }
+  > span {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    color: #8b99a6;
+    background: #f4f6f8;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+
+    i { font-size: 10.5px; }
+    &.is-on { color: #0e7a52; background: #e9f7f0; }
+  }
+}
+
+// ແຖວຜູ້ໃຊ້: ເມນູທີ່ໃຊ້ໄດ້ (ທຸກເມນູ ຫຼື ໄອຄອນສີນ້ອຍ + ຈຳນວນ) ແລະ ສິດອະນຸມັດ
+.hr-user-access {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  grid-area: access;
+  gap: 5px;
+}
+
+.hr-user-menus,
+.hr-user-app {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #5b6f80;
+  font-size: 12px;
+  line-height: 20px;
+
+  > i { flex: none; width: 14px; font-size: 12px; text-align: center; }
+  b { color: #2f4354; font-weight: 700; white-space: nowrap; }
+}
+
+.hr-user-menus {
+  > i { color: #2f8fd0; }
   &.is-all > b { color: #0b7f58; }
 
-  .hr-user-menu-icons {
-    display: flex;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 3px;
-  }
-
+  .hr-user-menu-icons { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 3px; }
   .hr-menu-icon { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; box-shadow: none; }
   em { color: #6b7d8c; font-size: 11px; font-style: normal; font-weight: 700; }
 }
 
-.hr-user-perms {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 14px 18px 0;
+.hr-user-app {
+  > i { color: #0b8a6a; }
+  > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
-  > span {
-    position: relative;
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 10px 6px 8px;
-    color: #9aa7b3;
-    text-align: center;
-    background: #f6f8fa;
-    border: 1px solid #eef2f5;
-    border-radius: 12px;
+.hr-user-state {
+  display: flex;
+  grid-area: state;
+  align-items: center;
+  gap: 7px;
+  color: #7b8a97;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 
-    > i { font-size: 14px; }
+  label { display: inline-flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; }
+  &.is-on { color: #0e7a52; }
+}
 
-    small {
-      max-width: 100%;
-      overflow: hidden;
-      font-size: 11.5px;
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    em {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      display: grid;
-      width: 16px;
-      height: 16px;
-      place-items: center;
-      color: #fff;
-      background: #c3ccd4;
-      border-radius: 50%;
-      font-size: 9px;
-      font-style: normal;
-    }
-
-    &.is-on {
-      color: #0e7a52;
-      background: #effaf5;
-      border-color: #cdeedd;
-
-      em { background: #0e9460; }
-    }
-  }
+.hr-user-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  background: #0e9460;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(14, 148, 96, 0.18);
 }
 
 .hr-user-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px 18px 16px;
-  border-top: 1px dashed #e3eaf0;
+  grid-area: actions;
+  gap: 6px;
 
   button {
     display: inline-flex;
-    flex: 1;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 36px;
+    min-width: 34px;
+    height: 34px;
     padding: 0 10px;
     color: #3d5266;
     background: #fff;
     border: 1px solid #d5dee6;
-    border-radius: 10px;
+    border-radius: 9px;
     font-size: 12.5px;
     font-weight: 700;
     white-space: nowrap;
@@ -1562,7 +1449,7 @@
 
     &.is-danger {
       flex: none;
-      width: 36px;
+      width: 34px;
       padding: 0;
       color: #c4343a;
 
@@ -1571,8 +1458,33 @@
   }
 }
 
-@media (max-width: 575.98px) {
-  .hr-users { grid-template-columns: minmax(0, 1fr); }
+// ແຄບລົງ: ປຸ່ມເຫຼືອແຕ່ໄອຄອນ → 2 ຊັ້ນ (ມີບ່ອນໃຫ້ຄຳໃນປຸ່ມອີກຄັ້ງ) → 2 ຊັ້ນ ປຸ່ມໄອຄອນ → ມືຖືລຽງລົງ
+@container hr-users (min-width: 1241px) and (max-width: 1480px) {
+  .hr-user { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 240px minmax(0, 1.4fr) 92px 114px; column-gap: 14px; }
+  .hr-user-actions button span { display: none; }
+}
+
+@container hr-users (max-width: 1240px) {
+  .hr-user {
+    grid-template-areas: 'id info state' 'perms access actions';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 244px;
+  }
+}
+
+@container hr-users (max-width: 900px) {
+  .hr-user { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 114px; }
+  .hr-user-actions button span { display: none; }
+}
+
+@container hr-users (max-width: 620px) {
+  .hr-user {
+    grid-template-areas: 'id state' 'info info' 'perms perms' 'access access' 'actions actions';
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
+  }
+  .hr-user-state { align-self: start; }
+  .hr-user-actions button:not(.is-danger) { flex: 1; }
+  .hr-user-actions button span { display: inline; }
 }
 
 // ---- QR ສະແກນເຂົ້າ-ອອກວຽກ (CompanyScanQr) — ໂປສເຕີ (ອັນດຽວກັບທີ່ດາວໂຫຼດ/ພິມ) + ປຸ່ມ ແລະ ການຕັ້ງຄ່າ ----

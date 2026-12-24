@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { DateRangePicker } from 'rsuite';
 import moment from 'moment';
 import { getApi, putApi } from '../../../utils/configApi';
@@ -9,7 +9,8 @@ import { ListState, SearchBox } from '../../account/setting/settingKit';
 import { personName } from '../appraisal/appraisalApi';
 import { refreshMyInbox } from '../../me/meInbox';
 import type { MyIntent } from '../../me/meApi';
-import { MINUTES_APPROVED, MY_MEETINGS, RSVP_YES, meetingListUrl, meetingUrl, placeText, type Meeting, type MeetingBase, type MeetingList as ListData } from './meetingApi';
+import { HR_MEETINGS, MINUTES_APPROVED, MY_MEETINGS, RSVP_YES, meetingListUrl, meetingUrl, placeText, type Meeting, type MeetingBase, type MeetingList as ListData } from './meetingApi';
+import { useBranchView } from '../branch/branchKit';
 import { DateBlock, MeetingCard } from './meetingKit';
 import MeetingForm from './MeetingForm';
 import MeetingSheet from './MeetingSheet';
@@ -48,6 +49,7 @@ const MeetingList = ({ base, tools, reloadKey = 0, intent, onIntentDone }: {
   const [opening, setOpening] = useState<{ id: number; closing?: boolean } | null>(null);
   const [creating, setCreating] = useState<{ date?: string } | null>(null);
   const [accepting, setAccepting] = useState<number | null>(null);
+  const branches = useBranchView();
 
   const load = async () => {
     const params = range ? { from: moment(range[0]).format('YYYY-MM-DD'), to: moment(range[1]).format('YYYY-MM-DD') } : defaultRange();
@@ -91,18 +93,16 @@ const MeetingList = ({ base, tools, reloadKey = 0, intent, onIntentDone }: {
     }
   };
 
-  const rows = useMemo(() => list?.data ?? [], [list]);
+  /** HR ທຸກສາຂາ: ເລືອກສາຂາ = ປະຊຸມທີ່ມີຄົນຂອງສາຂານັ້ນ */
+  const rows = (list?.data ?? []).filter((m) => branches.branch === null || m.branch_ids?.includes(branches.branch));
   const mine = rows.filter((m) => m.needs.length).length;
   const active: Tab = tab ?? (base === MY_MEETINGS && mine ? 'mine' : 'upcoming');
   const current = TABS.find((x) => x.key === active)!;
   const q = keyword.trim().toLowerCase();
   const shown = rows.filter((m) => current.match(m) && (!q || `${m.title} ${personName(m.chair)} ${placeText(m, t)} ${m.faces.map(personName).join(' ')}`.toLowerCase().includes(q)));
-  const days = useMemo(() => {
-    const map = new Map<string, Meeting[]>();
-    for (const m of shown) map.set(m.meeting_date, [...(map.get(m.meeting_date) ?? []), m]);
-    const entries = [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-    return current.newestFirst ? entries.reverse() : entries;
-  }, [shown, current]);
+  const byDay = new Map<string, Meeting[]>();
+  for (const m of shown) byDay.set(m.meeting_date, [...(byDay.get(m.meeting_date) ?? []), m]);
+  const days = [...byDay.entries()].sort(([a], [b]) => (current.newestFirst ? b.localeCompare(a) : a.localeCompare(b)));
 
   return (
     <div className="acs-page mtg-page">
@@ -115,6 +115,7 @@ const MeetingList = ({ base, tools, reloadKey = 0, intent, onIntentDone }: {
           ))}
         </div>
         <span className="mtg-toolbar-gap" />
+        {base === HR_MEETINGS && branches.filter}
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('mtgSearch')} />
         <DateRangePicker className="mtg-range" format="dd/MM/yyyy" character=" – " value={range} onChange={(v) => setRange(v as [Date, Date] | null)} placeholder={t('mtgRange')} placement="bottomEnd" showOneCalendar />
         {tools}

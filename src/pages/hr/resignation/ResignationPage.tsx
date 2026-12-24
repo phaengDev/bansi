@@ -6,6 +6,7 @@ import { Notific } from '../../../utils/Notification';
 import { canCreate } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { SearchBox } from '../../account/setting/settingKit';
+import { useBranchView } from '../branch/branchKit';
 import { useCanSeeSalary } from '../../account/accountMenus';
 import { refreshHrPending } from '../hrPending';
 import { fullName } from '../hrApi';
@@ -86,8 +87,9 @@ const ResignationPage = () => {
   const actions = useResignActions(reload);
   const [tab, setTab] = useState<Tab>('pending');
   const [keyword, setKeyword] = useState('');
+  const branches = useBranchView();
   const [setting, setSetting] = useState(false);
-  const rows = list?.data ?? [];
+  const rows = (list?.data ?? []).filter((r) => branches.keep(r.employee?.branch_id));
   const q = keyword.trim().toLowerCase();
   const current = TABS.find((x) => x.key === tab)!;
   const shown = rows.filter((r) => current.match(r)
@@ -103,6 +105,7 @@ const ResignationPage = () => {
             </button>
           ))}
         </div>
+        {branches.filter}
         <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
         {canSeeSalary && (
           <button type="button" className="acc-rp-btn" onClick={() => setSetting(true)}>
@@ -125,7 +128,7 @@ const ResignationPage = () => {
       ) : (
         <div className={`mv-list${loading ? ' is-refreshing' : ''}`}>
           {shown.map((r) => (
-            <ResignCard key={r._uuid} item={r} canApprove={list.can_approve} myEmployeeId={list.my_employee_id}
+            <ResignCard key={r._uuid} item={r} canApprove={list.can_approve} myEmployeeId={list.my_employee_id} lineOf={branches.lineOf}
               onDecide={actions.decide} onEdit={(x) => actions.setEditing(x)} onCancel={actions.cancel}
             />
           ))}

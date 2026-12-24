@@ -11,6 +11,7 @@ import { useCanSeeSalary, useMyBranches } from '../account/accountMenus';
 import { DepartmentFilter, ListState, SettingToolbar } from '../account/setting/settingKit';
 import { GENDERS, RESIGNED, WORKING, fullName, useHrList, type Employee } from './hrApi';
 import { HrAvatar, WorkStatusPill } from './hrKit';
+import { useBranchView } from './branch/branchKit';
 import { payAmount, usePayCurrency } from './payroll/payrollApi';
 import { CurrencyChip, sameCurrency } from './payroll/payCurrencyKit';
 import EmployeeForm from './EmployeeForm';
@@ -30,7 +31,7 @@ const EXPIRY_LABEL: Record<ExpiringItem['kind'], string> = {
 const showDate = (value: string | null) => (value ? moment(value, 'YYYY-MM-DD').format('DD/MM/YYYY') : '—');
 
 /**
- * ພະນັກງານ — ລາຍການ (ກັ່ນຕາມພະແນກ / ສະຖານະ / ຄຳຄົ້ນ), ເພີ່ມ/ແກ້ໄຂ, ລາຍລະອຽດ + ເອກະສານ, Excel.
+ * ພະນັກງານ — ລາຍການ (ກັ່ນຕາມສາຂາ / ພະແນກ / ສະຖານະ / ຄຳຄົ້ນ), ເພີ່ມ/ແກ້ໄຂ, ລາຍລະອຽດ + ເອກະສານ, Excel.
  * ເພີ່ມໄດ້ 2 ທາງ: ຟອມທີລະຄົນ ຫຼື ນຳເຂົ້າຈາກ Excel (ຫຼາຍພັນຄົນ); ຕິກເລືອກຫຼາຍຄົນ → ຕັ້ງພະແນກ / ຕຳແໜ່ງ / ກະ… ພ້ອມກັນ.
  * ລຶບໄດ້ສະເພາະຄົນທີ່ບໍ່ມີບັນຊີຜູ້ໃຊ້ (ຄົນທີ່ອອກແລ້ວ ໃຫ້ຕັ້ງເປັນລາອອກແທນການລຶບ)
  */
@@ -73,6 +74,7 @@ const EmployeePage = () => {
   const [status, setStatus] = useState<StatusFilter>('working');
   useRequestedEmployeesTab(setStatus);
   const [department, setDepartment] = useState<number | null>(null);
+  const branches = useBranchView();
   const [editing, setEditing] = useState<Employee | null | undefined>(undefined);
   const [viewing, setViewing] = useState<Employee | null>(null);
   const [importing, setImporting] = useState(false);
@@ -86,8 +88,11 @@ const EmployeePage = () => {
   const departments = [...new Map(rows.filter((r) => r.department).map((r) => [r.department_id, r.department!])).values()]
     .sort((a, b) => a.depart_name.localeCompare(b.depart_name));
   const q = keyword.trim().toLowerCase();
-  // "ສະເພາະທີ່ເລືອກ" ແທນຕົວກັ່ນສະຖານະ / ພະແນກ (ຄຳຄົ້ນຍັງໃຊ້ໄດ້)
-  const shown = rows.filter((r) =>
+  /** ຄົນຂອງສາຂາທີ່ເລືອກ — ຕົວເລກເທິງ ແລະ ແຖບ ນັບຈາກຊຸດນີ້ */
+  const inBranch = rows.filter((r) => branches.keep(r.branch_id));
+  const incomplete = inBranch.filter((r) => missingOf.has(r._uuid)).length;
+  // "ສະເພາະທີ່ເລືອກ" ແທນຕົວກັ່ນສະຖານະ / ພະແນກ / ສາຂາ (ຄຳຄົ້ນຍັງໃຊ້ໄດ້)
+  const shown = (onlySelected ? rows : inBranch).filter((r) =>
     (onlySelected
       ? selected.has(r._uuid)
       : (status === 'all' || (status === 'expiring' ? expiryOf.has(r._uuid)
@@ -95,7 +100,7 @@ const EmployeePage = () => {
         : status === 'working' ? Number(r.work_status) === WORKING : Number(r.work_status) === RESIGNED))
         && (!department || r.department_id === department))
     && (!q || `${r.emp_code} ${fullName(r)} ${r.phone ?? ''} ${r.email ?? ''} ${r.position?.position_name ?? ''} ${r.bank_account_no ?? ''}`.toLowerCase().includes(q)));
-  const working = rows.filter((r) => Number(r.work_status) === WORKING).length;
+  const working = inBranch.filter((r) => Number(r.work_status) === WORKING).length;
   const selectedRows = rows.filter((r) => selected.has(r._uuid));
   const shownPicked = shown.filter((r) => selected.has(r._uuid)).length;
   const toggleOne = (id: number) => setSelected((prev) => {
@@ -135,6 +140,7 @@ const EmployeePage = () => {
       [t('hrBirthday')]: showDate(r.birthday),
       [t('hrPhone')]: r.phone ?? '',
       [t('hrEmail')]: r.email ?? '',
+      ...branches.column(r.branch_id),
       [t('hrDepartment')]: r.department?.depart_name ?? '',
       [t('hrPosition')]: r.position?.position_name ?? '',
       [t('hrStartDate')]: showDate(r.start_date),
@@ -152,10 +158,10 @@ const EmployeePage = () => {
 
   const statuses: { key: StatusFilter; label: string; count: number }[] = [
     { key: 'working', label: 'hrWorking', count: working },
-    { key: 'resigned', label: 'hrResigned', count: rows.length - working },
-    { key: 'all', label: 'all', count: rows.length },
-    ...(missingOf.size || status === 'incomplete' ? [{ key: 'incomplete' as StatusFilter, label: 'hrIncomplete', count: missingOf.size }] : []),
-    ...(expiryOf.size || status === 'expiring' ? [{ key: 'expiring' as StatusFilter, label: 'hrExpiring', count: expiryOf.size }] : []),
+    { key: 'resigned', label: 'hrResigned', count: inBranch.length - working },
+    { key: 'all', label: 'all', count: inBranch.length },
+    ...(missingOf.size || status === 'incomplete' ? [{ key: 'incomplete' as StatusFilter, label: 'hrIncomplete', count: incomplete }] : []),
+    ...(expiryOf.size || status === 'expiring' ? [{ key: 'expiring' as StatusFilter, label: 'hrExpiring', count: inBranch.filter((r) => expiryOf.has(r._uuid)).length }] : []),
   ];
   /** "ອີກ 5 ມື້" / "ມື້ນີ້" / "ໝົດແລ້ວ 3 ມື້" */
   const daysText = (days: number) => (days < 0 ? t('expOverdue').replace('{n}', String(-days)) : days === 0 ? t('expToday') : t('expIn').replace('{n}', String(days)));
@@ -164,7 +170,7 @@ const EmployeePage = () => {
     <div className="acs-page">
       <SettingToolbar
         stats={[
-          { label: t('hrEmployees'), value: rows.length },
+          { label: t('hrEmployees'), value: inBranch.length },
           { label: t('hrWorking'), value: working, tone: 'green' },
         ]}
         keyword={keyword}
@@ -180,6 +186,7 @@ const EmployeePage = () => {
             </button>
           ))}
         </div>
+        {branches.filter}
         <DepartmentFilter departments={departments} value={department} onChange={setDepartment} />
         <button type="button" className="acc-rp-btn" onClick={exportRows} disabled={!shown.length}>
           <i className="fa-solid fa-file-excel" /> Excel
@@ -261,7 +268,7 @@ const EmployeePage = () => {
                     </td>
                     <td>
                       {r.department?.depart_name ?? '—'}
-                      <small className="acc-gl-ref">{r.position?.position_name ?? ''}</small>
+                      <small className="acc-gl-ref">{[r.position?.position_name, branches.nameIn(r.branch_id)].filter(Boolean).join(' · ')}</small>
                     </td>
                     <td>{r.phone || '—'}</td>
                     <td>{showDate(r.start_date)}</td>

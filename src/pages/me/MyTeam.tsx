@@ -6,6 +6,7 @@ import { useGetData } from '../hr/attendance/attendanceApi';
 import { HrAvatar } from '../hr/hrKit';
 import { buildOrgTree, personName, reportLineOf, useOrgData, type OrgNode } from '../hr/org/orgModel';
 import { DepartmentFilter, SearchBox } from '../account/setting/settingKit';
+import { usePeopleBranches } from '../hr/branch/branchKit';
 import type { Colleague, ColleagueData } from './meApi';
 
 const nameOf = (c: Pick<Colleague, 'first_name' | 'last_name'>) => [c.first_name, c.last_name].filter(Boolean).join(' ');
@@ -44,12 +45,12 @@ const Phone = ({ phone }: { phone: string | null }) => {
 };
 
 /** ຄົນໃນສາຍງານ (ຫົວໜ້າ / ລູກທີມ) — ຮູບ, ຊື່, ຕຳແໜ່ງ + ເບີໂທ ແລະ ປ້າຍມື້ນີ້ຈາກລາຍຊື່ເພື່ອນຮ່ວມງານ */
-const LinePerson = ({ node, info }: { node: OrgNode; info?: Colleague }) => (
+const LinePerson = ({ node, info, branch }: { node: OrgNode; info?: Colleague; /** ຊື່ສາຂາ (ມີຫຼາຍແຫ່ງ) */ branch: string | null }) => (
   <li className="my-line-person">
     <HrAvatar url={node.person.profile_url} name={node.person.first_name} />
     <span>
       <b>{personName(node.person)}</b>
-      <small>{node.position?.position_name ?? node.person.emp_code}{node.department ? ` · ${node.department.depart_name}` : ''}</small>
+      <small>{[node.position?.position_name ?? node.person.emp_code, node.department?.depart_name, branch].filter(Boolean).join(' · ')}</small>
       <DayTags person={info} />
     </span>
     {info && <Phone phone={info.phone} />}
@@ -57,7 +58,7 @@ const LinePerson = ({ node, info }: { node: OrgNode; info?: Colleague }) => (
 );
 
 /**
- * ທີມງານ — ສາຍງານຂອງຂ້ອຍ (ຫົວໜ້າ ແລະ ລູກທີມ ຈາກໂຄງຮ່າງ), ມື້ນີ້ໃຜລາພັກ / ວັນເກີດ ແລະ ລາຍຊື່ເພື່ອນຮ່ວມງານທຸກພະແນກ
+ * ທີມງານ — ສາຍງານຂອງຂ້ອຍ (ຫົວໜ້າ ແລະ ລູກທີມ ຈາກໂຄງຮ່າງ), ມື້ນີ້ໃຜລາພັກ / ວັນເກີດ ແລະ ລາຍຊື່ເພື່ອນຮ່ວມງານທຸກພະແນກ (ມີຫຼາຍສາຂາ = ກັ່ນຕາມສາຂາໄດ້)
  * (ສະເພາະຂໍ້ມູນຕິດຕໍ່ວຽກ: ຊື່, ຮູບ, ເບີໂທ, ພະແນກ, ຕຳແໜ່ງ — ຄືແຖບ "ທີມງານ" ໃນ app)
  */
 const MyTeam = () => {
@@ -70,13 +71,14 @@ const MyTeam = () => {
   const tree = useMemo(() => buildOrgTree(org.data), [org.data]);
   const line = reportLineOf(tree, org.data.me_id);
   const byId = useMemo(() => new Map((data?.data ?? []).map((c) => [c._uuid, c])), [data]);
-  const people = data?.data ?? [];
+  const people = useMemo(() => data?.data ?? [], [data]);
+  const branches = usePeopleBranches(people);
 
   const departments = useMemo(() => [...new Map(people.filter((c) => c.department).map((c) => [c.department!._uuid, c.department!])).values()], [people]);
 
   const query = keyword.trim().toLowerCase();
   const shown = people.filter((c) =>
-    (!dept || c.department?._uuid === dept)
+    (!dept || c.department?._uuid === dept) && branches.keep(c)
     && (!query || `${nameOf(c)} ${c.emp_code} ${c.phone ?? ''} ${c.position?.position_name ?? ''} ${c.department?.depart_name ?? ''}`.toLowerCase().includes(query)));
   // ລຽງມາແລ້ວຕາມພະແນກ → ຈັດກຸ່ມຕາມລຳດັບທີ່ມາ
   const groups = shown.reduce<{ key: string; name: string; rows: Colleague[] }[]>((list, c) => {
@@ -100,6 +102,7 @@ const MyTeam = () => {
       <div className="acc-rp-filters">
         <div className="acc-rp-filter-row">
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('myTeamSearch')} grow />
+          {branches.filter}
           <DepartmentFilter departments={departments} value={dept} onChange={setDept} />
           <div className="acc-rp-actions">
             <button type="button" className="acc-rp-btn" onClick={refresh} disabled={loading || org.loading} aria-label={t('reload')}><i className="fa-solid fa-rotate-right" /></button>
@@ -119,10 +122,10 @@ const MyTeam = () => {
               ) : (
                 <div className="my-line">
                   <small>{t('myBoss')}</small>
-                  {line.boss ? <ul><LinePerson node={line.boss} info={byId.get(line.boss.person._uuid)} /></ul> : <p className="my-empty">{t(line.isTop ? 'myTopOfOrg' : 'myNoBoss')}</p>}
+                  {line.boss ? <ul><LinePerson node={line.boss} branch={branches.nameOf(line.boss.person)} info={byId.get(line.boss.person._uuid)} /></ul> : <p className="my-empty">{t(line.isTop ? 'myTopOfOrg' : 'myNoBoss')}</p>}
                   <small>{t('myTeamMembers')} <em>{line.team.length}</em></small>
                   {line.team.length ? (
-                    <ul>{line.team.map((n) => <LinePerson key={n.person._uuid} node={n} info={byId.get(n.person._uuid)} />)}</ul>
+                    <ul>{line.team.map((n) => <LinePerson key={n.person._uuid} node={n} branch={branches.nameOf(n.person)} info={byId.get(n.person._uuid)} />)}</ul>
                   ) : <p className="my-empty">{t('myNoTeamMembers')}</p>}
                 </div>
               )}
@@ -142,7 +145,7 @@ const MyTeam = () => {
                   {[...birthdays, ...onLeave.filter((c) => !c.birthday_today)].map((c) => (
                     <li key={c._uuid}>
                       <HrAvatar url={c.profile_url} name={c.first_name} size="sm" />
-                      <span><b>{nameOf(c)}</b><small>{c.department?.depart_name ?? ''}</small></span>
+                      <span><b>{nameOf(c)}</b><small>{[c.department?.depart_name, branches.nameOf(c)].filter(Boolean).join(' · ')}</small></span>
                       <DayTags person={c} />
                     </li>
                   ))}
@@ -162,7 +165,7 @@ const MyTeam = () => {
                     <HrAvatar url={c.profile_url} name={c.first_name} size="lg" />
                     <span className="my-person-info">
                       <b>{nameOf(c)}</b>
-                      <small>{c.position?.position_name ?? '—'} · {c.emp_code}</small>
+                      <small>{[c.position?.position_name ?? '—', c.emp_code, branches.nameOf(c)].filter(Boolean).join(' · ')}</small>
                       <DayTags person={c} />
                     </span>
                     <Phone phone={c.phone} />

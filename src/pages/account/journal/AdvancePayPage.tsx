@@ -9,6 +9,7 @@ import { ListState, ReasonModal, YearStepper } from '../setting/settingKit';
 import { refreshAccountingPending, useAccountingPending, type PendingAdvance, type PendingRepayment } from '../accountingPending';
 import { fullName } from '../../hr/hrApi';
 import { HrAvatar } from '../../hr/hrKit';
+import { useBranchView } from '../../hr/branch/branchKit';
 import { periodLabel, usePostData } from '../../hr/attendance/attendanceApi';
 import { accountText, payAmount, payMoney, totalByCurrency, usePayMoney } from '../../hr/payroll/payrollApi';
 import { ADV_ACTIVE, advanceApi, outstandingText, type OutstandingAdvances, type PaidAdvance } from '../../hr/payroll/advanceApi';
@@ -34,6 +35,7 @@ type Action =
  */
 const AdvancePayPage = () => {
   const t = useT();
+  const branches = useBranchView();
   const pending = useAccountingPending();
   const advances = pending?.advances ?? [];
   const repayments = pending?.repayments ?? [];
@@ -160,7 +162,7 @@ const AdvancePayPage = () => {
                       <td>
                         <span className="hr-person">
                           <HrAvatar url={a.employee?.profile_url} name={a.employee?.first_name} />
-                          <span><b>{fullName(a.employee) || '—'}</b><small className="acc-gl-ref">{a.employee?.emp_code}</small></span>
+                          <span><b>{fullName(a.employee) || '—'}</b><small className="acc-gl-ref">{branches.lineOf(a.employee)}</small></span>
                         </span>
                       </td>
                       <td className="is-num"><b>{payMoney(a.amount, a.currency)}</b></td>

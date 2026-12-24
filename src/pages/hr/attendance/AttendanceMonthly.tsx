@@ -14,7 +14,7 @@ import { AttModeTag, CycleChip, MonthStepper, StateLegend } from './attendanceKi
 import AttendanceEmployeeDrawer from './AttendanceEmployeeDrawer';
 import { shiftStyle } from './shiftKit';
 import { DepartmentFilter, SearchBox } from '../../account/setting/settingKit';
-import { BranchFilter, type BranchFilterValue } from '../branch/branchKit';
+import { useBranchView } from '../branch/branchKit';
 
 const LEGEND: DayState[] = ['present', 'late', 'absent', 'leave', 'unpaid', 'offwork', 'off', 'pending'];
 
@@ -31,8 +31,8 @@ const AttendanceMonthly = () => {
   const [department, setDepartment] = useState<number | null>(null);
   const [keyword, setKeyword] = useState('');
   const [viewing, setViewing] = useState<{ employee: AttendanceEmployee; date?: string } | null>(null);
-  const [branch, setBranch] = useState<BranchFilterValue>(null);
-  const { data, loading, reload } = usePostData<MonthlyData>('/attendance/monthly', { month: period, ...(branch === null ? {} : { branch_id: branch }) });
+  const branches = useBranchView();
+  const { data, loading, reload } = usePostData<MonthlyData>('/attendance/monthly', { month: period, ...branches.body });
   // ກະຂອງແຕ່ລະມື້ (ບໍລິສັດທີ່ເປີດໃຊ້ກະ) — ສະແດງໃນ tooltip ຂອງຕາລາງ
   const shiftsById = new Map((data?.shifts ?? []).map((s) => [s._uuid, s]));
 
@@ -57,6 +57,7 @@ const AttendanceMonthly = () => {
       [t('hrEmployeeCode')]: r.employee.emp_code,
       [t('hrEmployee')]: fullName(r.employee),
       [t('hrDepartment')]: r.employee.department?.depart_name ?? '',
+      ...branches.column(r.employee.branch_id),
       ...Object.fromEntries(data.days.map((d, i) => [
         moment(d.date).format('DD'),
         `${t(DAY_STATES[r.states[i]].short) || (r.states[i] === 'off' ? '-' : '')}${r.halves?.[i] ? '½' : ''}`,
@@ -79,7 +80,7 @@ const AttendanceMonthly = () => {
         <div className="acc-rp-filter-row">
           <MonthStepper period={period} onChange={setPeriod} current={current} />
           <CycleChip start={data?.start} end={data?.end} />
-          <BranchFilter value={branch} onChange={setBranch} />
+          {branches.filter}
           <DepartmentFilter departments={departments} value={department} onChange={setDepartment} width={260} />
           <SearchBox value={keyword} onChange={setKeyword} placeholder={t('search')} />
           <div className="acc-rp-actions">
@@ -152,7 +153,7 @@ const AttendanceMonthly = () => {
                             <HrAvatar url={r.employee.profile_url} name={r.employee.first_name} size="sm" />
                             <span>
                               <b>{fullName(r.employee)}<AttModeTag mode={r.employee.attendance_mode} compact /></b>
-                              <small className="acc-gl-ref">{r.employee.emp_code}</small>
+                              <small className="acc-gl-ref">{[r.employee.emp_code, branches.nameIn(r.employee.branch_id)].filter(Boolean).join(' · ')}</small>
                             </span>
                           </button>
                         </td>
