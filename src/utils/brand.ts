@@ -2,5 +2,8 @@
 export const BRAND = {
   company: 'ENSURE LINE SOLE CO.,LTD',
   name: 'Ensure Line',
+  /** ສັນຍາລັກຢ່າງດຽວ (ສີ່ຫຼ່ຽມ) */
   logo: '/assets/img/logo/ensure-line.png',
+  /** ໂລໂກ້ເຕັມ ມີຊື່ — ຕົວໜັງສືສີຂາວ ສຳລັບພື້ນສີເຂັ້ມເທົ່ານັ້ນ (ພື້ນໂປ່ງ) */
+  logoFull: '/assets/img/logo/ensure-line-full.png',
 } as const;

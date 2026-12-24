@@ -1,67 +1,381 @@
-// ໜ້າເຂົ້າສູ່ລະບົບ (src/pages/login/LoginPage.tsx) — ກາດດຽວຢູ່ກາງພື້ນຂຽວເຂັ້ມ, ເສັ້ນຄື້ນໄຫຼຢູ່ຫຼັງ
-// (LoginWaves.tsx), ພາສາ ແລະ ຊື່ບໍລິສັດຢູ່ລຸ່ມ.
+// ໜ້າເຂົ້າສູ່ລະບົບ (src/pages/login/LoginPage.tsx) — ແບບໜ້າຈໍລັອກ: ພາບທາດຫຼວງ + ພູຜາ (LoginScene.tsx) ເຕັມຈໍ,
+// ໂມງ / ວັນທີ / ອາກາດ ຢູ່ຊ້າຍ, ກາດແກ້ວຢູ່ຂວາ. ສີຂອງພາບ (--sky-*, --hill-*) ປ່ຽນຕາມຊ່ວງຂອງມື້: is-morning / is-day / is-evening / is-night.
 
 .bansi-login {
-  --login-ink: #17282f;
-  --login-muted: #5b6b71;
-  --login-line: #d3dcda;
-  --login-accent: #0b7a4b;
-  --login-accent-strong: #075c38;
-  --login-danger: #b42332;
+  --login-accent: #2fa37a;
+  --login-accent-strong: #11795d;
+  --login-gold: #f0cf7c;
+  --login-ink: #f5fbf8;
+  --login-muted: rgba(230, 243, 237, 0.8);
+  --login-glass: rgba(4, 38, 34, 0.72);
+  --login-line: rgba(214, 236, 224, 0.22);
+
+  // is-day
+  --sky-top: #0b6b78;
+  --sky-mid: #46aaa2;
+  --sky-low: #d8efcf;
+  --sun: #fffbe3;
+  --cloud: #ffffff;
+  --hill-far: #74b8a2;
+  --hill-middle: #2f8570;
+  --hill-near: #125a4b;
+  --bank: #06302a;
+  --that: #ffd76a;
+  --that-shade: #8a5a12;
 
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: 1fr auto;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
+  grid-template-rows: auto 1fr auto;
+  column-gap: clamp(24px, 6vw, 112px);
   min-height: 100vh;
   min-height: 100dvh;
+  padding: 28px clamp(20px, 5.5vw, 92px) 22px;
+  overflow: hidden;
   color: var(--login-ink);
   font-family: 'NotoSerifLao', 'Segoe UI', sans-serif;
-  background: linear-gradient(165deg, #0f6143, #07392a);
+  background: var(--bank);
 
   p {
     margin: 0;
   }
+
+  // ມືດລົງທາງຊ້າຍ ແລະ ລຸ່ມ ໃຫ້ໂມງອ່ານງ່າຍ
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, rgba(2, 34, 31, 0.56) 0%, rgba(2, 34, 31, 0.3) 30%, transparent 52%),
+      linear-gradient(0deg, rgba(2, 26, 24, 0.4) 0%, transparent 30%);
+  }
+
+  &.is-morning {
+    --sky-top: #0f4a56;
+    --sky-mid: #58a097;
+    --sky-low: #f6d9a4;
+    --sun: #ffe9b0;
+    --cloud: #fff1dc;
+    --hill-far: #7fa895;
+    --hill-middle: #35786a;
+    --hill-near: #134e44;
+  }
+
+  &.is-evening {
+    --sky-top: #12333f;
+    --sky-mid: #6d6a6c;
+    --sky-low: #f2a765;
+    --sun: #ffd28a;
+    --cloud: #f6c6a0;
+    --hill-far: #7b7a6c;
+    --hill-middle: #2f5a54;
+    --hill-near: #0f3f39;
+    --bank: #052722;
+  }
+
+  &.is-night {
+    --sky-top: #03141b;
+    --sky-mid: #0a3036;
+    --sky-low: #1f5d55;
+    --sun: #f4ecc8;
+    --cloud: #5d8a88;
+    --hill-far: #174a46;
+    --hill-middle: #0e3935;
+    --hill-near: #082a27;
+    --bank: #03191a;
+    --that: #f5c95c;
+    --that-shade: #4d3410;
+  }
 }
 
-.bansi-login-waves {
+// ---- ພາບພື້ນຫຼັງ ------------------------------------------------------------------------------
+.bansi-login-scene {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   width: 100%;
   height: 100%;
 }
 
+.bansi-login-sun {
+  transform: translate(752px, 262px);
+}
+
+.bansi-login-shine {
+  transform: translateX(866px);
+}
+
+.is-morning .bansi-login-sun {
+  transform: translate(866px, 500px);
+}
+
+.is-evening .bansi-login-sun {
+  transform: translate(866px, 560px);
+}
+
+.is-night .bansi-login-sun {
+  transform: translate(720px, 210px);
+}
+
+// ເມກຫຼາຍ / ຝົນ: ບໍ່ເຫັນຕາເວັນ, ທ້ອງຟ້າໝອງລົງ
+.bansi-login-gloom {
+  fill: #2c4a50;
+  opacity: 0;
+}
+
+.is-sky-cloudy,
+.is-sky-fog,
+.is-sky-rain,
+.is-sky-thunder {
+  .bansi-login-sun,
+  .bansi-login-shine {
+    display: none;
+  }
+
+  .bansi-login-gloom {
+    opacity: 0.3;
+  }
+}
+
+.is-sky-rain .bansi-login-gloom {
+  opacity: 0.45;
+}
+
+.is-sky-thunder .bansi-login-gloom {
+  opacity: 0.6;
+}
+
+.bansi-login-clouds {
+  animation: bansi-login-drift 90s ease-in-out infinite alternate;
+}
+
+.bansi-login-rain {
+  opacity: 0.32;
+  animation: bansi-login-rain 0.9s linear infinite;
+}
+
+@keyframes bansi-login-drift {
+  from { transform: translateX(-50px); }
+  to { transform: translateX(70px); }
+}
+
+// 1 ຮອບ = ຄວາມສູງຂອງ pattern (90) ຕາມມຸມອຽງ 9°
+@keyframes bansi-login-rain {
+  to { transform: translate(-14px, 89px); }
+}
+
+// ---- ແຖບເທິງ: ໂລໂກ້ + ຊື່ ----------------------------------------------------------------------
+.bansi-login-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  strong {
+    display: block;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+
+  small {
+    display: block;
+    color: var(--login-muted);
+    font-size: 13px;
+  }
+}
+
+.bansi-login-mark {
+  flex: none;
+
+  img {
+    display: block;
+    width: 22px; // ຮູບມີຂອບໂປ່ງສອງຂ້າງ — ຕັດອອກ ໃຫ້ຊື່ກັບໂມງ
+    height: 46px;
+    object-fit: cover;
+  }
+}
+
+// ---- ຊ້າຍ: ຄຳທັກທາຍ, ໂມງ, ວັນທີ, ອາກາດ, ໂມດູນ -------------------------------------------------
+.bansi-login-hero {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+  padding: 24px 0 2vh;
+}
+
+.bansi-login-hello {
+  color: var(--login-gold);
+  font-size: clamp(17px, 1.4vw, 21px);
+  font-weight: 600;
+}
+
+.bansi-login-time {
+  display: block;
+  margin: 6px 0 0 -4px;
+  font-family: 'Segoe UI', 'Open Sans', sans-serif;
+  font-size: clamp(76px, 9vw, 136px);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.3);
+}
+
+.bansi-login .bansi-login-date {
+  margin-top: 10px;
+  font-size: clamp(18px, 1.6vw, 24px);
+  text-shadow: 0 1px 8px rgba(2, 26, 24, 0.55);
+}
+
+.bansi-login-weather {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 98px;
+  margin-top: 24px;
+  border: 1px solid var(--login-line);
+  border-radius: 18px;
+  background: rgba(4, 38, 34, 0.52);
+  backdrop-filter: blur(14px);
+
+  &.is-loading {
+    width: 420px;
+    max-width: 100%;
+    opacity: 0.5;
+  }
+
+  small {
+    color: var(--login-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.bansi-login-weather-icon {
+  flex: none;
+}
+
+.bansi-login-weather-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 12px 16px;
+
+  > b {
+    font-family: 'Segoe UI', 'Open Sans', sans-serif;
+    font-size: 44px;
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  > span {
+    display: grid;
+    padding-left: 4px;
+  }
+
+  strong {
+    font-size: 15px;
+  }
+
+  small i {
+    margin-right: 2px;
+    color: var(--login-gold);
+    font-size: 11px;
+  }
+}
+
+.bansi-login-weather-days {
+  display: flex;
+  margin: 12px 0;
+  padding: 0 8px;
+  border-left: 1px solid var(--login-line);
+  list-style: none;
+
+  li {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    min-width: 74px;
+    padding: 0 6px;
+  }
+
+  span {
+    color: var(--login-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  b {
+    color: var(--login-ink);
+    font-weight: 600;
+  }
+}
+
+.bansi-login-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 13px;
+    border: 1px solid var(--login-line);
+    border-radius: 999px;
+    background: rgba(4, 38, 34, 0.45);
+    font-size: 13px;
+  }
+
+  i {
+    color: var(--login-gold);
+  }
+}
+
+// ---- ຂວາ: ກາດເຂົ້າລະບົບ -------------------------------------------------------------------------
 .bansi-login-main {
-  display: grid;
-  place-items: center;
-  padding: 24px 16px;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  padding: 20px 0;
 }
 
 .bansi-login-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 36px 36px 28px;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.24);
+  padding: 32px 30px 24px;
+  border: 1px solid var(--login-line);
+  border-radius: 22px;
+  background: var(--login-glass);
+  box-shadow: 0 24px 60px rgba(1, 20, 18, 0.38);
+  backdrop-filter: blur(20px) saturate(1.2);
 
   h1 {
-    margin: 12px 0 0;
-    font-size: 24px;
+    margin: 16px 0 2px;
+    color: var(--login-ink);
+    font-size: 25px;
     font-weight: 700;
     line-height: 1.5;
-    text-align: center;
   }
 }
 
 .bansi-login-logo {
   display: block;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto;
-  object-fit: contain;
+
+  img {
+    display: block;
+    width: 228px;
+    height: auto;
+    margin-left: -4px;
+  }
+}
+
+.bansi-login-subtitle {
+  color: var(--login-muted);
+  font-size: 14px;
 }
 
 .bansi-login-field {
@@ -69,8 +383,8 @@
 
   label {
     display: block;
-    margin-bottom: 6px;
-    font-size: 15px;
+    margin-bottom: 7px;
+    font-size: 14px;
     font-weight: 600;
   }
 }
@@ -78,10 +392,10 @@
 .bansi-login-input {
   display: flex;
   align-items: center;
-  border: 1px solid var(--login-line);
-  border-radius: 10px;
-  background: #fff;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 
   > i {
     flex: none;
@@ -94,51 +408,52 @@
   input {
     flex: 1;
     min-width: 0;
-    height: 48px;
+    height: 50px;
     padding: 0 12px 0 0;
     border: 0;
     outline: 0;
-    border-radius: 0 9px 9px 0;
+    border-radius: 0 11px 11px 0;
     background: transparent;
     color: var(--login-ink);
     font-size: 16px;
 
     &::placeholder {
-      color: #7d8b90;
+      color: rgba(230, 243, 237, 0.55);
     }
 
-    // Chrome autofill ທາສີພື້ນຟ້າ — ທັບໃຫ້ຂາວຄືເກົ່າ
+    // Chrome autofill ທາສີພື້ນຂາວ — ທັບໃຫ້ກົງກັບກາດແກ້ວ
     &:-webkit-autofill {
       -webkit-text-fill-color: var(--login-ink);
       caret-color: var(--login-ink);
-      box-shadow: 0 0 0 100px #fff inset;
+      box-shadow: 0 0 0 100px #1b4a43 inset;
     }
   }
 
   &:hover {
-    border-color: #b4c2be;
+    border-color: rgba(255, 255, 255, 0.42);
   }
 
   &:focus-within {
-    border-color: var(--login-accent);
-    box-shadow: 0 0 0 3px rgba(11, 122, 75, 0.14);
+    border-color: #6fd3ae;
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: 0 0 0 3px rgba(79, 199, 155, 0.28);
   }
 
   &.is-invalid {
-    border-color: var(--login-danger);
+    border-color: #ff9c9c;
 
     &:focus-within {
-      box-shadow: 0 0 0 3px rgba(180, 35, 50, 0.13);
+      box-shadow: 0 0 0 3px rgba(255, 140, 140, 0.26);
     }
   }
 }
 
 .bansi-login-eye {
   flex: none;
-  width: 44px;
-  height: 48px;
+  width: 46px;
+  height: 50px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--login-muted);
 
@@ -147,24 +462,24 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--login-accent);
+    outline: 2px solid var(--login-gold);
     outline-offset: -4px;
   }
 }
 
-.bansi-login-invalid,
-.bansi-login-hint {
+.bansi-login .bansi-login-invalid,
+.bansi-login .bansi-login-hint {
   padding-top: 6px;
   font-size: 14px;
   line-height: 1.5;
 }
 
 .bansi-login-invalid {
-  color: var(--login-danger);
+  color: #ffb9b9;
 }
 
 .bansi-login-hint {
-  color: #8a5a00;
+  color: var(--login-gold);
 
   i {
     margin-right: 4px;
@@ -177,10 +492,11 @@
   gap: 10px;
   margin-top: 18px;
   padding: 10px 14px;
-  border-radius: 10px;
-  background: #fdecee;
-  color: #8f1b28;
-  font-size: 15px;
+  border: 1px solid rgba(255, 150, 150, 0.4);
+  border-radius: 12px;
+  background: rgba(150, 28, 42, 0.5);
+  color: #ffe3e3;
+  font-size: 14.5px;
   line-height: 1.55;
 
   i {
@@ -194,28 +510,28 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  height: 50px;
+  height: 52px;
   margin-top: 24px;
   border: 0;
-  border-radius: 10px;
-  background: var(--login-accent);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0f7f60, #23946d);
   color: #fff;
   font-size: 16px;
   font-weight: 700;
-  transition: background-color 0.15s;
+  transition: filter 0.15s;
 
   &:hover:not(:disabled) {
-    background: var(--login-accent-strong);
+    filter: brightness(1.1);
   }
 
   &:focus-visible {
-    outline: 3px solid rgba(11, 122, 75, 0.4);
+    outline: 3px solid var(--login-gold);
     outline-offset: 2px;
   }
 
   &:disabled {
     cursor: progress;
-    background: var(--login-accent-strong);
+    filter: saturate(0.7);
   }
 }
 
@@ -241,159 +557,240 @@
   text-align: center;
 }
 
+// ---- ລຸ່ມ: ລິຂະສິດ ແລະ ພາສາ --------------------------------------------------------------------
 .bansi-login-footer {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 0 16px 22px;
-  color: rgba(255, 255, 255, 0.82);
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--login-muted);
   font-size: 13px;
 }
 
 .bansi-login-lang {
-  display: flex;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--login-line);
+  border-radius: 999px;
+  background: rgba(4, 38, 34, 0.6);
 
   button {
-    min-width: 52px;
-    height: 36px;
+    min-width: 56px;
+    height: 32px;
     padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 999px;
     background: transparent;
-    color: inherit;
+    color: var(--login-muted);
     font-size: 14px;
 
     &:hover {
-      color: #fff;
+      color: var(--login-ink);
     }
 
     &:focus-visible {
-      outline: 2px solid #fff;
-      outline-offset: -2px;
+      outline: 2px solid var(--login-gold);
     }
 
     &[aria-pressed='true'] {
+      background: var(--login-accent-strong);
       color: #fff;
       font-weight: 700;
     }
   }
 }
 
-// ຈໍຕ່ຳ (ໂນດບຸກ) — ໃຫ້ພໍດີຈໍ ເຖິງວ່າຈະມີຂໍ້ຄວາມຜິດພາດ
-@media (max-height: 740px) {
+// ---- ຈໍກາງ / ຈໍຕ່ຳ (ໂນດບຸກ) --------------------------------------------------------------------
+@media (max-width: 1179.98px) {
+  .bansi-login {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);
+    column-gap: 28px;
+  }
+
+  .bansi-login-weather {
+    flex-direction: column;
+
+    &.is-loading {
+      width: 280px;
+    }
+  }
+
+  .bansi-login-weather-days {
+    margin: 0 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--login-line);
+    border-left: 0;
+
+    li {
+      flex: 1;
+    }
+  }
+}
+
+@media (max-height: 740px) and (min-width: 768px) {
+  .bansi-login {
+    padding-top: 18px;
+    padding-bottom: 14px;
+  }
+
+  .bansi-login-time {
+    font-size: clamp(64px, 7vw, 96px);
+  }
+
+  .bansi-login-weather {
+    margin-top: 16px;
+  }
+
   .bansi-login-main {
-    padding-top: 14px;
-    padding-bottom: 8px;
+    padding: 8px 0;
   }
 
   .bansi-login-card {
-    padding-top: 24px;
-    padding-bottom: 20px;
+    padding: 20px 26px 16px;
 
     h1 {
-      margin-top: 6px;
+      margin-top: 8px;
     }
   }
 
   .bansi-login-logo {
-    width: 52px;
-    height: 52px;
+    img {
+      width: 160px;
+    }
   }
 
   .bansi-login-field,
   .bansi-login-error {
-    margin-top: 14px;
+    margin-top: 12px;
   }
 
   .bansi-login-submit {
     margin-top: 18px;
   }
-
-  .bansi-login-footer {
-    gap: 0;
-    padding-bottom: 10px;
-  }
 }
 
-// ໂທລະສັບ — ຫົວສີຂຽວ (ຄື້ນ + ໂລໂກ້) ຢູ່ເທິງ, ກາດເປັນແຜ່ນຂາວເຕັມກວ້າງຈົນຮອດລຸ່ມຈໍ (ທ້າຍໜ້າຢູ່ໃນແຜ່ນນຳ)
-@media (max-width: 599.98px) {
+// ---- ໂທລະສັບ: ຖັນດຽວ — ໂມງ + ອາກາດຢູ່ເທິງພາບ, ກາດຢູ່ລຸ່ມ -----------------------------------------
+@media (max-width: 767.98px) {
   .bansi-login {
-    --top: clamp(124px, 27vh, 240px);
-    --mark: 84px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    row-gap: 18px;
+    padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
+
+    &::before {
+      background: linear-gradient(180deg, rgba(2, 34, 31, 0.34) 0%, rgba(2, 34, 31, 0.1) 45%, rgba(2, 26, 24, 0.5) 100%);
+    }
   }
 
-  // ຄື້ນຢູ່ໃນຫົວທັງໝົດ (ລົ້ນລົງຫຼັງມຸມມົນຂອງແຜ່ນໜ້ອຍໜຶ່ງ)
-  .bansi-login-waves {
-    bottom: auto;
-    height: calc(var(--top) + 32px);
+  // ຍົກພາບຂຶ້ນ ໃຫ້ເຫັນສັນພູເໜືອກາດ; ຕາເວັນ / ເດືອນ ຢູ່ຂ້າງໂມງ
+  .bansi-login-scene {
+    top: -90px;
+    height: calc(100% + 90px);
+  }
+
+  .bansi-login-sun,
+  .is-night .bansi-login-sun {
+    transform: translate(945px, 196px) scale(0.8);
+  }
+
+  .bansi-login-hero {
+    grid-row: 2;
+    padding: 0;
+    text-align: center;
+  }
+
+  .bansi-login-time {
+    margin: 0;
+    font-size: 72px;
+  }
+
+  .bansi-login .bansi-login-date {
+    margin-top: 6px;
+    font-size: 17px;
+  }
+
+  // ອາກາດແບບຫຍໍ້ 1 ແຖວ
+  .bansi-login-weather {
+    min-height: 0;
+    margin-top: 12px;
+    border-radius: 999px;
+
+    &.is-loading {
+      width: 230px;
+      height: 46px;
+    }
+  }
+
+  .bansi-login-weather-now {
+    gap: 8px;
+    padding: 5px 18px 5px 12px;
+    text-align: left;
+
+    > b {
+      font-size: 24px;
+      font-weight: 400;
+    }
+
+    .bansi-login-weather-icon {
+      width: 34px;
+      height: 34px;
+    }
+
+    strong {
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    small.is-more {
+      display: none;
+    }
+  }
+
+  .bansi-login-weather-days,
+  .bansi-login-features {
+    display: none;
   }
 
   .bansi-login-main {
-    place-items: stretch;
-    padding: var(--top) 0 0;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    padding: 0;
   }
 
   .bansi-login-card {
-    position: relative;
-    max-width: none;
-    padding: 30px 24px 20px;
-    border-radius: 28px 28px 0 0;
-    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.18);
+    padding: 22px 20px 18px;
 
     h1 {
       margin-top: 0;
-      font-size: 26px;
+      font-size: 22px;
     }
   }
 
-  // ກາງຫົວສີຂຽວ
+  // ໂລໂກ້ຢູ່ແຖບເທິງແລ້ວ
   .bansi-login-logo {
-    position: absolute;
-    bottom: calc(100% + (var(--top) - var(--mark)) / 2);
-    left: calc(50% - var(--mark) / 2);
-    width: var(--mark);
-    height: var(--mark);
-    padding: 12px;
-    border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26);
+    display: none;
   }
 
-  .bansi-login-input input,
-  .bansi-login-eye {
-    height: 52px;
-  }
-
-  .bansi-login-submit {
-    height: 54px;
-  }
-
-  // relative = ທັບເງົາຂອງກາດ ໃຫ້ເປັນແຜ່ນດຽວກັນ
   .bansi-login-footer {
-    position: relative;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
-    background: #fff;
-    color: var(--login-muted);
+    flex-direction: column;
+    gap: 8px;
   }
 
   .bansi-login-lang button {
-    height: 40px;
-
-    &:hover {
-      color: var(--login-ink);
-    }
-
-    &[aria-pressed='true'] {
-      color: var(--login-accent-strong);
-    }
-
-    &:focus-visible {
-      outline-color: var(--login-accent);
-    }
+    height: 38px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bansi-login-clouds,
+  .bansi-login-rain {
+    animation: none;
+  }
+
   .bansi-login-spinner {
     animation-duration: 2.4s;
   }

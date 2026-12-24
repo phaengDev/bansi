@@ -50,6 +50,8 @@ export type RosterData = {
       _uuid: number; emp_code: string; first_name: string; last_name: string | null; profile_url: string | null;
       department: { _uuid: number; depart_name: string } | null; position: { _uuid: number; position_name: string } | null;
       branch_id: number | null; shift_id: number | null;
+      /** ເວລາປົກກະຕິ (ສາຂາ / ບໍລິສັດ) ຂອງມື້ທີ່ບໍ່ມີກະ — API ລຸ້ນເກົ່າບໍ່ສົ່ງ */
+      hours?: { work_start: string; work_end: string };
     };
     /** ເປັນພະນັກງານໃນມື້ນັ້ນບໍ່ (ກ່ອນເຂົ້າວຽກ / ຫຼັງລາອອກ = false) */
     employed: boolean[];

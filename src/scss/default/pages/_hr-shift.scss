@@ -195,6 +195,16 @@
   span { white-space: nowrap; }
   &:hover { border-color: #9cc3e6; }
   &.is-active { background: #e6f2fb; border-color: #1d7fc4; box-shadow: 0 0 0 2px rgba(29, 127, 196, 0.15); }
+
+  // ເປີດ / ປິດ ແຖວກະເພີ່ມ — ບໍ່ແມ່ນແປງ ຈຶ່ງເບົາກວ່າ
+  &.is-more {
+    color: #5b6f80;
+    background: none;
+    border-style: dashed;
+
+    > i { width: auto; color: #7b8a97; }
+    > i:last-child { font-size: 9px; }
+  }
 }
 
 .sh-brushbar-save {
@@ -278,11 +288,13 @@
   &.is-changed { background: #fff8e6; border-color: #f2b33d; }
 }
 
-.sh-grid.is-painting .sh-cell:not(:disabled) {
-  cursor: crosshair;
+.sh-grid.is-editable .sh-cell:not(:disabled) {
+  cursor: pointer;
 
   &:hover { background: #e6f2fb; border-color: #9cc3e6; }
 }
+
+.sh-grid.is-painting .sh-cell:not(:disabled) { cursor: crosshair; }
 
 .sh-cell-off { color: #c08a3e; font-size: 11px; opacity: 0.55; }
 .sh-cell-off.is-rostered { opacity: 1; }
@@ -381,7 +393,7 @@
 
 @media (max-width: 720px) {
   .sh-brushbar-save { width: 100%; justify-content: flex-end; margin-left: 0; }
-  .sh-brush span { display: none; }
+  .sh-brush > span:not(.sh-chip) { display: none; }
 }
 
 .sh-person {
