@@ -13,6 +13,8 @@ export type SidebarPopupItem = {
   feature?: MenuFeature;
   /** ຂໍ້ມູນກາງຂອງທັງບໍລິສັດ — ບັນຊີຂອງສາຂາບໍ່ເຫັນ (ເບິ່ງ forBranchHead) */
   mainAdmin?: boolean;
+  /** ຂຶ້ນສະເພາະບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ — ມີໂມດູນແລ້ວ ໜ້ານີ້ຢູ່ໃນ ຕັ້ງຄ່າບັນຊີ */
+  noAccounting?: boolean;
 };
 
 export type SidebarPopupGroup = {
@@ -197,6 +199,15 @@ export const HR_MENU: SidebarPopupGroup[] = [
       { key: 'orgChart', icon: 'fa-solid fa-diagram-project', label: 'hrOrgChart', mainAdmin: true },
     ],
   },
+  {
+    // ຊື້ສະເພາະ HR / CRM = ບໍ່ມີເມນູ ຕັ້ງຄ່າບັນຊີ — ໜ້າທີ່ຍັງຕ້ອງໃຊ້ (ເງິນເດືອນເປັນໂດລາ, ທະນາຄານຂອງພະນັກງານ, ລັອກເມນູ) ມາຢູ່ນີ້
+    group: 'accountSetGroupGeneral',
+    items: [
+      { key: 'currency', icon: 'fa-solid fa-coins', label: 'accountSetCurrency', mainAdmin: true, noAccounting: true },
+      { key: 'bankAccount', icon: 'fa-solid fa-building-columns', label: 'bank', mainAdmin: true, noAccounting: true },
+      { key: 'menuLock', icon: 'fa-solid fa-lock', label: 'accountSetMenuLock', mainAdmin: true, noAccounting: true },
+    ],
+  },
 ];
 
 /** ເມນູຂອງໜ້າຕ່າງ ການເຂົ້າ-ອອກວຽກ — ລາຍວັນ, ລາຍເດືອນ, ຄຳຂໍລາພັກ, OT, ວັນພັກ ແລະ ປະເພດການລາພັກ */
@@ -234,6 +245,7 @@ export const PAYROLL_MENU: SidebarPopupGroup[] = [
       { key: 'runs', icon: 'fa-solid fa-money-check-dollar', label: 'payRuns' },
       { key: 'allowances', icon: 'fa-solid fa-coins', label: 'alTitle' },
       { key: 'welfare', icon: 'fa-solid fa-hand-holding-heart', label: 'wfTitle' },
+      { key: 'extraPay', icon: 'fa-solid fa-sack-dollar', label: 'xpTitle' },
       { key: 'advances', icon: 'fa-solid fa-hand-holding-dollar', label: 'advMenu' },
       { key: 'taxReport', icon: 'fa-solid fa-file-invoice', label: 'ptrMenu' },
     ],

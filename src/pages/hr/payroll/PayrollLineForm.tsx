@@ -1,14 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import moment from 'moment';
-import { Input, NumberInput } from 'rsuite';
+import { Input } from 'rsuite';
 import { postApi, putApi } from '../../../utils/configApi';
+import DecimalInput from '../../../utils/DecimalInput';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { useT } from '../../../context/LanguageContext';
 import { FormSection, SettingModal } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { ATT_MODES, OT_KINDS, OT_PAY_TYPES, hoursText, minutesText, weekdayKey, type Overtime } from '../attendance/attendanceApi';
 import { MODE_ALWAYS, MODE_MANUAL, MODE_NONE, MODE_POLICY, type LineResult, type ModeKey, type Payroll, type PayrollLine, type PayCurrency, type PayMoney, type PayrollSettings, usePayMoney } from './payrollApi';
-import { extrasTitle, usePayBreakdown, type PayRow } from './payBreakdown';
+import { extraPayGroups, extrasTitle, usePayBreakdown, type PayRow } from './payBreakdown';
+import { ExtraPayPicks, draftHasEmpty, draftOfLine, entriesOfDraft, pickableItems, useExtraItems, type ExtraDraft } from './extraPayKit';
 
 type Values = Pick<PayrollLine,
   'allowance' | 'overtime' | 'bonus' | 'other_deduction' | 'advance_deduction' | 'absence_deduction' | 'late_deduction' | 'sso_employee'
@@ -27,8 +29,8 @@ const MoneyInput = ({ fx, label, value, onChange, disabled, hint }: {
 }) => (
   <div className="rs-form-group">
     <label className="form-label">{label}</label>
-    <NumberInput value={value} onChange={(v) => onChange(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
-      controls={false} prefix={fx.symbol} min={0} disabled={disabled}
+    <DecimalInput value={value} onChange={(v) => onChange(v ?? 0)} formatter={fx.formatter}
+      prefix={fx.symbol} disabled={disabled}
     />
     {hint && <small className="pay-field-hint" title={typeof hint === 'string' ? hint : undefined}>{hint}</small>}
   </div>
@@ -96,8 +98,8 @@ const OtBlock = ({ fx, records, mode, manualValue, computed, onMode, onManual }:
         <label className="form-label">{t('payOvertime')}</label>
         <div className="pay-ot-control">
           <OtSwitch value={mode} onChange={onMode} />
-          <NumberInput value={manual ? manualValue : computed} onChange={(v) => onManual(Math.max(0, Number(v) || 0))} formatter={fx.formatter}
-            controls={false} prefix={fx.symbol} min={0} disabled={!manual}
+          <DecimalInput value={manual ? manualValue : computed} onChange={(v) => onManual(v ?? 0)} formatter={fx.formatter}
+            prefix={fx.symbol} disabled={!manual}
           />
         </div>
         <small className="pay-field-hint">
@@ -235,6 +237,16 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
     tax_mode: line.tax_mode,
     note: line.note ?? '',
   });
+  // ລາຍໄດ້ເພີ່ມຂອງເດືອນ (ລາຍການທີ່ບໍລິສັດຕັ້ງເອງ) — ບໍລິສັດບໍ່ມີລາຍການ = ບໍ່ສະແດງ
+  const extraItems = useExtraItems();
+  const [extraBefore] = useState<ExtraDraft>(() => draftOfLine(line));
+  const [extraDraft, setExtraDraft] = useState<ExtraDraft>(extraBefore);
+  const [tried, setTried] = useState(false);
+  const extraChoices = pickableItems(extraItems ?? [], extraBefore);
+  const payload = useMemo(() => {
+    const entries = entriesOfDraft(extraDraft, extraBefore);
+    return { ...values, ...(entries.length ? { extra_items: entries } : {}) };
+  }, [values, extraDraft, extraBefore]);
   const [result, setResult] = useState<LineResult>(line);
   const [warning, setWarning] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -254,7 +266,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
     const timer = setTimeout(async () => {
       try {
         setPreviewing(true);
-        const res = await postApi(`/payroll/line/preview/${btoa(String(line._uuid))}`, values);
+        const res = await postApi(`/payroll/line/preview/${btoa(String(line._uuid))}`, payload);
         if (cancelled) return;
         setResult(res.data.data);
         setWarning(res.data.warning ?? null);
@@ -268,7 +280,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [values, line._uuid]);
+  }, [payload, line._uuid]);
 
   const manual = (key: ModeKey) => values[key] === MODE_MANUAL;
   // ປ່ຽນເປັນ "ກຳນົດເອງ" = ເລີ່ມຈາກຕົວເລກທີ່ລະບົບຄິດຢູ່ຕອນນັ້ນ
@@ -277,8 +289,10 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
   const shown = (key: ModeKey, field: Amount) => (manual(key) ? values[field] : result[field]);
 
   const submit = async () => {
+    setTried(true);
+    if (draftHasEmpty(extraDraft)) return;
     const ok = await runSave(async () => {
-      const res = await putApi(`/payroll/line/${btoa(String(line._uuid))}`, values);
+      const res = await putApi(`/payroll/line/${btoa(String(line._uuid))}`, payload);
       onSaved(res.data.data);
     }, setSaving);
     if (ok) onClose();
@@ -290,10 +304,10 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
       <b>{tone === 'minus' && amount ? '−' : tone === 'plus' && amount ? '+' : ''}{fx.amount(amount)}</b>
     </div>
   );
-  // ລາຍລະອຽດຈາກຜົນຄິດໄລ່ປັດຈຸບັນ — ລາຍການເງິນອຸດໜູນ / ສະຫວັດດີການ ມາຈາກແຖວ (ບໍ່ປ່ຽນຕາມການແກ້ໃນຟອມນີ້)
+  // ລາຍລະອຽດຈາກຜົນຄິດໄລ່ປັດຈຸບັນ — ລາຍການມາຈາກຜົນ (ມີລາຍໄດ້ເພີ່ມທີ່ກຳລັງແກ້); ເງິນອຸດໜູນ / ສະຫວັດດີການ ບໍ່ປ່ຽນຕາມການແກ້ໃນຟອມນີ້)
   const otHours = values.overtime_mode !== MODE_MANUAL && otRecords?.length ? otRecords.reduce((n, r) => n + r.hours, 0) : 0;
   const b = breakdown({
-    ...line, ...result, allowance_items: line.allowance_items, shift_allowance: result.shift_allowance ?? line.shift_allowance,
+    ...line, ...result, allowance_items: result.allowance_items ?? line.allowance_items, shift_allowance: result.shift_allowance ?? line.shift_allowance,
     extra_shift_pay: result.extra_shift_pay ?? line.extra_shift_pay,
     severance_pay: result.severance_pay ?? line.severance_pay, leave_payout: result.leave_payout ?? line.leave_payout,
   }, { keepZero: true, otHours });
@@ -335,6 +349,9 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
               { title: t('alTitle'), icon: 'fa-coins', rows: autoAllowances },
               { title: t('wfTitle'), icon: 'fa-hand-holding-heart', rows: b.welfare },
             ]} />
+            {!!extraChoices.length && (
+              <ExtraPayPicks items={extraChoices} draft={extraDraft} onChange={setExtraDraft} currency={currency} tried={tried} head={t('xpLineHint')} />
+            )}
             <MoneyInput fx={fx} label={autoAllowances.length || b.welfare.length ? t('payAllowanceManual') : t('payAllowance')} value={values.allowance}
               onChange={(v) => set('allowance', v)}
             />
@@ -411,6 +428,7 @@ const PayrollLineForm = ({ line, period, currency, settings, onClose, onSaved }:
           {b.base.map((r) => summaryRow(r, ''))}
           {summaryGroup(t('alTitle'), b.allowances)}
           {summaryGroup(t('wfTitle'), b.welfare)}
+          {extraPayGroups(b, t).map((g) => <Fragment key={g.title}>{summaryGroup(g.title, g.rows)}</Fragment>)}
           {summaryGroup(extrasTitle(b, t), b.extras)}
           {summaryGroup(t('rsExitPay'), b.exit)}
           {row(t('payGross'), result.gross, 'total')}

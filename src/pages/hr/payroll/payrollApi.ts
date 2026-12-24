@@ -98,10 +98,13 @@ export type PayrollLine = {
   resignation_id?: number | null;
   /** ເງິນອຸດໜູນຕາມປະເພດ (ຕຳແໜ່ງ / ລາຍຄົນ — ຄິດເອງ) + ລາຍການ; allowance = ເງິນອຸດໜູນອື່ນທີ່ປ້ອນເອງ */
   allowance_auto?: number;
-  /** ເງິນອຸດໜູນຕາມປະເພດ (type_id) + ສະຫວັດດີການ (welfare_id, type_id 0 — ມີຊື່ name_la / name_en / name_cn) */
+  /**
+   * ເງິນອຸດໜູນຕາມປະເພດ (type_id) + ສະຫວັດດີການ (welfare_id, type_id 0 — ມີຊື່ name_la / name_en / name_cn)
+   * + ລາຍໄດ້ເພີ່ມຂອງເດືອນ (extra_id, type_id 0 — ລາຍການທີ່ບໍລິສັດຕັ້ງເອງ: grp = ຫົວຂໍ້, amount = price × qty)
+   */
   allowance_items?: {
-    type_id: number; welfare_id?: number; name: string; name_la?: string; name_en?: string; name_cn?: string;
-    basis: number; amount: number; days: number; taxable: number; in_sso: number;
+    type_id: number; welfare_id?: number; extra_id?: number; name: string; name_la?: string; name_en?: string; name_cn?: string;
+    grp?: string; basis: number; price?: number; qty?: number; amount: number; days: number; taxable: number; in_sso: number;
   }[];
   /** ເງິນເດືອນປ່ຽນກາງເດືອນ — ເງິນເດືອນຕາມວັນທີ່ແບ່ງຕາມມື້ ແລະ ຊ່ວງ */
   prorated_base?: number | null;
@@ -237,7 +240,7 @@ export const LATE_LEAVE = 2;
 /** ຜົນຈາກ POST /payroll/line/preview/:id */
 export type LineResult = Pick<PayrollLine,
   'basic_salary' | 'base_pay' | 'absence_deduction' | 'late_deduction' | 'allowance' | 'allowance_auto' | 'overtime' | 'shift_allowance' | 'extra_shift_pay' | 'bonus' | 'gross'
-  | 'severance_pay' | 'leave_payout'
+  | 'severance_pay' | 'leave_payout' | 'allowance_items'
   | 'sso_base' | 'sso_employee' | 'sso_employer' | 'taxable' | 'tax' | 'other_deduction' | 'advance_due' | 'advance_balance' | 'advance_deduction' | 'net'>;
 
 /**

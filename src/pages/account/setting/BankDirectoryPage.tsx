@@ -10,6 +10,7 @@ import { FormSection, ListState, SettingModal, SettingToolbar, StatusPill } from
 import { runSave, useSettingList } from './settingApi';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
 import { currencySymbol } from '../ledger/currency';
+import { useHrPays } from '../accountMenus';
 
 type Bank = { _uuid: number; abbr?: string; name_la?: string; name_en?: string; logo?: string; url?: string; status: number };
 
@@ -112,6 +113,7 @@ const LogoPicker = ({ current, file, onPick, onUndo }: {
 
 const BankForm = ({ data, onClose, onSaved }: { data: Bank | null; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
+  const noAccounting = useHrPays();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -142,7 +144,7 @@ const BankForm = ({ data, onClose, onSaved }: { data: Bank | null; onClose: () =
   };
 
   return (
-    <SettingModal title={t(data ? 'bankEdit' : 'bankAdd')} hint={t('bankHint')} icon="fa-building-columns" saving={saving} onClose={onClose} onSubmit={submit}>
+    <SettingModal title={t(data ? 'bankEdit' : 'bankAdd')} hint={t(noAccounting ? 'bankHintHr' : 'bankHint')} icon="fa-building-columns" saving={saving} onClose={onClose} onSubmit={submit}>
       <Form fluid ref={formRef} model={model} formValue={inputs} onChange={(value) => setInputs(value as Record<string, string>)}>
         <FormSection title={t('acsInfo')}>
           <LogoPicker current={data?.url} file={file} onPick={setFile} onUndo={() => setFile(null)} />
@@ -162,11 +164,13 @@ const BankForm = ({ data, onClose, onSaved }: { data: Bank | null; onClose: () =
 
 /**
  * ບັນຊີທະນາຄານ — ລາຍຊື່ທະນາຄານທີ່ບໍລິສັດມີບັນຊີ (tbl_banks) ພ້ອມບັນຊີເງິນຄັງທີ່ເປີດໄວ້ກັບແຕ່ລະທະນາຄານ.
- * ທະນາຄານໃນນີ້ຄືລາຍການທີ່ຂຶ້ນໃຫ້ເລືອກຕອນເພີ່ມບັນຊີເງິນຄັງ; ລຶບໄດ້ສະເພາະທະນາຄານທີ່ບໍ່ມີບັນຊີໃຊ້
+ * ທະນາຄານໃນນີ້ຄືລາຍການທີ່ຂຶ້ນໃຫ້ເລືອກຕອນເພີ່ມບັນຊີເງິນຄັງ; ລຶບໄດ້ສະເພາະທະນາຄານທີ່ບໍ່ມີບັນຊີໃຊ້.
+ * ບໍລິສັດທີ່ບໍ່ມີໂມດູນບັນຊີ (ຕັ້ງຄ່າຂໍ້ມູນພື້ນຖານ → ທະນາຄານ): ມີແຕ່ລາຍຊື່ທະນາຄານ ໃຫ້ເລືອກໃນຟອມພະນັກງານ
  */
 const BankDirectoryPage = () => {
   const t = useT();
   const lf = useLangField();
+  const noAccounting = useHrPays();
   const { rows: banks, loading, reload } = useSettingList<Bank>('/bank/fetch?limit=1000');
   const { rows: accounts } = useSettingList<TreasuryAccount>('/treasury-account/fetch', 'post');
   const [keyword, setKeyword] = useState('');
@@ -181,7 +185,7 @@ const BankDirectoryPage = () => {
       <SettingToolbar
         stats={[
           { label: t('bank'), value: banks.length },
-          { label: t('bankAccounts'), value: accounts.filter((a) => a.bankId).length, tone: 'green' },
+          ...(noAccounting ? [] : [{ label: t('bankAccounts'), value: accounts.filter((a) => a.bankId).length, tone: 'green' as const }]),
         ]}
         keyword={keyword}
         onKeyword={setKeyword}
@@ -216,7 +220,7 @@ const BankDirectoryPage = () => {
                   </button>
                 </header>
 
-                <div className="acs-bank-accounts">
+                {!noAccounting && <div className="acs-bank-accounts">
                   <span className="acs-bank-label">
                     <i className="fa-solid fa-vault" /> {t('bankOpenAccounts')}
                     <em className={list.length ? 'is-on' : ''}>{list.length}</em>
@@ -243,7 +247,7 @@ const BankDirectoryPage = () => {
                   ) : (
                     <p className="acs-bank-empty">{t('bankNoAccounts')}</p>
                   )}
-                </div>
+                </div>}
 
                 {/* ບໍ່ມີປຸ່ມລຶບ — ທະນາຄານໃຊ້ຮ່ວມກັນທຸກບໍລິສັດ (API ກໍປະຕິເສດ) */}
               </article>

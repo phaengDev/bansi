@@ -321,7 +321,7 @@ export const menuGroupByKey = (key: MenuGroupKey): MenuGroup => MENU_GROUPS.find
  */
 const frameOf = (key: MenuGroupKey): MenuGroupKey => (key === 'crm' ? 'hr' : key);
 const groupOfShortcut = (id: ShortcutId) => frameOf(menuGroupOf(shortcuts.find((shortcut) => shortcut.id === id)?.path ?? ''));
-/** ເມນູພື້ນຖານທີ່ທຸກບໍລິສັດມີ (ບໍ່ຢູ່ໃນໂມດູນໃດ — MODULES ຂອງ api) — ບໍ່ນັບເປັນໂມດູນ */
+/** ເມນູຕັ້ງຄ່າ / ພື້ນຖານ — ບໍ່ນັບເປັນໂມດູນ ຕອນຕັດສິນວ່າ desktop ມີກອບບໍ */
 const BASE_MENUS: ShortcutId[] = ['settings', 'hr', 'calendar'];
 /** ເຫັນໂມດູນດຽວ = ທຸກໄອຄອນຢູ່ພື້ນທີ່ດຽວກັນ ບໍ່ມີກອບ (ກັບຄືນກຸ່ມນັ້ນ); 2 ໂມດູນຂຶ້ນໄປ = null ແຍກກອບຕາມກຸ່ມ */
 const soleGroupOf = (menuIds: ShortcutId[]): MenuGroupKey | null => {

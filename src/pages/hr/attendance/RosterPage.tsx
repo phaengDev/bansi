@@ -186,8 +186,10 @@ const RosterPage = () => {
     });
     try {
       setSaving(true);
-      await postApi('/shift/roster/save', { items });
-      Notific.success('saveSuccessDone');
+      const res = await postApi('/shift/roster/save', { items });
+      // ຄົນທີ່ມື້ຂ້າງໜ້າປ່ຽນແທ້ ໄດ້ແຈ້ງເຕືອນໃນແອັບ (API ລຸ້ນເກົ່າບໍ່ສົ່ງ notified)
+      const told = Number(res.data?.data?.notified) || 0;
+      Notific.success(told ? t('shRosterSavedNotified').replace('{n}', String(told)) : 'saveSuccessDone');
       setPending(new Map());
       setPendingExtra(new Map());
       reload();

@@ -12,6 +12,8 @@ export type PayRow = {
   amount: number;
   /** ບໍ່ຄິດອາກອນ / ບໍ່ນັບ ປກສ (ເງິນອຸດໜູນ ແລະ ສະຫວັດດີການ) */
   flags?: string[];
+  /** ຫົວຂໍ້ຂອງລາຍໄດ້ເພີ່ມ (ເຊັ່ນ ເງິນເຄສ) */
+  grp?: string;
 };
 
 /**
@@ -20,6 +22,7 @@ export type PayRow = {
  * - base: ເງິນເດືອນພື້ນຖານ, ຫັກຂາດວຽກ, ຫັກມາຊ້າ
  * - allowances: ເງິນອຸດໜູນແຕ່ລະປະເພດ, ເງິນອຸດໜູນອື່ນ (HR ປ້ອນ), ເງິນອຸດໜູນກະ
  * - welfare: ສະຫວັດດີການແຕ່ລະລາຍການ
+ * - extraPay: ລາຍໄດ້ເພີ່ມຂອງເດືອນ (ລາຍການທີ່ບໍລິສັດຕັ້ງເອງ, ລາຄາ × ຈຳນວນ) — ສະແດງຕາມຫົວຂໍ້ດ້ວຍ extraPayGroups
  * - extras: ຄ່າລ່ວງເວລາ, ກະເພີ່ມ (ເຮັດ 2 ກະໃນມື້ດຽວ — ບໍ່ແມ່ນ OT), ໂບນັດ
  * - exit: ຄົນທີ່ອອກໃນຮອບນີ້ — ເງິນຊົດເຊີຍ, ຈ່າຍຄືນມື້ລາພັກທີ່ເຫຼືອ
  * - deductions: ປກສ, ອາກອນ, ຫັກອື່ນ, ຫັກຄ່າຊັບສິນ (ເສຍຫາຍ / ເສຍ), ຫັກເງິນເບີກ
@@ -29,6 +32,7 @@ export type PayBreakdown = {
   base: PayRow[];
   allowances: PayRow[];
   welfare: PayRow[];
+  extraPay: PayRow[];
   extras: PayRow[];
   exit: PayRow[];
   deductions: PayRow[];
@@ -52,7 +56,17 @@ export type BreakdownOptions = {
   otHours?: number | null;
 };
 
-export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extras, ...b.exit];
+export const breakdownRows = (b: PayBreakdown) => [...b.base, ...b.allowances, ...b.welfare, ...b.extraPay, ...b.extras, ...b.exit];
+
+/** ລາຍໄດ້ເພີ່ມແຍກຕາມຫົວຂໍ້ທີ່ບໍລິສັດຕັ້ງ (ເງິນເຄສ …); ບໍ່ມີຫົວຂໍ້ = "ລາຍໄດ້ເພີ່ມ" */
+export const extraPayGroups = (b: PayBreakdown, t: (key: string) => string) => {
+  const titleOf = (r: PayRow) => r.grp || t('xpTitle');
+  return [...new Set(b.extraPay.map(titleOf))].map((title) => ({ title, rows: b.extraPay.filter((r) => titleOf(r) === title) }));
+};
+
+/** "12 × 100,000" — ຈຳນວນ × ລາຄາ ຂອງລາຍໄດ້ເພີ່ມ; ຈຳນວນ 1 = ຍອດກ້ອນດຽວ ບໍ່ຕ້ອງບອກ */
+export const unitText = (x: { price?: number; qty?: number }, cur?: PayCurrency | null) =>
+  (x.qty && x.qty !== 1 ? `${x.qty.toLocaleString('en-US')}\u00a0×\u00a0${payAmount(x.price, cur)}` : undefined);
 
 /** ຫົວຂໍ້ກຸ່ມ extras — ມີກະເພີ່ມ = "ລ່ວງເວລາ, ກະເພີ່ມ ແລະ ໂບນັດ" */
 export const extrasTitle = (b: PayBreakdown, t: (key: string) => string) =>
@@ -74,8 +88,9 @@ export const usePayBreakdown = (cur?: PayCurrency | null) => {
     const flagsOf = (a: { taxable: number; in_sso: number }) =>
       [!Number(a.taxable) && t('alUntaxedShort'), !Number(a.in_sso) && t('alNoSsoShort')].filter(Boolean) as string[];
     const items = line.allowance_items ?? [];
-    const typed = items.filter((a) => !a.welfare_id);
+    const typed = items.filter((a) => !a.welfare_id && !a.extra_id);
     const welfare = items.filter((a) => !!a.welfare_id);
+    const extraPay = items.filter((a) => !!a.extra_id);
     const prorated = line.employed_days < line.workdays;
     const hours = otHours ?? line.ot_hours;
     const absentDays = line.absent_days + line.unpaid_days;
@@ -113,6 +128,7 @@ export const usePayBreakdown = (cur?: PayCurrency | null) => {
         amount: a.amount,
         flags: flagsOf(a),
       }))),
+      extraPay: keep(extraPay.map((a) => ({ key: `x${a.extra_id}`, label: a.name, sub: unitText(a, cur), amount: a.amount, flags: flagsOf(a), grp: a.grp }))),
       extras: [
         ...keep([{ key: 'ot', label: t('payOvertime'), sub: hours > 0 ? hoursText(hours, t) : undefined, amount: line.overtime }], keepZero),
         // ກະເພີ່ມ: ຄ່າແຮງຕໍ່ຊົ່ວໂມງ × ຊົ່ວໂມງ (ອັດຕາປົກກະຕິ) + ເງິນອຸດໜູນຂອງກະ — ສະແດງສະເພາະເມື່ອມີ

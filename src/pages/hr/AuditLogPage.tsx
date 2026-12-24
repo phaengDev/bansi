@@ -74,6 +74,7 @@ const ENTITIES: Record<string, { label: string; icon: string }> = {
   credit_writeoff: { label: 'auditEntCreditWriteoff', icon: 'fa-skull-crossbones' },
   credit_restructure: { label: 'auditEntCreditRestructure', icon: 'fa-shuffle' },
   credit_classification: { label: 'auditEntCreditClassification', icon: 'fa-layer-group' },
+  extra_pay_item: { label: 'xpAuditItem', icon: 'fa-sack-dollar' },
   chart_account: { label: 'auditEntChartAccount', icon: 'fa-sitemap' },
   tax: { label: 'auditEntTax', icon: 'fa-percent' },
   account_setting: { label: 'auditEntAccountSetting', icon: 'fa-gears' },

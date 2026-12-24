@@ -8,6 +8,7 @@ import { exportExcel } from '../../../utils/exportHelpers';
 import { useT } from '../../../context/LanguageContext';
 import StatementDoc from '../../account/statements/StatementDoc';
 import { isFullMode, useAccountSetting } from '../../account/accountSettings';
+import { useHrPays } from '../../account/accountMenus';
 
 type Line = {
   employee_id: number;
@@ -49,7 +50,9 @@ const yearly = (months: Month[]) => {
  */
 const PayrollTaxReport = () => {
   const t = useT();
-  const full = isFullMode(useAccountSetting());
+  // ບໍ່ມີໂມດູນບັນຊີ = ບໍ່ມີຮູບແບບທຳມະດາ — ອາກອນຂຶ້ນກັບສະວິດໃນຕັ້ງຄ່າເງິນເດືອນ (payrollTaxLocked ຂອງ backend)
+  const noAccounting = useHrPays();
+  const full = isFullMode(useAccountSetting()) || noAccounting;
   const thisYear = Number(moment().format('YYYY'));
   const [year, setYear] = useState(thisYear);
   const [months, setMonths] = useState<Month[] | null>(null);

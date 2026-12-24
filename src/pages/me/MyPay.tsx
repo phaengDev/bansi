@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
 import { periodLabel, toPeriod, useGetData } from '../hr/attendance/attendanceApi';
 import { lineDeductions, payAmount, payMoney, useCompany, type PayCurrency, type PayrollLine, usePayMoney } from '../hr/payroll/payrollApi';
 import { PayslipModal } from '../hr/payroll/Payslip';
-import { extrasTitle, usePayBreakdown, type PayRow } from '../hr/payroll/payBreakdown';
+import { extraPayGroups, extrasTitle, usePayBreakdown, type PayRow } from '../hr/payroll/payBreakdown';
 import { MonthStepper } from '../hr/attendance/attendanceKit';
 import { YearStepper } from '../account/setting/settingKit';
 import type { MyPayPreview, MyPayslip, MyPayslipData } from './meApi';
@@ -79,6 +79,7 @@ const MyPay = () => {
                   {b.base.map((r) => lineOf(r))}
                   {groupOf(t('alTitle'), b.allowances)}
                   {groupOf(t('wfTitle'), b.welfare)}
+                  {extraPayGroups(b, t).map((g) => <Fragment key={g.title}>{groupOf(g.title, g.rows)}</Fragment>)}
                   {groupOf(extrasTitle(b, t), b.extras)}
                   {groupOf(t('rsExitPay'), b.exit)}
                   <li className="is-sub"><span>{t('payGross')}</span><b>{fx.amount(totals.gross)}</b></li>

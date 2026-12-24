@@ -462,6 +462,150 @@
 
 .wf-section .al-current small .wf-flags { margin-left: 2px; }
 
+// ---- ລາຍໄດ້ເພີ່ມ (extraPayKit / ExtraPayPage) — ໃຊ້ແບບຂອງສະຫວັດດີການ + ຊ່ອງລາຍລະອຽດ ----
+.xp-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+
+  small { color: #7b8a97; font-size: 12px; }
+}
+
+.xp-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  color: #5b6f80;
+  background: #f7f5ff;
+  border: 1px solid #e0d8fb;
+  border-radius: 12px;
+  font-size: 12.5px;
+
+  b { color: #4a3a8f; }
+}
+
+.xp-tag-note { color: #7b6bb8; font-style: normal; }
+.xp-missing { color: #b45309; font-size: 11.5px; font-weight: 600; }
+.xp-locked { color: #8a98a5; font-size: 12px; white-space: nowrap; }
+
+.rs-modal.acc-book-modal.acs-modal.xp-modal { --rs-modal-size: 780px; }
+
+.xp-picks { container-type: inline-size; }
+
+// ລາຄາ × ຈຳນວນ = ລວມ — ຫົວຖັນ ແລະ ທຸກແຖວກວ້າງເທົ່າກັນ
+.xp-calc {
+  display: grid;
+  grid-template-columns: 148px 10px 84px 10px 128px;
+  align-items: center;
+  gap: 6px;
+
+  i { color: #9aa8b4; font-style: normal; text-align: center; }
+  > b { color: #14314d; font-size: 13.5px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; &.is-zero { color: #b4c0ca; } }
+}
+
+.xp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+
+  .xp-calc span { color: #7b8a97; font-size: 11.5px; &:last-child { text-align: right; } }
+}
+
+.xp-group + .xp-group,
+.xp-head + .xp-people > .wf-pick { border-top: 1px solid #eef2f5; }
+
+.xp-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 7px 14px;
+  color: #14314d;
+  background: #fbfcfd;
+  border-bottom: 1px solid #eef2f5;
+  font-size: 12.5px;
+  font-weight: 700;
+
+  b { color: #7c5cf0; font-variant-numeric: tabular-nums; }
+}
+
+.xp-chip-group { align-self: center; padding-left: 4px; color: #5b6f80; font-size: 12px; font-weight: 700; }
+
+.xp-items {
+  & + & { margin-top: 18px; }
+
+  > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  h4 { margin: 0; color: #14314d; font-size: 14.5px; font-weight: 700; }
+  // ຊື່ລາຍການສະແດງເຕັມ (ຂຶ້ນແຖວໃໝ່ ບໍ່ຕັດ)
+  .acs-card-head h4 { overflow: visible; white-space: normal; }
+  header button { color: #0f7a5c; background: none; border: 0; font-size: 12.5px; font-weight: 700; &:hover { text-decoration: underline; } }
+}
+
+// ຟອມລາຍການ: ຊື່ + ລາຄາຕໍ່ 1, ຫຼາຍແຖວ
+.xp-rows {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+
+  .hr-note { margin: 0; }
+}
+
+.xp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px 34px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+
+  &.is-head { color: #44586a; font-size: 12.5px; font-weight: 600; em { color: #e5484d; font-style: normal; } }
+  &.is-error .rs-input { border-color: #e5484d; }
+  .wf-pick-error { margin: -4px 0 0; }
+}
+
+.xp-item-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+
+  p { margin: 0; color: #5b6f80; font-size: 12.5px; }
+}
+
+.xp-people {
+  // clip (ບໍ່ແມ່ນ hidden) — ແຖວລວມຕິດຂອບລຸ່ມຂອງກ່ອງໄດ້ເມື່ອລາຍຊື່ຍາວ
+  overflow: clip;
+
+  .wf-pick { padding-left: 14px; }
+  .wf-person { min-width: 0; b { color: #14314d; font-size: 13px; } small { color: #7b8a97; font-size: 11.5px; } }
+  .wf-picks-total { position: sticky; bottom: 0; }
+}
+
+// ແຄບ (ມືຖື): ຊ່ອງປ້ອນລົງແຖວລຸ່ມ ເຕັມຄວາມກວ້າງ, ລວມຢູ່ກ້ອງ
+@container (max-width: 600px) {
+  .xp-picks .xp-head .xp-calc { display: none; }
+  .xp-picks .wf-pick { grid-template-columns: minmax(0, 1fr); }
+
+  .xp-picks .wf-pick .xp-calc {
+    grid-template-columns: minmax(0, 1fr) 10px 88px;
+    padding: 0 0 6px 32px;
+
+    i:nth-of-type(2) { display: none; }
+    > b { grid-column: 1 / -1; }
+    > b.is-zero { display: none; }
+  }
+}
+
+@media (max-width: 480px) {
+  .xp-row { grid-template-columns: minmax(0, 1fr) 118px 30px; }
+}
+
 @media (max-width: 720px) {
   .mv-list { grid-template-columns: 1fr; }
   .mv-card-body { flex-direction: column; }

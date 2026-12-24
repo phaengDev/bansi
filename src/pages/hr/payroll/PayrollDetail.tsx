@@ -175,10 +175,10 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
       Notific.error(getErrorMessage(error));
     }
   });
-  /** ຖັນ "ເງິນເພີ່ມ": ແຕ່ລະລາຍການທີ່ໄດ້ (ເງິນອຸດໜູນ, ສະຫວັດດີການ, OT, ໂບນັດ) — ຊີ້ເມົາເບິ່ງ */
+  /** ຖັນ "ເງິນເພີ່ມ": ແຕ່ລະລາຍການທີ່ໄດ້ (ເງິນອຸດໜູນ, ສະຫວັດດີການ, ລາຍໄດ້ເພີ່ມ, OT, ໂບນັດ) — ຊີ້ເມົາເບິ່ງ */
   const additionsOf = (l: PayrollLine) => {
     const b = breakdown(l);
-    return [...b.allowances, ...b.welfare, ...b.extras, ...b.exit];
+    return [...b.allowances, ...b.welfare, ...b.extraPay, ...b.extras, ...b.exit];
   };
   const additionsCount = (l: PayrollLine) => additionsOf(l).length;
   const additionsTitle = (l: PayrollLine) =>
@@ -201,6 +201,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
     const typedOf = (b: PayBreakdown) => b.allowances.filter((r) => /^t\d/.test(r.key));
     const typedCols = itemCols(typedOf, t('alTitle'));
     const welfareCols = itemCols((b) => b.welfare, t('wfTitle'));
+    const extraPayCols = itemCols((b) => b.extraPay.map((r) => ({ ...r, label: r.grp ? `${r.grp}: ${r.label}` : r.label })), t('xpTitle'));
     const cols: Col[] = [
       { head: t('hrEmployeeCode'), value: (l) => l.emp_code },
       { head: t('hrEmployee'), value: (l) => l.employee_name },
@@ -224,6 +225,7 @@ const PayrollDetail = ({ id, onBack, onChanged, mode = 'hr' }: { id: number; onB
           { head: t('payExtraShift'), value: (l: PayrollLine) => l.extra_shift_pay ?? 0 }]
         : []),
       ...welfareCols,
+      ...extraPayCols,
       { head: t('otHours'), value: (l) => l.ot_hours },
       { head: t('payOvertime'), value: (l) => l.overtime },
       { head: t('payBonus'), value: (l) => l.bonus },

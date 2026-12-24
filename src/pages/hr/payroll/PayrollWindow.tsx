@@ -9,11 +9,12 @@ import PayrollSettingPage from './PayrollSettingPage';
 import AdvancePage from './AdvancePage';
 import AllowancePage from './AllowancePage';
 import WelfarePage from './WelfarePage';
+import ExtraPayPage from './ExtraPayPage';
 import PayrollTaxReport from './PayrollTaxReport';
 import { useRailKey } from '../../account/windowMemory';
 
 /**
- * ໜ້າຕ່າງ ເງິນເດືອນ — ແຖບຊ້າຍ: ໃບເງິນເດືອນປະຈຳເດືອນ (ລາຍການ → ລາຍລະອຽດ), ເງິນອຸດໜູນ, ສະຫວັດດີການ, ເງິນເບີກລ່ວງໜ້າ ແລະ ຕັ້ງຄ່າ (ປກສ, ອາກອນ, ການຫັກ)
+ * ໜ້າຕ່າງ ເງິນເດືອນ — ແຖບຊ້າຍ: ໃບເງິນເດືອນປະຈຳເດືອນ (ລາຍການ → ລາຍລະອຽດ), ເງິນອຸດໜູນ, ສະຫວັດດີການ, ລາຍໄດ້ເພີ່ມ, ເງິນເບີກລ່ວງໜ້າ ແລະ ຕັ້ງຄ່າ (ປກສ, ອາກອນ, ການຫັກ)
  */
 const PayrollWindow = () => {
   const t = useT();
@@ -42,6 +43,8 @@ const PayrollWindow = () => {
         <AllowancePage />
       ) : activeKey === 'welfare' ? (
         <WelfarePage />
+      ) : activeKey === 'extraPay' ? (
+        <ExtraPayPage />
       ) : activeKey === 'advances' ? (
         <AdvancePage />
       ) : activeKey === 'taxReport' ? (

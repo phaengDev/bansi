@@ -14,6 +14,7 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
   leave: { icon: 'fa-plane-departure', tone: 'is-sky' },
   attendance: { icon: 'fa-fingerprint', tone: 'is-sky' },
   overtime: { icon: 'fa-business-time', tone: 'is-sky' },
+  roster: { icon: 'fa-calendar-days', tone: 'is-sky' },
   approval: { icon: 'fa-clipboard-check', tone: 'is-violet' },
   task: { icon: 'fa-list-check', tone: 'is-emerald' },
   workplan: { icon: 'fa-calendar-week', tone: 'is-emerald' },
