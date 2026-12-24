@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useT } from '../../context/LanguageContext';
+import { useInApp } from '../../utils/installApp';
 
 /** ເຕັມໜ້າຈໍ (Fullscreen API) — Safari ເກົ່າໃຊ້ຊື່ webkit */
 type FsDocument = Document & {
@@ -31,11 +32,12 @@ const toggle = () => {
   (root.requestFullscreen ?? root.webkitRequestFullscreen)?.call(root);
 };
 
-/** ປຸ່ມແຂວນກາງຂອບເທິງຂອງ desktop — ກົດເພື່ອເຕັມໜ້າຈໍ / ອອກ (ບຣາວເຊີທີ່ບໍ່ຮອງຮັບ = ບໍ່ສະແດງ) */
+/** ປຸ່ມແຂວນກາງຂອບເທິງຂອງ desktop — ກົດເພື່ອເຕັມໜ້າຈໍ / ອອກ (ບຣາວເຊີທີ່ບໍ່ຮອງຮັບ ຫຼື ເປີດຈາກໂປຣແກຣມທີ່ຕິດຕັ້ງແລ້ວ = ບໍ່ສະແດງ) */
 const FullscreenToggle = () => {
   const t = useT();
   const full = useSyncExternalStore(subscribe, isFullscreen, () => false);
-  if (!canFullscreen()) return null;
+  const inApp = useInApp();
+  if (inApp || !canFullscreen()) return null;
   const label = t(full ? 'desktopFullscreenExit' : 'desktopFullscreen');
   return (
     <button type="button" className={`life-fullscreen-tab${full ? ' is-full' : ''}`} onClick={toggle} title={label} aria-label={label}>

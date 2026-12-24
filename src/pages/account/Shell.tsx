@@ -37,6 +37,7 @@ import {
   type LifeOutletContext,
   type ShortcutId,
 } from './DesktopShared';
+import { useIsTouch } from '../../utils/hook/useMediaQuery';
 import { BRAND } from '../../utils/brand';
 
 /** ໜ້າຕ່າງຂອງລະບົບສິນເຊື່ອ — ຂຶ້ນເມື່ອເປີດ use_credit */
@@ -78,6 +79,7 @@ const AccountShell: React.FC = () => {
   const clockRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   const [startOpen, setStartOpen] = useState(false);
+  const touch = useIsTouch();
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
@@ -562,7 +564,7 @@ const AccountShell: React.FC = () => {
           <div className="life-start-search">
             <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
             <input
-              autoFocus
+              autoFocus={!touch} // ຈໍສຳຜັດ: ແປ້ນພິມບໍ່ເດັ້ງຂຶ້ນມາບັງເມນູ — ແຕະຊ່ອງເອງຖ້າຢາກຄົ້ນຫາ
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

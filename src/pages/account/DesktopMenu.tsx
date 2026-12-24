@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useT } from '../../context/LanguageContext';
+import { useIsTouch } from '../../utils/hook/useMediaQuery';
 import { isFolderId, menuGroupByKey, type DesktopFolder, type LifeOutletContext, type MenuGroupKey, type ShortcutId } from './DesktopShared';
 import type { AccountMenu } from './accountMenus';
 import DesktopGlance, { hasGlance, useGlanceHidden } from './DesktopGlance';
@@ -19,8 +20,20 @@ type DragState = {
   probeY: number;
   startX: number;
   startY: number;
+  /** ບ່ອນ pointer ຫຼ້າສຸດ — ເລື່ອນໜ້າເອງຕອນລາກໄປຊິດຂອບ (autoScroll) */
+  lastX: number;
+  lastY: number;
+  /** ພ້ອມລາກ: ເມົ້າ = ທັນທີ, ນິ້ວ = ຫຼັງກົດຄ້າງ (HOLD_MS) — ກ່ອນນັ້ນ ການເລື່ອນນິ້ວແມ່ນເລື່ອນໜ້າ */
+  armed: boolean;
   dragging: boolean;
 };
+
+/** ນິ້ວກົດຄ້າງດົນເທົ່ານີ້ (ms) ຈຶ່ງຈັບໄອຄອນຂຶ້ນ ຄືໜ້າຫຼັກຂອງໂທລະສັບ — ໄວກວ່າເມນູກົດຄ້າງຂອງ Android (500) */
+const HOLD_MS = 380;
+/** ນິ້ວຂະຍັບເກີນນີ້ (px) ກ່ອນຄົບເວລາ = ກຳລັງເລື່ອນໜ້າ ບໍ່ແມ່ນກົດຄ້າງ */
+const HOLD_SLOP = 10;
+/** ລາກເຂົ້າໃກ້ຂອບເທິງ/ລຸ່ມເທົ່ານີ້ (px) = ໜ້າເລື່ອນຕາມ */
+const SCROLL_EDGE = 56;
 
 /**
  * ໄອຄອນອື່ນທີ່ຢູ່ກ້ອງຈຸດ (x, y): `dropId` = ກ່ອງໄອຄອນເທິງ desktop (ທັບແລ້ວເປັນກຸ່ມ),
@@ -42,7 +55,9 @@ const dropTargetAt = (x: number, y: number, draggedId: string, attribute: 'dropI
  * ລາກໄອຄອນອອກນອກກອບກຸ່ມ = ເອົາອອກຈາກກຸ່ມ.
  *
  * Dragging uses pointer events (not the HTML5 drag-and-drop API — it's flaky across browsers and
- * doesn't work on touch), same technique as dragging an <AppWindow> popup by its titlebar. Move/up are
+ * doesn't work on touch), same technique as dragging an <AppWindow> popup by its titlebar. With a mouse
+ * the drag starts at once; with a finger a plain swipe scrolls the page and only a press-and-hold
+ * (HOLD_MS) picks the icon up — otherwise a phone could not be scrolled by touching an icon. Move/up are
  * heard on window so a drag carries on after its icon leaves the folder popup and remounts on the desktop.
  */
 const AccountDesktopMenu: React.FC = () => {
@@ -51,10 +66,12 @@ const AccountDesktopMenu: React.FC = () => {
   const glance = hasGlance(menus);
   const { items, sections, framed, dragTo, dropItem, pullFromFolder, moveInFolder, renameFolder, setArea, grid, closeSection, locked } = desktopLayout;
   const t = useT();
+  const touch = useIsTouch();
   const containerRef = useRef<HTMLElement>(null);
   const folderPanelRef = useRef<HTMLElement>(null);
   const dragStateRef = useRef<DragState | null>(null);
   const wasDraggingRef = useRef(false);
+  const holdTimerRef = useRef(0);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   /** ໄອຄອນທີ່ກຳລັງຖືກທັບ — ປ່ອຍຕອນນີ້ = ລວມເປັນກຸ່ມ (ຫຼື ສະລັບລຳດັບ ຖ້າລາກຢູ່ໃນກຸ່ມ) */
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -104,12 +121,29 @@ const AccountDesktopMenu: React.FC = () => {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [openFolderId]);
 
+  /** ນິ້ວກົດຄ້າງຄົບເວລາ — ຈັບໄອຄອນຂຶ້ນ, ຈາກນີ້ການເລື່ອນນິ້ວແມ່ນລາກ ບໍ່ແມ່ນເລື່ອນໜ້າ */
+  const pickUp = () => {
+    const state = dragStateRef.current;
+    if (!state) return;
+    state.armed = true;
+    wasDraggingRef.current = true; // ປ່ອຍນິ້ວໂດຍບໍ່ໄດ້ລາກ ກໍ່ບໍ່ເປີດເມນູ
+    setDraggedId(state.id);
+    navigator.vibrate?.(15);
+  };
+
+  const dropHold = () => {
+    window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = 0;
+  };
+
   const startDrag = (event: React.PointerEvent<HTMLButtonElement>, id: string, folderId?: string) => {
     // ລັອກໄອຄອນ (ຕັ້ງຄ່າ Desktop) — ບໍ່ເລີ່ມລາກເລີຍ, ຄລິກເປີດເມນູໄດ້ຄືເກົ່າ
     if (event.button !== 0 || locked) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const icon = event.currentTarget.querySelector('.life-desktop-shortcut-icon')!.getBoundingClientRect();
+    const byMouse = event.pointerType === 'mouse';
     wasDraggingRef.current = false;
+    dropHold();
     dragStateRef.current = {
       id,
       folderId,
@@ -120,9 +154,13 @@ const AccountDesktopMenu: React.FC = () => {
       probeY: icon.top + icon.height / 2 - event.clientY,
       startX: event.clientX,
       startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      armed: byMouse,
       dragging: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (byMouse) event.currentTarget.setPointerCapture(event.pointerId);
+    else holdTimerRef.current = window.setTimeout(pickUp, HOLD_MS);
   };
 
   /**
@@ -138,13 +176,35 @@ const AccountDesktopMenu: React.FC = () => {
     state.offsetY = iconCenterY - state.probeY;
   };
 
+  /** ບ່ອນຂອງໄອຄອນທີ່ລາກຢູ່ ໃນພື້ນທີ່ວາງ (ນັບສ່ວນທີ່ເລື່ອນໄປແລ້ວ) — ບໍ່ອອກນອກຈໍ ຫຼື ນອກກອບສຸດທ້າຍ */
+  const desktopPositionOf = (state: DragState, container: HTMLElement) => {
+    const rect = container.getBoundingClientRect();
+    const maxX = Math.max(container.clientWidth, ...sections.map((frame) => frame.x + frame.width)) - grid.width;
+    const maxY = Math.max(container.clientHeight, ...sections.map((frame) => frame.y + frame.height)) - grid.height;
+    return {
+      x: Math.min(Math.max(0, maxX), Math.max(0, state.lastX - rect.left + container.scrollLeft - state.offsetX)),
+      y: Math.min(Math.max(0, maxY), Math.max(0, state.lastY - rect.top + container.scrollTop - state.offsetY)),
+    };
+  };
+
   const handlePointerMove = useEffectEvent((event: PointerEvent) => {
     const state = dragStateRef.current;
     const container = containerRef.current;
     if (!state || state.pointerId !== event.pointerId || !container) return;
 
+    state.lastX = event.clientX;
+    state.lastY = event.clientY;
+    const moved = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+    if (!state.armed) {
+      if (moved > HOLD_SLOP) {
+        dropHold();
+        dragStateRef.current = null;
+      }
+      return;
+    }
+
     if (!state.dragging) {
-      if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 6) return;
+      if (moved < 6) return;
       state.dragging = true;
       wasDraggingRef.current = true;
       setDraggedId(state.id);
@@ -166,13 +226,7 @@ const AccountDesktopMenu: React.FC = () => {
       alignToDesktopButton(state, container);
     }
 
-    const containerRect = container.getBoundingClientRect();
-    const maxX = Math.max(0, containerRect.width - grid.width);
-    const maxY = Math.max(0, containerRect.height - grid.height);
-    const next = {
-      x: Math.min(maxX, Math.max(0, event.clientX - containerRect.left - state.offsetX)),
-      y: Math.min(maxY, Math.max(0, event.clientY - containerRect.top - state.offsetY)),
-    };
+    const next = desktopPositionOf(state, container);
 
     if (state.folderId) {
       pullFromFolder(state.folderId, state.id as ShortcutId, next);
@@ -191,6 +245,7 @@ const AccountDesktopMenu: React.FC = () => {
   const endDrag = useEffectEvent((event: PointerEvent) => {
     const state = dragStateRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
+    dropHold();
     dragStateRef.current = null;
     setDraggedId(null);
     setDropTargetId(null);
@@ -228,6 +283,45 @@ const AccountDesktopMenu: React.FC = () => {
     };
   }, []);
 
+  // ຈັບໄອຄອນຂຶ້ນແລ້ວ — ບໍ່ໃຫ້ browser ເລື່ອນໜ້າຕາມນິ້ວ (ຕ້ອງບໍ່ແມ່ນ passive ຈຶ່ງໃສ່ເອງ ບໍ່ຜ່ານ React)
+  useEffect(() => {
+    const container = containerRef.current;
+    const holdPage = (event: TouchEvent) => {
+      if (dragStateRef.current?.armed && event.cancelable) event.preventDefault();
+    };
+    container?.addEventListener('touchmove', holdPage, { passive: false });
+    // ໃສ່ໃສ່ໄອຄອນໃນກຸ່ມໂດຍກົງ ແລະ ບໍ່ຖອດອອກ: ລາກອອກຈາກກຸ່ມແລ້ວກຸ່ມປິດ ແຕ່ນິ້ວຍັງຕິດກັບໄອຄອນອັນເກົ່າ
+    // ທີ່ບໍ່ຢູ່ໃນໜ້າແລ້ວ — event ຂອງມັນບໍ່ຂຶ້ນໄປຫາກອບນອກອີກ
+    folderPanelRef.current?.querySelectorAll('button').forEach((button) =>
+      button.addEventListener('touchmove', holdPage as EventListener, { passive: false }));
+    return () => container?.removeEventListener('touchmove', holdPage);
+  }, [openFolderId]);
+
+  /** ລາກໄປຊິດຂອບເທິງ/ລຸ່ມ — ໜ້າເລື່ອນຕາມ ໄອຄອນຢູ່ກັບນິ້ວຄືເກົ່າ */
+  const autoScroll = useEffectEvent(() => {
+    const state = dragStateRef.current;
+    const container = containerRef.current;
+    if (!state?.dragging || state.folderId || !container) return;
+    const rect = container.getBoundingClientRect();
+    const before = container.scrollTop;
+    if (state.lastY > rect.bottom - SCROLL_EDGE) container.scrollTop += 8;
+    else if (state.lastY < rect.top + SCROLL_EDGE) container.scrollTop -= 8;
+    if (container.scrollTop !== before) dragTo(state.id, desktopPositionOf(state, container));
+  });
+
+  useEffect(() => {
+    if (!draggedId) return;
+    let frame = 0;
+    const tick = () => {
+      autoScroll();
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [draggedId]);
+
+  useEffect(() => () => window.clearTimeout(holdTimerRef.current), []);
+
   /** ຄລິກທີ່ຕາມຫຼັງການລາກ ບໍ່ນັບເປັນການເປີດ */
   const clickedAfterDrag = () => {
     if (!wasDraggingRef.current) return false;
@@ -237,6 +331,11 @@ const AccountDesktopMenu: React.FC = () => {
 
   /** ຄລິກຂວາໃນກອບໃດ (ພື້ນກອບ ຫຼື ໄອຄອນໃນມັນ) = ເມນູຂອງກອບນັ້ນ; ນອກກອບ = ເມນູປົກກະຕິຂອງ browser */
   const openGroupMenu = (event: React.MouseEvent<HTMLElement>) => {
+    // ນິ້ວກົດຄ້າງຢູ່ໄອຄອນ = ຈັບໄອຄອນຂຶ້ນ ບໍ່ແມ່ນເປີດເມນູ (Android ສົ່ງ contextmenu ມານຳ)
+    if (dragStateRef.current?.armed && wasDraggingRef.current) {
+      event.preventDefault();
+      return;
+    }
     if (!framed) return;
     const container = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - container.left + event.currentTarget.scrollLeft;
@@ -320,6 +419,7 @@ const AccountDesktopMenu: React.FC = () => {
               style={{
                 left: item.position.x,
                 top: item.position.y,
+                width: grid.width,
                 '--shortcut-order': index,
               } as React.CSSProperties}
               aria-haspopup={item.folder ? 'dialog' : undefined}
@@ -384,7 +484,11 @@ const AccountDesktopMenu: React.FC = () => {
             if (event.target === event.currentTarget) setOpenFolderId(null);
           }}
         >
-          <section ref={folderPanelRef} className={`life-desktop-folder${locked ? ' is-locked' : ''}`} role="dialog" aria-label={folderName(openFolder)}>
+          <section ref={folderPanelRef} className={`life-desktop-folder${locked ? ' is-locked' : ''}`} role="dialog" aria-label={folderName(openFolder)}
+            onContextMenu={(event) => {
+              if (dragStateRef.current?.armed) event.preventDefault();
+            }}
+          >
             <input
               className="life-desktop-folder-name"
               value={openFolder.name}
@@ -423,7 +527,7 @@ const AccountDesktopMenu: React.FC = () => {
               })}
             </div>
             <p className="life-desktop-folder-hint">
-              {locked ? <><i className="fa-solid fa-lock" aria-hidden="true" /> {t('desktopFolderLockedHint')}</> : t('desktopFolderHint')}
+              {locked ? <><i className="fa-solid fa-lock" aria-hidden="true" /> {t('desktopFolderLockedHint')}</> : t(touch ? 'desktopFolderHintTouch' : 'desktopFolderHint')}
             </p>
           </section>
         </div>

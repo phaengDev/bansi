@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useIsTablet, useIsTouch } from '../../utils/hook/useMediaQuery';
 import { useStackLayer } from './windowStack';
 
 export type AppWindowLabels = {
@@ -140,6 +141,12 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
   const wasOpenRef = useRef(open);
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(defaultMaximized);
+  // Phones and tablets: every window fills the screen — no room to float it, and a finger can't
+  // aim at a 5px border — so dragging, resizing and the maximize button are left out there.
+  const touch = useIsTouch();
+  const narrow = useIsTablet();
+  const alwaysFull = touch || narrow;
+  const full = maximized || alwaysFull;
   const [position, setPosition] = useState<Position>(() => getInitialPosition(width));
   // Shared with the other windows and the AI panel (./windowStack): the last one clicked is on top.
   const { zIndex, bringToFront } = useStackLayer(open && !minimized);
@@ -180,7 +187,7 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (maximized || (event.target as HTMLElement).closest('button')) return;
+    if (full || (event.target as HTMLElement).closest('button')) return;
     const windowRect = windowRef.current?.getBoundingClientRect();
     if (!windowRect) return;
 
@@ -275,14 +282,14 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
   return (
     <section
       ref={windowRef as React.RefObject<HTMLElement>}
-      className={`app-window ${maximized ? 'is-maximized' : ''}`}
+      className={`app-window ${full ? 'is-maximized' : ''}`}
       style={{
         '--app-window-width': `${size?.width ?? width}px`,
         '--app-window-height': `${size?.height ?? height}px`,
         '--app-window-min-width': `${minWidth}px`,
         '--app-window-min-height': `${minHeight}px`,
         zIndex,
-        ...(maximized ? {} : { left: position.x, top: position.y }),
+        ...(full ? {} : { left: position.x, top: position.y }),
       } as React.CSSProperties}
       role="dialog"
       aria-label={ariaLabel}
@@ -297,7 +304,7 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onDoubleClick={(event) => {
-          if (!(event.target as HTMLElement).closest('button')) setMaximized((current) => !current);
+          if (!alwaysFull && !(event.target as HTMLElement).closest('button')) setMaximized((current) => !current);
         }}
       >
         <span className="app-window-title-icon">
@@ -311,16 +318,18 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
           <button type="button" onClick={() => setMinimized(true)} aria-label={labels.minimize}>
             <i className="fa-solid fa-minus" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={() => setMaximized((current) => !current)}
-            aria-label={maximized ? labels.restore : labels.maximize}
-          >
-            <i
-              className={`fa-regular ${maximized ? 'fa-window-restore' : 'fa-square'}`}
-              aria-hidden="true"
-            />
-          </button>
+          {!alwaysFull && (
+            <button
+              type="button"
+              onClick={() => setMaximized((current) => !current)}
+              aria-label={maximized ? labels.restore : labels.maximize}
+            >
+              <i
+                className={`fa-regular ${maximized ? 'fa-window-restore' : 'fa-square'}`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
           <button type="button" className="is-close" onClick={onClose} aria-label={labels.close}>
             <i className="fa-solid fa-xmark" aria-hidden="true" />
           </button>
@@ -330,7 +339,7 @@ const AppWindow = forwardRef<AppWindowHandle, AppWindowProps>(function AppWindow
       <div className="app-window-body">{children}</div>
 
       {/* Invisible grab strips on every border — a maximized window already fills the desktop. */}
-      {!maximized && resizeEdges.map((edge) => (
+      {!full && resizeEdges.map((edge) => (
         <span
           key={edge}
           className={`app-window-resize is-${edge}`}

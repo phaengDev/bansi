@@ -1,0 +1,224 @@
+// ໂທລະສັບ ແລະ ແທັບເລັດ — ກົດເກນລວມທີ່ໃຊ້ກັບທຸກໜ້າ (ໂມເດວ, ໜ້າຕ່າງ, ແຖບແທັບ, ຊ່ອງພິມ).
+// ໜ້າໃໝ່ບໍ່ຕ້ອງຂຽນເອງ: ໃຊ້ <Modal> / <AppWindow> / .acc-type-segment ຕາມປົກກະຕິ ກໍ່ໄດ້ແບບນີ້ເລີຍ.
+
+$touch: '(hover: none) and (pointer: coarse)';
+$sheet: '(max-width: 767.98px), (max-height: 560px)'; // ໂທລະສັບຕັ້ງ ຫຼື ນອນ
+
+// ---- ໂມເດວ ----
+// rsuite ຄິດຄວາມສູງຂອງເນື້ອໃນເປັນ px ໃສ່ inline (ຈໍ − ຫົວ − ທ້າຍ − ຂອບ 156px) — ຈໍໂທລະສັບເຫຼືອບ່ອນເລື່ອນໜ້ອຍດຽວ.
+// ໃຫ້ flex ແບ່ງແທນ: ຫົວ ແລະ ປຸ່ມຢູ່ກັບທີ່, ເນື້ອໃນໄດ້ບ່ອນທີ່ເຫຼືອທັງໝົດ
+@mixin modal-fills {
+  .rs-modal-dialog,
+  .rs-modal-dialog :has(.rs-modal-body) {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .rs-modal-dialog { overflow: hidden; }
+  .rs-modal-dialog :has(.rs-modal-body) { flex: 1 1 auto; }
+
+  .rs-modal-header,
+  .rs-modal-footer { flex: none; }
+
+  .rs-modal-body {
+    min-height: 0;
+    max-height: none !important;
+    flex: 1 1 auto;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+}
+
+// ໂທລະສັບ: ແຜ່ນເຕັມຄວາມກວ້າງ ຕິດລຸ່ມຈໍ — ຟອມຍາວເຕັມຈໍ, ກ່ອງຖາມສັ້ນໆ ສູງເທົ່າເນື້ອໃນ
+@media #{$sheet} {
+  .rs-modal-wrapper { overflow: hidden; }
+
+  .rs-modal-wrapper .rs-modal {
+    @include modal-fills;
+
+    width: 100% !important;
+    max-width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    pointer-events: none; // ແຕະພື້ນຫຼັງເທິງແຜ່ນ = ປິດໄດ້ຄືເກົ່າ
+
+    .rs-modal-dialog {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      max-width: 1100px;
+      max-height: calc(100% - 10px);
+      margin-inline: auto;
+      padding: 16px;
+      border-radius: 18px 18px 0 0;
+      pointer-events: auto;
+    }
+
+    .rs-modal-body { margin-top: 12px; padding-bottom: 12px; }
+
+    // ປຸ່ມປິດ — ບ່ອນແຕະ 44px
+    .rs-modal-header-close {
+      top: 8px;
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      inset-inline-end: 6px;
+      font-size: 16px;
+    }
+
+    .rs-modal-footer { padding-top: 10px; flex-wrap: wrap; }
+  }
+
+  // ຟອມຂອງລະບົບ (acc-book-modal) ມີຂອບໃນຂອງຫົວ/ເນື້ອໃນ/ທ້າຍ ຂອງມັນເອງ
+  .rs-modal-wrapper .rs-modal.acc-book-modal {
+    .rs-modal-dialog { padding: 0; }
+    .rs-modal-header { padding: 11px 56px 11px 16px; }
+    .rs-modal-body { margin: 0; padding-bottom: 0; }
+    .rs-modal-footer { padding: 10px 14px; }
+    .rs-modal-footer .acc-book-btn { min-height: 44px; }
+  }
+
+  .rs-modal-wrapper .rs-modal.acc-lock-modal {
+    .rs-modal-body { margin: 0; padding: 24px 20px 20px; }
+  }
+}
+
+// ໂທລະສັບນອນ: ຄວາມສູງມີໜ້ອຍ — ຫົວ ແລະ ທ້າຍບາງລົງ, ຄຳອະທິບາຍໃຕ້ຫົວບໍ່ສະແດງ
+@media (max-height: 560px) {
+  .rs-modal-wrapper .rs-modal {
+    .rs-modal-dialog { max-height: 100%; border-radius: 12px 12px 0 0; }
+    .rs-modal-header-close { top: 2px; }
+  }
+
+  .rs-modal-wrapper .rs-modal.acc-book-modal {
+    .rs-modal-header { padding-block: 6px; }
+    .rs-modal-footer { padding-block: 6px; }
+    .rs-modal-footer .acc-book-btn { min-height: 38px; }
+    .acc-book-modal-head > span:first-child:not(:last-child) { width: 34px; height: 34px; font-size: 14px; }
+    .acc-book-modal-head small { display: none; }
+  }
+}
+
+// ແທັບເລັດ: ກ່ອງກາງຈໍຄືເກົ່າ ແຕ່ໃຊ້ຄວາມສູງເກືອບເຕັມຈໍ
+@media #{$touch} and (min-width: 768px) and (min-height: 560.02px) {
+  .rs-modal-wrapper .rs-modal {
+    --rs-modal-margin-top: 16px;
+    --rs-modal-padding-inline: 14px;
+
+    @include modal-fills;
+
+    .rs-modal-dialog { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+    .rs-modal-header-close { display: grid; width: 40px; height: 40px; place-items: center; }
+  }
+}
+
+// ---- ໃຊ້ນິ້ວແຕະ (ທຸກຂະໜາດຈໍ) ----
+@media #{$touch} {
+  // ດຶງໜ້າລົງຕອນເລື່ອນ ບໍ່ໃຫ້ browser ໂຫຼດໜ້າໃໝ່ (ໜ້າຕ່າງທີ່ເປີດຢູ່ ແລະ ຟອມທີ່ພິມຄ້າງຈະຫາຍ)
+  html,
+  body { overscroll-behavior-y: none; }
+
+  // iPhone / iPad ຊູມໜ້າຈໍເອງ ຖ້າຊ່ອງພິມມີຕົວໜັງສືນ້ອຍກວ່າ 16px
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], .fortune-container input),
+  textarea:not(.fortune-container textarea),
+  select { font-size: 16px !important; }
+
+  // ຫົວໜ້າຕ່າງ — ປຸ່ມຫຍໍ້/ປິດ ໃຫຍ່ພໍກັບນິ້ວ
+  .app-window-titlebar { height: 46px; flex-basis: 46px; cursor: default; }
+  .app-window-title-icon { width: 28px; height: 28px; flex-basis: 28px; margin-inline: 10px 9px; font-size: 13px; }
+  .app-window-title strong { font-size: 14px; }
+  .app-window-title small { font-size: 11px; }
+  .app-window-controls button { width: 48px; font-size: 16px; }
+
+  // ແກ້ວມົວ (backdrop-filter) ຕ້ອງຄິດໄລ່ໃໝ່ທຸກເຟຣມຕອນເລື່ອນ — ໂທລະສັບແຮງນ້ອຍຈະໜ່ວງ. ໃຊ້ສີເຂັ້ມທຶບແທນ
+  .life-desktop-section,
+  .life-desktop-shortcut-icon.is-folder,
+  .life-desktop-folder-backdrop,
+  .life-desktop-folder,
+  .life-start,
+  .life-context-menu,
+  .life-taskbar,
+  .life-taskbar-group-btn,
+  .settings-menu,
+  .life-me-panel,
+  .life-clock-panel,
+  .life-fullscreen-tab,
+  .life-taskbar-lang-menu,
+  .life-taskbar-user-menu,
+  .acc-glance,
+  .acc-glance-pill { backdrop-filter: none; }
+
+  .life-desktop-section { background: rgba(4, 18, 44, 0.4); }
+  .life-desktop-folder-backdrop { background: rgba(0, 8, 20, 0.62); }
+  .acc-glance,
+  .acc-glance-pill { background: rgba(6, 26, 30, 0.72); }
+
+  .life-taskbar {
+    background: linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.07)), color-mix(in srgb, var(--wallpaper-solid) 92%, transparent);
+  }
+
+  .life-desktop-folder,
+  .life-start,
+  .life-context-menu {
+    background: linear-gradient(var(--desktop-glass-strong), var(--desktop-glass-strong)), var(--wallpaper-solid, #062321);
+  }
+
+  // ປຸ່ມຜູ້ຊ່ວຍ AI: ແສງ ແລະ ດາວທີ່ໝູນຕະຫຼອດ ຢຸດໄວ້ (ຮູບແບບຄືເກົ່າ) — ບໍ່ໃຫ້ໂທລະສັບແຕ້ມໜ້າຈໍບໍ່ຢຸດ
+  .ai-bubble:not(.is-open)::before,
+  .ai-bubble-ring::before,
+  .ai-bubble-shine::after,
+  .ai-bubble-spark { animation: none; }
+
+  // ບໍ່ມີເມົ້າ: ຮູບແບບ hover ຄ້າງຢູ່ຫຼັງແຕະ — ໃຊ້ :active ແທນ
+  .life-desktop-shortcut:hover:not(.is-dragging, :active, :focus-visible) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+// ---- ຈໍແຄບ ----
+@media (max-width: 767.98px) {
+  // ແຖບແທັບ: ຊື່ຢູ່ແຖວດຽວ ເລື່ອນຂ້າງໄດ້ — ບໍ່ບີບຕົວໜັງສືໃຫ້ຕັ້ງລົງ
+  .acc-type-segment {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+
+    button { flex: none; padding-block: 8px; white-space: nowrap; }
+  }
+
+  .app-window-title small { display: none; }
+
+  // ຕົວເລືອກແບບປຸ່ມ (ChoiceTiles): ລົງແຖວໃໝ່ໃຫ້ເຫັນຄົບທຸກອັນ — ບໍ່ເຊື່ອງໄວ້ທາງຂ້າງ
+  .acs-tiles {
+    flex-wrap: wrap;
+    padding-bottom: 2px;
+    overflow: visible;
+    mask-image: none !important;
+
+    button { min-width: 0; max-width: 100%; flex: 1 1 auto; white-space: normal; }
+  }
+
+  // ຫົວຂັ້ນຕອນຂອງຟອມ: ເລກ ແລະ ຊື່ ຢູ່ແຖວດຽວກັນສະເໝີ (ຄຳອະທິບາຍຍາວລົງແຖວໃນບ່ອນຂອງມັນ)
+  .acc-book-step-title { min-width: 150px; flex: 1 1 0; }
+}
+
+// ໂທລະສັບນອນ: desktop ສູງພໍດີຈໍ (ບໍ່ດັນແຖບໜ້າວຽກອອກນອກຈໍ); ເມນູເລີ່ມຕົ້ນໃຊ້ຄວາມກວ້າງ, ຫົວບາງລົງ
+@media (max-height: 560px) {
+  .life-desktop { min-height: 300px; }
+  .life-taskbar-clock-trigger { white-space: nowrap; }
+  .life-start { width: min(760px, calc(100% - 28px)); max-height: calc(100% - 74px); bottom: 64px; }
+  .life-start-search { margin: 12px 16px 8px; }
+  .life-start-heading { padding: 0 18px 6px; }
+  .life-start-apps { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 0 14px 12px; }
+  .life-start-footer { display: none; }
+}

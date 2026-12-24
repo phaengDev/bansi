@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 export const MOBILE_QUERY = "(max-width: 575.98px)";
 export const TABLET_QUERY = "(max-width: 767.98px)";
 export const DESKTOP_QUERY = "(min-width: 992px)";
+/** ໃຊ້ນິ້ວແຕະ ບໍ່ມີເມົ້າ — ໂທລະສັບ ແລະ ແທັບເລັດ (ທຸກຂະໜາດຈໍ) */
+export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 /**
  * ຕິດຕາມ media query ແບບ reactive — ຄ່າຈະປ່ຽນເມື່ອປ່ຽນຂະໜາດຈໍ ຫຼື ໝຸນເຄື່ອງ
@@ -29,6 +31,9 @@ export const useIsMobile = () => useMediaQuery(MOBILE_QUERY);
 
 /** true ເມື່ອຄວາມກວ້າງຢູ່ໃນລະດັບແທັບເລັດລົງມາ (≤ 767.98px) */
 export const useIsTablet = () => useMediaQuery(TABLET_QUERY);
+
+/** true ເມື່ອເປັນໂທລະສັບ ຫຼື ແທັບເລັດ (ໃຊ້ນິ້ວແຕະ) */
+export const useIsTouch = () => useMediaQuery(TOUCH_QUERY);
 
 /** true ເມື່ອຢູ່ລະດັບ desktop (≥ 992px) — ບ່ອນທີ່ `col-lg-*` ແຍກເປັນ 2 ຖັນ */
 export const useIsDesktop = () => useMediaQuery(DESKTOP_QUERY);

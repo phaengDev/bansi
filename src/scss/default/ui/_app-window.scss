@@ -91,6 +91,9 @@
 }
 
 .app-window-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: rgba(229, 244, 255, 0.64);
   font-size: 8px;
 }

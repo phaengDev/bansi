@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
-import { Textarea } from 'rsuite';
-import { deleteApi, formatDateTime, getApi, postApi } from '../../utils/configApi';
+import QRCode from 'qrcode';
+import { Input, Textarea } from 'rsuite';
+import { deleteApi, formatDateTime, getApi, postApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
-import { canCreate, canDelete } from '../../utils/localStorage';
+import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import { ListState, SettingModal, SettingToolbar } from '../account/setting/settingKit';
 import { fileSizeText } from './hrApi';
@@ -19,6 +20,11 @@ type AppRelease = {
   createdAt: string;
   createdby_name?: string | null;
 };
+
+/** ລິ້ງຕິດຕັ້ງ iPhone (TestFlight ຈົນກວ່າຈະຂຶ້ນ App Store) */
+type IphoneLink = { url: string; updatedAt: string };
+
+const APPLE_LINK = /^(https?:\/\/)?(testflight|apps)\.apple\.com\/\S+$/i;
 
 /** Cloudflare (ທາງເຂົ້າ api-bansi) ຮັບໄຟລ໌ບໍ່ເກີນ 100MB */
 const MAX_APK = 100 * 1024 * 1024;
@@ -116,14 +122,129 @@ const UploadForm = ({ latest, onClose, onSaved }: { latest: AppRelease | null; o
   );
 };
 
+/** ແປະ / ປ່ຽນລິ້ງຕິດຕັ້ງ iPhone — backend ກວດຊ້ຳ ແລະ ຮັບສະເພາະລິ້ງຂອງ Apple */
+const IphoneLinkForm = ({ link, onClose, onSaved }: { link: IphoneLink | null; onClose: () => void; onSaved: (link: IphoneLink | null) => void }) => {
+  const t = useT();
+  const [url, setUrl] = useState(link?.url ?? '');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!APPLE_LINK.test(url.trim())) return Notific.warning('hrIosWrong');
+    try {
+      setSaving(true);
+      const res = await putApi('/app-release/iphone-link', { url: url.trim() });
+      Notific.success('saveSuccessDone');
+      onSaved(res.data.data);
+      onClose();
+    } catch (error) {
+      Notific.error(getErrorMessage(error));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SettingModal title={t(link ? 'hrIosEdit' : 'hrIosTitle')} hint={t('hrIosEditHint')} icon="fa-link" saving={saving} onClose={onClose} onSubmit={submit} compact>
+      <label className="hr-field">
+        <span>{t('hrIosField')} <em>*</em></span>
+        <Input value={url} onChange={setUrl} type="url" inputMode="url" maxLength={300} autoFocus placeholder="https://testflight.apple.com/join/..." />
+      </label>
+    </SettingModal>
+  );
+};
+
+/** ບັດ iPhone — ລິ້ງ + QR ໃຫ້ພະນັກງານສະແກນ; ຍັງບໍ່ມີລິ້ງ = ປຸ່ມແປະລິ້ງ */
+const IphoneCard = ({ link, onChange }: { link: IphoneLink | null; onChange: (link: IphoneLink | null) => void }) => {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
+  const url = link?.url;
+  const isTestFlight = !!url && new URL(url).hostname === 'testflight.apple.com';
+
+  useEffect(() => {
+    if (!url) return;
+    let current = true;
+    QRCode.toDataURL(url, { width: 320, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0f2a3d', light: '#ffffff' } })
+      .then((image) => current && setQr({ url, image }))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [url]);
+
+  const copy = async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      Notific.success('myCopied');
+    } catch {
+      Notific.warning(url);
+    }
+  };
+
+  const remove = () => {
+    Notific.confirm('hrIosDeleteConfirm', async () => {
+      try {
+        await putApi('/app-release/iphone-link', { url: '' });
+        Notific.success('acsDeleted');
+        onChange(null);
+      } catch (error) {
+        Notific.error(getErrorMessage(error));
+      }
+    });
+  };
+
+  return (
+    <article className={`hr-app is-iphone${url ? ' has-link' : ''}`}>
+      <span className="hr-app-icon"><i className="fa-brands fa-apple" /></span>
+      <span className="hr-app-text">
+        <b>
+          {t('hrIosTitle')}
+          {url && <em className="hr-app-badge">{isTestFlight ? 'TestFlight' : 'App Store'}</em>}
+        </b>
+        {url ? (
+          <>
+            <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+            <p>{t('hrIosHint')}</p>
+            {isTestFlight && <p>{t('hrIosTestFlightStep')}</p>}
+            <span className="hr-app-links">
+              <button type="button" className="acc-rp-btn is-primary" onClick={copy}><i className="fa-solid fa-copy" /> {t('hrIosCopy')}</button>
+              <a className="acc-rp-btn" href={url} target="_blank" rel="noopener noreferrer"><i className="fa-solid fa-arrow-up-right-from-square" /> {t('hrIosOpen')}</a>
+            </span>
+          </>
+        ) : (
+          <>
+            <p>{t('hrIosEmpty')}</p>
+            {canEdit && (
+              <span className="hr-app-links">
+                <button type="button" className="acc-rp-btn is-primary" onClick={() => setEditing(true)}><i className="fa-solid fa-paste" /> {t('hrIosPaste')}</button>
+              </span>
+            )}
+          </>
+        )}
+      </span>
+      {url && qr?.url === url && <img className="hr-app-qr" src={qr.image} alt={`QR ${url}`} />}
+      {url && canEdit && (
+        <span className="hr-app-actions">
+          <button type="button" className="acc-gl-act" title={t('hrIosEdit')} aria-label={t('hrIosEdit')} onClick={() => setEditing(true)}><i className="fa-solid fa-pen" /></button>
+          <button type="button" className="acc-gl-act is-danger" title={t('delete')} aria-label={t('delete')} onClick={remove}><i className="fa-solid fa-trash" /></button>
+        </span>
+      )}
+      {editing && <IphoneLinkForm link={link} onClose={() => setEditing(false)} onSaved={onChange} />}
+    </article>
+  );
+};
+
 /**
  * ອັບເດດແອັບພະນັກງານ (Android) — ອັບໂຫຼດ app-release.apk ບ່ອນດຽວ ແທນການສົ່ງໄຟລ໌ໃຫ້ທຸກຄົນ: ແອັບກວດລຸ້ນລ່າສຸດຕອນເປີດ,
  * ເລກ build ສູງກວ່າຂອງເຄື່ອງ = ຂຶ້ນແຖບ "ມີເວີຊັນໃໝ່" ໃຫ້ກົດອັບເດດເອງ; ອັບເດດແລ້ວແຖບຫາຍເອງ.
+ * iPhone ຕິດຕັ້ງຈາກ APK ບໍ່ໄດ້ — ໃຊ້ລິ້ງ TestFlight / App Store ທີ່ແປະໄວ້ໃນບັດ iPhone.
  * ເກັບໄວ້ລຸ້ນດຽວ: ອັບໂຫຼດລຸ້ນໃໝ່ = ລຸ້ນເກົ່າຖືກລຶບອອກເອງ (ບໍ່ໃຫ້ເຊີບເວີໜັກ); ລຶບລຸ້ນນີ້ = ແອັບບໍ່ເຫັນແຖບອັບເດດຈົນອັບໂຫຼດໃໝ່
  */
 const AppReleasePage = () => {
   const t = useT();
   const [rows, setRows] = useState<AppRelease[]>([]);
+  /** undefined = ຍັງໂຫຼດບໍ່ໄດ້ (ບໍ່ສະແດງບັດ) */
+  const [iphone, setIphone] = useState<IphoneLink | null>();
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
 
@@ -132,6 +253,7 @@ const AppReleasePage = () => {
       setLoading(true);
       const res = await getApi('/app-release/fetch');
       setRows(res.data?.data ?? []);
+      setIphone(res.data?.iphone);
     } catch (error) {
       Notific.error(getErrorMessage(error));
     } finally {
@@ -189,6 +311,8 @@ const AppReleasePage = () => {
           ))}
         </div>
       </ListState>
+
+      {iphone !== undefined && <IphoneCard link={iphone} onChange={setIphone} />}
 
       {adding && <UploadForm latest={rows[0] ?? null} onClose={() => setAdding(false)} onSaved={reload} />}
     </div>

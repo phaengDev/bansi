@@ -1694,6 +1694,40 @@
 
 .hr-app-actions { display: flex; flex: none; gap: 2px; }
 
+// ບັດ iPhone — ລິ້ງ TestFlight / App Store + QR ໃຫ້ສະແກນ
+.hr-app.is-iphone {
+  margin-top: 10px;
+
+  &:not(.has-link) { border-style: dashed; box-shadow: none; }
+  &.has-link .hr-app-icon { color: #fff; background: #1d2733; }
+  .hr-app-text > a { color: #1559c9; font-size: 13px; overflow-wrap: anywhere; }
+}
+
+.hr-app-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+
+  a { text-decoration: none; }
+}
+
+.hr-app-qr {
+  width: 132px;
+  height: 132px;
+  flex: none;
+  border: 1px solid #e3eaf0;
+  border-radius: 10px;
+}
+
+@media (max-width: 767.98px) {
+  // ຈໍແຄບ: QR ລົງແຖວໃໝ່ ໃຕ້ຂໍ້ຄວາມ
+  .hr-app.is-iphone { position: relative; flex-wrap: wrap; }
+  .hr-app.is-iphone .hr-app-text { flex-basis: calc(100% - 54px); }
+  .hr-app.is-iphone .hr-app-qr { margin-left: 54px; }
+  .hr-app.is-iphone .hr-app-actions { margin-left: auto; }
+}
+
 .rs-modal.acc-book-modal.acs-modal.hr-app-modal {
   --rs-modal-size: 560px;
 

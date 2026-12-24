@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountMenu } from './accountMenus';
-import { useIsTablet } from '../../utils/hook/useMediaQuery';
+import { useIsTablet, useIsTouch } from '../../utils/hook/useMediaQuery';
 import { type LangCode } from '../../context/LanguageContext';
 import type { AppWindowHandle } from '../../components/Elements/AppWindow';
 
@@ -328,6 +328,8 @@ export type DesktopSection = {
 
 /** ຊ່ອງຂອງໄອຄອນພາຍໃນກອບຂອງມັນເອງ (ຖັນ/ແຖວ) — ກອບຍ້າຍບ່ອນ ໄອຄອນກໍ່ຍ້າຍຕາມ */
 const CELLS_STORAGE_KEY = 'accountDesktopSectionCells';
+/** ລຳດັບໄອຄອນຕອນກອບຊ້ອນກັນລົງລຸ່ມ (ໂທລະສັບ / ແທັບເລັດ) — ແຍກຈາກຊ່ອງຂອງຈໍໃຫຍ່ */
+const ORDER_STORAGE_KEY = 'accountDesktopStackOrder';
 /** ຕຳແໜ່ງ px ແບບເກົ່າ (ກ່ອນມີກອບ) — ບໍ່ໃຊ້ແລ້ວ, ລຶບອອກຕອນເປີດໜ້າ */
 const LEGACY_POSITIONS_STORAGE_KEY = 'accountDesktopIconPositions';
 const FOLDERS_STORAGE_KEY = 'accountDesktopFolders';
@@ -354,6 +356,9 @@ const COMPACT_GRID: IconGrid = { width: 92, height: 98, columnPitch: 98, rowPitc
 /** ກອບ: ຂອບໃນ (pad), ໄລຍະລະຫວ່າງກອບ (gap) — px, ຕ້ອງກົງກັບ .life-desktop-section ໃນ _life-desktop.scss (ບໍ່ມີແຖບຊື່) */
 const FRAME = { pad: 6, gap: 16 };
 
+/** ໂທລະສັບ: ໄອຄອນໜຶ່ງອັນແຄບສຸດເທົ່ານີ້ (px) — ຈໍກວ້າງ 360 ຂຶ້ນໄປໄດ້ 4 ຖັນ ຄືໜ້າຫຼັກຂອງໂທລະສັບ */
+const MIN_STACK_PITCH = 80;
+
 /** ຂະໜາດຂອງພື້ນທີ່ວາງໄອຄອນ (nav.life-desktop-shortcuts) */
 export type DesktopArea = { width: number; height: number };
 
@@ -373,6 +378,16 @@ const fitRows = (area: DesktopArea, grid: IconGrid) =>
 
 const frameWidth = (cols: number, grid: IconGrid) => FRAME.pad * 2 + (cols - 1) * grid.columnPitch + grid.width;
 const frameHeight = (rows: number, grid: IconGrid) => FRAME.pad * 2 + (rows - 1) * grid.rowPitch + grid.height;
+
+/**
+ * ຕາໜ່າງແບບຊ້ອນ (ໂທລະສັບ / ແທັບເລັດ): ກອບກວ້າງເຕັມຈໍ, ແບ່ງຖັນໃຫ້ພໍດີ — ເລື່ອນຂຶ້ນ-ລົງຢ່າງດຽວ ບໍ່ມີເມນູລົ້ນອອກຂ້າງ
+ */
+const stackGrid = (base: IconGrid, area: DesktopArea): { grid: IconGrid; cols: number } => {
+  const inner = Math.max(base.width, area.width - FRAME.pad * 2);
+  const cols = Math.max(1, Math.floor(inner / (base === COMPACT_GRID ? MIN_STACK_PITCH : base.columnPitch)));
+  const pitch = Math.floor(inner / cols);
+  return { cols, grid: { ...base, width: pitch, columnPitch: pitch } };
+};
 
 /**
  * The free cell closest to `wanted`, searched in rings outwards so a dropped icon settles right next
@@ -409,7 +424,22 @@ type Cells = Record<string, Cell>;
  * ຊ່ອງ ແລະ ກຸ່ມຢູ່ state ດຽວກັນ — ສ້າງ/ຍຸບກຸ່ມຈຶ່ງປ່ຽນທັງສອງພ້ອມກັນ. drag = ໄອຄອນທີ່ກຳລັງລາກ (ບໍ່ບັນທຶກ).
  * ຊ່ອງຂອງໄອຄອນໃນກອບທີ່ປິດໄວ້ຍັງເກັບຢູ່ໃນ cells — ເປີດກອບຄືນ ໄອຄອນຢູ່ບ່ອນເກົ່າ
  */
-type DesktopLayout = { cells: Cells; folders: DesktopFolder[]; drag: { id: string; position: ShortcutPosition } | null };
+type DesktopLayout = {
+  cells: Cells;
+  /** ລຳດັບໄອຄອນແບບຊ້ອນ (id ຂອງປຸ່ມລັດ ຫຼື ກຸ່ມ) — ອັນທີ່ບໍ່ມີໃນນີ້ ຕໍ່ທ້າຍຕາມລຳດັບເມນູ */
+  order: string[];
+  folders: DesktopFolder[];
+  drag: { id: string; position: ShortcutPosition } | null;
+};
+
+const readStoredOrder = (): string[] => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(ORDER_STORAGE_KEY) ?? '[]') as unknown[];
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+};
 
 const readStoredCells = (): Cells => {
   try {
@@ -490,6 +520,53 @@ const hrOrder = (id: string) => Number(CRM_SHORTCUTS.includes(id));
 
 const orderInFrame: Partial<Record<MenuGroupKey, (id: string) => number>> = { loans: loansOrder, hr: hrOrder };
 
+/** ໄອຄອນຂອງກອບໜຶ່ງ ຕາມລຳດັບຕັ້ງຕົ້ນຂອງມັນ */
+const inFrameOrder = (list: Omit<DesktopItem, 'position'>[], key: MenuGroupKey) => {
+  const inGroup = list.filter((item) => item.section === key);
+  const order = orderInFrame[key];
+  return order ? [...inGroup].sort((a, b) => order(a.id) - order(b.id)) : inGroup;
+};
+
+/** ຕຳແໜ່ງ px ຂອງທຸກໄອຄອນ ຈາກກອບ ແລະ ຊ່ອງຂອງມັນ */
+const positionItems = (list: Omit<DesktopItem, 'position'>[], sections: DesktopSection[], cellOf: Cells, grid: IconGrid): DesktopItem[] =>
+  list.map((item) => {
+    const section = sections.find((frame) => frame.key === item.section)!;
+    const cell = cellOf[item.id];
+    return {
+      ...item,
+      position: {
+        x: section.x + FRAME.pad + cell.col * grid.columnPitch,
+        y: section.y + FRAME.pad + cell.row * grid.rowPitch,
+      },
+    };
+  });
+
+/**
+ * ຈັດແບບຊ້ອນ (ໂທລະສັບ / ແທັບເລັດ): ແຕ່ລະກອບກວ້າງເຕັມຈໍ ຕໍ່ກັນລົງລຸ່ມ, ໄອຄອນລຽງຈາກຊ້າຍໄປຂວາຕາມ `order`
+ * ບໍ່ມີຊ່ອງຫວ່າງ — ໝຸນຈໍແລ້ວລຽງໃໝ່ຕາມຄວາມກວ້າງ
+ */
+const placeStacked = (list: Omit<DesktopItem, 'position'>[], order: string[], cols: number, grid: IconGrid): Placement => {
+  const rank = (id: string) => {
+    const index = order.indexOf(id);
+    return index < 0 ? order.length : index;
+  };
+  const cellOf: Cells = {};
+  const sections: DesktopSection[] = [];
+  let y = 0;
+  MENU_GROUPS.forEach((group) => {
+    const members = [...inFrameOrder(list, group.key)].sort((a, b) => rank(a.id) - rank(b.id));
+    if (!members.length) return;
+    members.forEach((item, index) => {
+      cellOf[item.id] = { col: index % cols, row: Math.floor(index / cols) };
+    });
+    const rows = Math.ceil(members.length / cols);
+    const height = frameHeight(rows, grid);
+    sections.push({ key: group.key, cols, rows, x: 0, y, width: frameWidth(cols, grid), height });
+    y += height + FRAME.gap;
+  });
+  return { items: positionItems(list, sections, cellOf, grid), sections, cellOf };
+};
+
 /**
  * ຈັດກອບ ແລະ ໄອຄອນ: ແຕ່ລະກຸ່ມເມນູ (MENU_GROUPS) ມີກອບຂອງມັນ — ໄອຄອນທີ່ຍັງບໍ່ເຄີຍລາກ ລຽງລົງທາງລຸ່ມກ່ອນ
  * ແລ້ວຂຶ້ນຖັນໃໝ່ (ຖັນ = ຈຳນວນ ÷ ແຖວທີ່ພໍດີຈໍ), ອັນທີ່ລາກແລ້ວຢູ່ຊ່ອງຂອງມັນ. ກອບວາງຈາກຊ້າຍໄປຂວາ,
@@ -501,9 +578,7 @@ const placeLayout = (list: Omit<DesktopItem, 'position'>[], cells: Cells, area: 
   const sections: DesktopSection[] = [];
 
   MENU_GROUPS.forEach((group) => {
-    const inGroup = list.filter((item) => item.section === group.key);
-    const order = orderInFrame[group.key];
-    const members = order ? [...inGroup].sort((a, b) => order(a.id) - order(b.id)) : inGroup;
+    const members = inFrameOrder(list, group.key);
     if (!members.length) return;
     const stored = members.flatMap((item) => (cells[item.id] && cells[item.id].row < maxRows ? [cells[item.id]] : []));
     // ຢ່າງໜ້ອຍ 2 ຖັນ (ມີ 2 ອັນຂຶ້ນໄປ) — ກອບບໍ່ເປັນເສົາສູງແຄບ ແລະ ຊື່ກອບບໍ່ຖືກຕັດ
@@ -552,18 +627,7 @@ const placeLayout = (list: Omit<DesktopItem, 'position'>[], cells: Cells, area: 
     columnWidth = Math.max(columnWidth, section.width);
   });
 
-  const items = list.map((item) => {
-    const section = sections.find((frame) => frame.key === item.section)!;
-    const cell = cellOf[item.id];
-    return {
-      ...item,
-      position: {
-        x: section.x + FRAME.pad + cell.col * grid.columnPitch,
-        y: section.y + FRAME.pad + cell.row * grid.rowPitch,
-      },
-    };
-  });
-  return { items, sections, cellOf };
+  return { items: positionItems(list, sections, cellOf, grid), sections, cellOf };
 };
 
 /**
@@ -574,6 +638,8 @@ const placeLayout = (list: Omit<DesktopItem, 'position'>[], cells: Cells, area: 
  * phone's home screen); the folder stays in the frame of the icon it was dropped on. Cells and folders
  * are per-browser (localStorage), so they stick across visits; anything never dragged sits in menu order.
  *
+ * ໂທລະສັບ / ແທັບເລັດ: ກອບກວ້າງເຕັມຈໍ ຊ້ອນກັນລົງລຸ່ມ ໄອຄອນລຽງຕາມລຳດັບ (placeStacked) — ເລື່ອນຂຶ້ນ-ລົງຢ່າງດຽວ.
+ *
  * ຕາໜ່າງປັບຕາມໜ້າຈໍເອງ: <DesktopMenu> ວັດພື້ນທີ່ແທ້ສົ່ງເຂົ້າ `setArea()` (ResizeObserver) — ແຖວຂອງກອບ
  * ບໍ່ເກີນຄວາມສູງ, ຈໍນ້ອຍກໍ່ໃຊ້ຕາໜ່າງແຄບລົງໃຫ້ກົງກັບຂະໜາດໄອຄອນໃນ CSS.
  *
@@ -582,6 +648,7 @@ const placeLayout = (list: Omit<DesktopItem, 'position'>[], cells: Cells, area: 
 export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   const [layout, setLayout] = useState<DesktopLayout>(() => ({
     cells: readStoredCells(),
+    order: readStoredOrder(),
     folders: readStoredFolders(),
     drag: null,
   }));
@@ -590,7 +657,13 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   const [locked, setLocked] = useState(() => localStorage.getItem(ICONS_LOCKED_STORAGE_KEY) === 'true');
   /** ພື້ນທີ່ວາງໄອຄອນ — ຄາດຄະເນໄວ້ກ່ອນ ແລ້ວ <DesktopMenu> ວັດແທ້ສົ່ງມາທັບຕອນ mount/ປ່ຽນຂະໜາດ */
   const [area, setArea] = useState<DesktopArea>(estimateArea);
-  const grid = useIsTablet() ? COMPACT_GRID : WIDE_GRID;
+  const compact = useIsTablet();
+  const touch = useIsTouch();
+  /** ໂທລະສັບ / ແທັບເລັດ — ກອບຊ້ອນກັນລົງລຸ່ມ ເຕັມຄວາມກວ້າງ, ໄອຄອນຢູ່ຕາມລຳດັບ (ບໍ່ມີຊ່ອງຕາຍຕົວ) */
+  const stacked = compact || touch;
+  const base = compact ? COMPACT_GRID : WIDE_GRID;
+  const stack = stackGrid(base, area);
+  const grid = stacked ? stack.grid : base;
   const sole = soleGroupOf(menuIds);
   const sectionOf = (id: ShortcutId) => sole ?? groupOfShortcut(id);
   /** ບໍ່ມີກອບ = ບໍ່ມີກອບທີ່ປິດໄວ້ */
@@ -599,6 +672,10 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   useEffect(() => {
     localStorage.setItem(CELLS_STORAGE_KEY, JSON.stringify(layout.cells));
   }, [layout.cells]);
+
+  useEffect(() => {
+    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(layout.order));
+  }, [layout.order]);
 
   useEffect(() => {
     localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(layout.folders));
@@ -613,10 +690,34 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   }, [locked]);
 
   /** ກອບທີ່ປິດໄວ້ບໍ່ຖືກຈັດວາງ — ກອບອື່ນເລື່ອນມາແທນບ່ອນ */
-  const place = (current: DesktopLayout) =>
-    placeLayout(listItems(menuIds, current.folders, sole).filter((item) => !hiddenSections.includes(item.section)), current.cells, area, grid);
-  /** ປັກຊ່ອງຂອງທຸກອັນທີ່ເຫັນຢູ່ — ບວກຊ່ອງທີ່ເກັບໄວ້ຂອງອັນທີ່ບໍ່ເຫັນ (ກອບທີ່ປິດ) ບໍ່ໃຫ້ຫາຍ */
-  const pinnedCells = (current: DesktopLayout, placement: Placement): Cells => ({ ...current.cells, ...placement.cellOf });
+  const place = (current: DesktopLayout) => {
+    const list = listItems(menuIds, current.folders, sole).filter((item) => !hiddenSections.includes(item.section));
+    return stacked ? placeStacked(list, current.order, stack.cols, grid) : placeLayout(list, current.cells, area, grid);
+  };
+  /**
+   * ປັກຊ່ອງຂອງທຸກອັນທີ່ເຫັນຢູ່ — ບວກຊ່ອງທີ່ເກັບໄວ້ຂອງອັນທີ່ບໍ່ເຫັນ (ກອບທີ່ປິດ) ບໍ່ໃຫ້ຫາຍ.
+   * ແບບຊ້ອນບໍ່ປັກຊ່ອງ (ໃຊ້ `order`) — ຊ່ອງຂອງຈໍໃຫຍ່ຄືເກົ່າ
+   */
+  const pinnedCells = (current: DesktopLayout, placement: Placement): Cells =>
+    (stacked ? current.cells : { ...current.cells, ...placement.cellOf });
+
+  /** id ຂອງກອບໜຶ່ງ ຕາມລຳດັບທີ່ເຫັນ (ຊ້າຍໄປຂວາ, ເທິງລົງລຸ່ມ) */
+  const shownOrder = (placement: Placement, section: MenuGroupKey) =>
+    placement.items
+      .filter((item) => item.section === section)
+      .map((item) => ({ id: item.id, cell: placement.cellOf[item.id] }))
+      .sort((a, b) => a.cell.row - b.cell.row || a.cell.col - b.cell.col)
+      .map(({ id }) => id);
+  const mergeOrder = (order: string[], ids: string[]) => [...order.filter((id) => !ids.includes(id)), ...ids];
+  /** ແບບຊ້ອນ: ວາງ `id` ໃສ່ລຳດັບທີ່ກົງກັບ px `position` ໃນກອບ `section` */
+  const orderNear = (placement: Placement, section: MenuGroupKey, position: ShortcutPosition, id: string) => {
+    const ids = shownOrder(placement, section).filter((other) => other !== id);
+    const top = placement.sections.find((frame) => frame.key === section)?.y ?? 0;
+    const col = Math.min(stack.cols - 1, Math.max(0, Math.round((position.x - FRAME.pad) / grid.columnPitch)));
+    const row = Math.max(0, Math.round((position.y - top - FRAME.pad) / grid.rowPitch));
+    ids.splice(Math.min(ids.length, row * stack.cols + col), 0, id);
+    return ids;
+  };
 
   /**
    * ຊ່ອງໃນກອບ `section` ທີ່ໃກ້ກັບ px `position` ທີ່ສຸດ ແລະ ຍັງຫວ່າງ. ປ່ອຍຊິດຂອບກອບ (ເກີນໄປບໍ່ເກີນ 1 ຊ່ອງ)
@@ -662,6 +763,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       if (!target) {
         const dropped = placement.items.find((item) => item.id === id);
         if (!dropped || current.drag?.id !== id) return released;
+        if (stacked) return { ...released, order: mergeOrder(current.order, orderNear(placement, dropped.section, current.drag.position, id)) };
         const cell = cellNear(placement, dropped.section, current.drag.position, id);
         return { ...released, cells: { ...pinnedCells(current, placement), [id]: cell } };
       }
@@ -681,7 +783,10 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
 
       return {
         ...released,
-        cells: { ...withoutCells(cells, target.id), [newFolderId]: cells[target.id] },
+        cells: { ...withoutCells(cells, target.id), ...(cells[target.id] ? { [newFolderId]: cells[target.id] } : {}) },
+        order: stacked
+          ? mergeOrder(current.order, shownOrder(placement, target.section).flatMap((other) => (other === id ? [] : [other === target.id ? newFolderId : other])))
+          : current.order,
         folders: [...current.folders, { id: newFolderId, name: '', items: [target.id as ShortcutId, dropped], section: target.section }],
       };
     });
@@ -696,13 +801,16 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       const folder = current.folders.find((item) => item.id === folderId);
       if (!folder) return current;
       const placement = place(current);
-      const cells: Cells = { ...pinnedCells(current, placement), [id]: cellNear(placement, sectionOf(id), position, id) };
+      const pinned = pinnedCells(current, placement);
+      const cells: Cells = stacked ? pinned : { ...pinned, [id]: cellNear(placement, sectionOf(id), position, id) };
+      const order = stacked ? mergeOrder(current.order, orderNear(placement, sectionOf(id), position, id)) : current.order;
       const remaining = folder.items.filter((member) => member !== id);
       const drag = { id, position };
 
       if (remaining.length > 1) {
         return {
           cells,
+          order,
           drag,
           folders: current.folders.map((item) => (item.id === folderId ? { ...item, items: remaining } : item)),
         };
@@ -712,6 +820,10 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
       const keepsCell = remaining.length === 1 && sectionOf(remaining[0]) === folderSection && cells[folderId];
       return {
         cells: { ...withoutCells(cells, folderId), ...(keepsCell ? { [remaining[0]]: cells[folderId] } : {}) },
+        // ລຳດັບເກົ່າຂອງອັນທີ່ເຫຼືອ (ກ່ອນເຂົ້າກຸ່ມ) ບໍ່ໃຊ້ແລ້ວ — ມັນຢູ່ບ່ອນຂອງກຸ່ມແທນ
+        order: order
+          .filter((other) => !remaining.includes(other as ShortcutId))
+          .map((other) => (other === folderId && remaining.length ? remaining[0] : other)),
         drag,
         folders: current.folders.filter((item) => item.id !== folderId),
       };
@@ -739,7 +851,7 @@ export const useDesktopLayout = (menuIds: ShortcutId[]) => {
   };
 
   /** "Arrange icons" — every icon and folder back in menu order inside its frame (folders are kept). */
-  const resetPositions = () => setLayout((current) => ({ ...current, cells: {} }));
+  const resetPositions = () => setLayout((current) => ({ ...current, cells: {}, order: [] }));
 
   const closeSection = (key: MenuGroupKey) =>
     setClosedSections((current) => (current.includes(key) ? current : [...current, key]));

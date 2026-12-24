@@ -134,6 +134,7 @@ $desktop-tones: (
   bottom: 72px;
   left: clamp(16px, 2.8vw, 42px);
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
@@ -179,7 +180,10 @@ $desktop-tones: (
   background: transparent;
   font: inherit;
   cursor: grab;
-  touch-action: none;
+  // ນິ້ວເລື່ອນໜ້າໄດ້ເຖິງຈະຖືກໄອຄອນ — ກົດຄ້າງຈຶ່ງລາກ (DesktopMenu)
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
   text-shadow: 0 2px 5px rgba(0, 15, 52, 0.88);
   animation: life-desktop-enter 520ms calc(80ms + var(--shortcut-order) * 55ms) both;
   transition: background 180ms ease, border-color 180ms ease, transform 180ms ease, left 260ms ease, top 260ms ease;
@@ -368,7 +372,9 @@ $desktop-tones: (
   background: transparent;
   font: inherit;
   cursor: grab;
-  touch-action: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
   transition: background 160ms ease, border-color 160ms ease;
 
   &:hover,
@@ -1478,7 +1484,7 @@ $desktop-tones: (
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 16px;
   // ເຂັ້ມກວ່າກ່ອງໂມງເລັກໜ້ອຍ — ກ່ອງສູງ ທັບໄອຄອນ desktop ຫຼາຍ (ບໍ່ໃຫ້ເຫັນຊື່ໄອຄອນຊ້ອນຢູ່ຫຼັງ)
-  background: linear-gradient(rgba(2, 14, 24, 0.55), rgba(2, 14, 24, 0.55)), var(--desktop-glass-strong);
+  background: linear-gradient(rgba(2, 14, 24, 0.55), rgba(2, 14, 24, 0.55)), linear-gradient(var(--desktop-glass-strong), var(--desktop-glass-strong)), var(--wallpaper-solid);
   box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
   backdrop-filter: blur(28px) saturate(150%);
   animation: life-desktop-enter 160ms ease both;
@@ -1744,7 +1750,7 @@ $desktop-tones: (
   padding: 18px 16px 14px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 14px;
-  background: var(--desktop-glass-strong);
+  background: linear-gradient(var(--desktop-glass-strong), var(--desktop-glass-strong)), var(--wallpaper-solid);
   box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
   backdrop-filter: blur(28px) saturate(150%);
   animation: life-desktop-enter 160ms ease both;
@@ -1951,7 +1957,7 @@ $desktop-tones: (
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 10px;
-  background: var(--desktop-glass-strong);
+  background: linear-gradient(var(--desktop-glass-strong), var(--desktop-glass-strong)), var(--wallpaper-solid);
   box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
   backdrop-filter: blur(28px) saturate(150%);
 }
@@ -2053,7 +2059,7 @@ $desktop-tones: (
   text-shadow: none;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 12px;
-  background: var(--desktop-glass-strong);
+  background: linear-gradient(var(--desktop-glass-strong), var(--desktop-glass-strong)), var(--wallpaper-solid);
   box-shadow: 0 16px 40px rgba(0, 13, 49, 0.42);
   backdrop-filter: blur(28px) saturate(150%);
   animation: life-desktop-enter 160ms ease both;
@@ -2132,17 +2138,13 @@ $desktop-tones: (
     min-height: 460px;
   }
 
-  .life-desktop-shortcuts {
-    top: 14px;
-    left: 10px;
-    grid-template-columns: repeat(2, 92px);
-    grid-auto-rows: 98px;
-    gap: 5px;
-  }
+  .life-desktop-shortcuts { top: 12px; right: 10px; bottom: 62px; left: 10px; }
+  // ມີປຸ່ມເຕັມໜ້າຈໍ = ຫວ່າງເທິງໃຫ້ມັນ ບໍ່ທັບໄອຄອນແຖວທຳອິດ (ໃນໂປຣແກຣມທີ່ຕິດຕັ້ງແລ້ວ ບໍ່ມີປຸ່ມ)
+  .life-fullscreen-tab ~ .life-desktop-shortcuts { top: 40px; }
 
-  .life-desktop-shortcut { width: 92px; gap: 5px; padding: 6px 4px; }
-  .life-desktop-shortcut-icon { width: 44px; height: 44px; font-size: 19px; }
-  .life-desktop-shortcut > span:last-child { font-size: 10px; }
+  .life-desktop-shortcut { gap: 5px; padding: 6px 2px; }
+  .life-desktop-shortcut-icon { width: 48px; height: 48px; font-size: 20px; }
+  .life-desktop-shortcut > span:last-child { font-size: 11px; line-height: 1.3; }
   .life-desktop-shortcut-icon.is-folder { padding: 4px; }
   .life-desktop-folder-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .life-desktop-folder-app > span:last-child { font-size: 11px; }
@@ -2156,12 +2158,39 @@ $desktop-tones: (
 
   .life-start-search { margin: 18px 18px 16px; }
   .life-start-heading { padding-inline: 20px; }
-  .life-start-apps { grid-template-columns: repeat(2, 1fr); padding-inline: 14px; }
+  // 4 ຖັນຄືໜ້າຫຼັກ — ເຫັນເມນູໄດ້ຫຼາຍໂດຍບໍ່ຕ້ອງເລື່ອນ
+  .life-start-apps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-inline: 10px; }
+  .life-start-apps a,
+  .life-start-apps button { gap: 6px; padding: 9px 2px 8px; font-size: 11px; line-height: 1.3; }
   .life-start-footer { padding-inline: 20px; }
   .life-taskbar-user-name { display: none; }
   .life-taskbar-user-btn { padding-right: 3px; }
-  .life-taskbar-tray { padding: 0 8px; }
-  .life-taskbar-left { gap: 8px; padding: 0 10px; }
+  // ແຖບແຄບ: ປຸ່ມຊ້າຍ ແລະ ຂວາຢູ່ໃນຈໍສະເໝີ, ໜ້າຕ່າງທີ່ເປີດຢູ່ (ກາງ) ເລື່ອນຂ້າງ ໂດຍປຸ່ມເມນູຄ້າງຢູ່ກັບທີ່
+  .life-taskbar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .life-taskbar-tray { gap: 6px; padding: 0 8px 0 4px; }
+  .life-taskbar-left { gap: 6px; padding: 0 4px 0 8px; }
+
+  .life-taskbar-apps.is-center {
+    max-width: 100%;
+    padding-block: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+
+    > button { flex: none; }
+
+    > button:first-child {
+      position: sticky;
+      z-index: 1;
+      left: 0;
+      background: var(--wallpaper-solid);
+    }
+  }
+
+  // ໂທລະສັບມີໂມງຂອງມັນຢູ່ເທິງຈໍແລ້ວ — ເອົາບ່ອນໃຫ້ໜ້າຕ່າງທີ່ເປີດຢູ່
+  .life-taskbar-clock { display: none; }
   .settings-menu { width: min(348px, calc(100vw - 24px)); }
 }
 
