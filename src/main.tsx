@@ -8,6 +8,7 @@ import 'rsuite/dist/rsuite.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import './scss/react.scss';
 import './config/axiosSetup';
+import './utils/installApp';
 
 export function AppRouter(): React.ReactElement | null {
   return useRoutes(AppRoute);

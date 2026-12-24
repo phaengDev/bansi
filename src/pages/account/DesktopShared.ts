@@ -5,76 +5,49 @@ import { type LangCode } from '../../context/LanguageContext';
 import type { AppWindowHandle } from '../../components/Elements/AppWindow';
 
 /**
- * Account-only color themes — deep, low-saturation "banking" palettes over a faint ledger grid
- * (see the `$account-themes` map in _life-desktop.scss). They deliberately don't reuse the Life
- * desktop's insurance themes (protect/family/health…) or its lifebuoy bloom rings.
+ * Desktop backgrounds. Every colour and picture is defined once, in _life-desktop.scss (`$desktop-tones` and
+ * `$desktop-pictures`); the swatches in the settings panel read the same `data-wallpaper` rules, so nothing
+ * has to be kept in step here except the ids and their names.
  */
 export type WallpaperColorId =
-  | 'acc-ledger'
-  | 'acc-navy'
-  | 'acc-graphite'
-  | 'acc-treasury'
-  | 'acc-slate'
-  | 'acc-bronze'
-  | 'acc-burgundy'
-  | 'acc-plum';
-/** Accounting artwork only — the insurance photos (shield, family, umbrella…) stay with the Life desktop. */
-export type WallpaperPhotoId = 'finance' | 'ledger' | 'rosette' | 'contour' | 'silk';
+  | 'tone-ocean'
+  | 'tone-emerald'
+  | 'tone-kuangsi'
+  | 'tone-midnight'
+  | 'tone-orchid'
+  | 'tone-champa'
+  | 'tone-sunset'
+  | 'tone-gold';
+/** Our own artwork: the modules of the system (accounts, HR, credit, customers, reports) and two Lao scenes. */
+export type WallpaperPhotoId =
+  | 'finance'
+  | 'people'
+  | 'credit'
+  | 'crm'
+  | 'report'
+  | 'thatluang'
+  | 'mekong';
 export type WallpaperId = WallpaperColorId | WallpaperPhotoId;
 
-// More than fit the settings flyout at once on purpose — that swatch row scrolls sideways.
-export const wallpaperColorIds: readonly WallpaperColorId[] = [
-  'acc-ledger',
-  'acc-navy',
-  'acc-graphite',
-  'acc-treasury',
-  'acc-slate',
-  'acc-bronze',
-  'acc-burgundy',
-  'acc-plum',
-];
-export const wallpaperPhotoIds: readonly WallpaperPhotoId[] = ['finance', 'ledger', 'rosette', 'contour', 'silk'];
-export const wallpaperIds: readonly WallpaperId[] = [...wallpaperColorIds, ...wallpaperPhotoIds];
-
-/** Two-stop preview for each color theme's swatch button — its base tone into its accent line color. */
-export const wallpaperSwatches: Record<WallpaperColorId, [string, string]> = {
-  'acc-ledger': ['#0d3b31', '#7fc8a4'],
-  'acc-navy': ['#0f1f3f', '#d4b46a'],
-  'acc-graphite': ['#1a1e24', '#9fb0c3'],
-  'acc-treasury': ['#0a3339', '#6fd1cf'],
-  'acc-slate': ['#1e2d3d', '#a9c1d9'],
-  'acc-bronze': ['#3a2511', '#e2bd7a'],
-  'acc-burgundy': ['#3a1019', '#e0a38a'],
-  'acc-plum': ['#2b1a3f', '#c6a8e6'],
+/** Dict key (src/i18n/lao-dict.ts) for each background's display name, for use with useT()/t(). */
+export const wallpaperColors: Record<WallpaperColorId, string> = {
+  'tone-ocean': 'desktopToneOcean',
+  'tone-emerald': 'desktopToneEmerald',
+  'tone-kuangsi': 'desktopToneKuangsi',
+  'tone-midnight': 'desktopToneMidnight',
+  'tone-orchid': 'desktopToneOrchid',
+  'tone-champa': 'desktopToneChampa',
+  'tone-sunset': 'desktopToneSunset',
+  'tone-gold': 'desktopToneGold',
 };
-
-/** Dict key (src/i18n/lao-dict.ts) for each wallpaper's display name, for use with useT()/t(). */
-export const wallpaperNameKeys: Record<WallpaperId, string> = {
-  finance: 'accountWallpaperFinance',
-  ledger: 'accountWallpaperLedger',
-  rosette: 'accountWallpaperRosette',
-  contour: 'accountWallpaperContour',
-  silk: 'accountWallpaperSilk',
-  'acc-ledger': 'accountThemeLedger',
-  'acc-navy': 'accountThemeNavy',
-  'acc-graphite': 'accountThemeGraphite',
-  'acc-treasury': 'accountThemeTreasury',
-  'acc-slate': 'accountThemeSlate',
-  'acc-bronze': 'accountThemeBronze',
-  'acc-burgundy': 'accountThemeBurgundy',
-  'acc-plum': 'accountThemePlum',
-};
-
-/**
- * Thumbnail for each photo wallpaper's swatch button — the same image is also shown full-size on
- * the desktop (background-size: cover, see [data-wallpaper] in _life-desktop.scss).
- */
 export const wallpaperPhotos: Record<WallpaperPhotoId, string> = {
-  finance: '/assets/img/desktop/finance-wallpaper.svg',
-  ledger: '/assets/img/desktop/ledger-wallpaper.svg',
-  rosette: '/assets/img/desktop/rosette-wallpaper.svg',
-  contour: '/assets/img/desktop/contour-wallpaper.svg',
-  silk: '/assets/img/desktop/silk-wallpaper.svg',
+  finance: 'desktopPictureFinance',
+  people: 'desktopPicturePeople',
+  credit: 'desktopPictureCredit',
+  crm: 'desktopPictureCrm',
+  report: 'desktopPictureReport',
+  thatluang: 'desktopPictureThatluang',
+  mekong: 'desktopPictureMekong',
 };
 
 // The previous fixed illustration stored only a chrome color under accountDesktopWallpaper.
@@ -86,7 +59,7 @@ export const useWallpaper = () => {
   const [wallpaper, setWallpaper] = useState<WallpaperId>(() => {
     try {
       const stored = localStorage.getItem(WALLPAPER_STORAGE_KEY) as WallpaperId | null;
-      if (stored && wallpaperIds.includes(stored)) return stored;
+      if (stored && (stored in wallpaperColors || stored in wallpaperPhotos)) return stored;
     } catch {
       // malformed/blocked storage — fall through to the default
     }
@@ -99,6 +72,9 @@ export const useWallpaper = () => {
     // Overlay ຂອງ RSuite (Popover/Tooltip) ຖືກ render ຢູ່ <body> ນອກ .life-desktop ຈຶ່ງບໍ່ໄດ້ຮັບ
     // ຕົວແປ --app-chrome-* ຈາກມັນ — ຕິດ attribute ໄວ້ທີ່ <html> ນຳ ສີຈຶ່ງໄປເຖິງ (ເບິ່ງ _life-desktop.scss)
     document.documentElement.setAttribute('data-wallpaper', wallpaper);
+    // ຕິດຕັ້ງເປັນໂປຣແກຣມ: ແຖບເທິງຂອງໜ້າຕ່າງໃຊ້ສີດຽວກັບພື້ນຫຼັງ
+    const solid = getComputedStyle(document.documentElement).getPropertyValue('--wallpaper-solid').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', solid);
     return () => document.documentElement.removeAttribute('data-wallpaper');
   }, [wallpaper]);
 

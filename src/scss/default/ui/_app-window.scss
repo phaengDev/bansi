@@ -46,7 +46,7 @@
   color: #eaf7ff;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   // Trust blue unless a host page tints it — the Life desktop feeds these three vars from the active
-  // wallpaper theme, so a colour wallpaper carries through to the titlebar (photos keep this blue).
+  // wallpaper, so its colour carries through to the titlebar.
   background:
     linear-gradient(
       90deg,

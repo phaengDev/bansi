@@ -6,4 +6,6 @@ export const BRAND = {
   logo: '/assets/img/logo/ensure-line.png',
   /** ໂລໂກ້ເຕັມ ມີຊື່ — ຕົວໜັງສືສີຂາວ ສຳລັບພື້ນສີເຂັ້ມເທົ່ານັ້ນ (ພື້ນໂປ່ງ) */
   logoFull: '/assets/img/logo/ensure-line-full.png',
+  /** ໄອຄອນຂອງໂປຣແກຣມທີ່ຕິດຕັ້ງ (ອັນດຽວກັບໃນ public/manifest.json) */
+  appIcon: '/assets/img/app/icon-192.png',
 } as const;

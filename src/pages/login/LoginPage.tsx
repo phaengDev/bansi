@@ -6,6 +6,7 @@ import { type LangCode, useLanguage, useT } from '../../context/LanguageContext'
 import { langLabels, localeByLanguage } from '../account/DesktopShared';
 import { PLAN_MODULES } from '../account/companyPlan';
 import { BRAND } from '../../utils/brand';
+import { useInstallApp } from '../../utils/installApp';
 import LoginScene from './LoginScene';
 import WeatherIcon from './WeatherIcon';
 import { dayPartOf, skyOf, useLoginWeather } from './loginWeather';
@@ -64,6 +65,7 @@ const LoginPage: React.FC = () => {
     const [capsLock, setCapsLock] = useState(false);
     const [now, setNow] = useState(() => new Date());
     const weather = useLoginWeather();
+    const { isInstalled, install, steps } = useInstallApp();
     const phoneRef = useRef<HTMLInputElement>(null);
     const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -132,6 +134,14 @@ const LoginPage: React.FC = () => {
                     <strong>{BRAND.company}</strong>
                     <small>{t('login.tagline')}</small>
                 </span>
+                {!isInstalled && (
+                    <div className="bansi-login-install">
+                        <button type="button" title={t('installAppHint')} onClick={install}>
+                            <i className="fa-solid fa-download" aria-hidden="true" /> {t('installAppLabel')}
+                        </button>
+                        {steps && <p role="status">{t(steps)}</p>}
+                    </div>
+                )}
             </header>
 
             <section className="bansi-login-hero">

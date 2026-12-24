@@ -1,14 +1,9 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { Toggle } from 'rsuite';
 import { useT } from '../../context/LanguageContext';
-import {
-  wallpaperColorIds,
-  wallpaperNameKeys,
-  wallpaperPhotoIds,
-  wallpaperPhotos,
-  wallpaperSwatches,
-  type WallpaperId,
-} from './DesktopShared';
+import { BRAND } from '../../utils/brand';
+import { useInstallApp } from '../../utils/installApp';
+import { wallpaperColors, wallpaperPhotos, type WallpaperId } from './DesktopShared';
 
 type DesktopSettingsProps = {
   taskbarPinned: boolean;
@@ -25,107 +20,39 @@ type DesktopSettingsProps = {
   onSelectWallpaper: (id: WallpaperId) => void;
 };
 
-type WallpaperSwatchProps = {
-  id: WallpaperId;
-  label: string;
-  selected: boolean;
-  preview: React.CSSProperties;
+type WallpaperSwatchesProps = {
+  /** background id → dict key of its name */
+  names: Partial<Record<WallpaperId, string>>;
+  selected: WallpaperId;
   onSelect: (id: WallpaperId) => void;
 };
 
-type StripDragState = {
-  pointerId: number;
-  startX: number;
-  startScroll: number;
-  dragging: boolean;
-} | null;
-
-/** How far the pointer has to travel before it counts as a drag rather than a click on a swatch. */
-const DRAG_THRESHOLD = 5;
-
-/**
- * A swatch row that scrolls sideways. It shows four at a time with no visible scrollbar, so the row
- * is dragged with the mouse instead — grab anywhere and pull. A press that never travels past
- * DRAG_THRESHOLD stays a plain click, so picking a wallpaper still works exactly as before; one that
- * does is swallowed on the way back up so the drag can't accidentally select whatever it ended on.
- */
-const ScrollStrip: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const stripRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<StripDragState>(null);
-  const draggedRef = useRef(false);
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const strip = stripRef.current;
-    if (!strip || event.button !== 0) return;
-    draggedRef.current = false;
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startScroll: strip.scrollLeft,
-      dragging: false,
-    };
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragRef.current;
-    const strip = stripRef.current;
-    if (!state || state.pointerId !== event.pointerId || !strip) return;
-
-    const deltaX = event.clientX - state.startX;
-    if (!state.dragging) {
-      if (Math.abs(deltaX) < DRAG_THRESHOLD) return;
-      state.dragging = true;
-      draggedRef.current = true;
-      // Captured only once it really is a drag, so a plain click still reaches the swatch button.
-      strip.setPointerCapture(event.pointerId);
-    }
-    strip.scrollLeft = state.startScroll - deltaX;
-  };
-
-  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragRef.current;
-    const strip = stripRef.current;
-    if (!state || state.pointerId !== event.pointerId) return;
-    if (state.dragging && strip?.hasPointerCapture(event.pointerId)) {
-      strip.releasePointerCapture(event.pointerId);
-    }
-    dragRef.current = null;
-  };
+/** One button per background, all in sight at once. The preview is the real thing: same `data-wallpaper` rules as the desktop. */
+const WallpaperSwatches: React.FC<WallpaperSwatchesProps> = ({ names, selected, onSelect }) => {
+  const t = useT();
 
   return (
-    <div
-      ref={stripRef}
-      className="settings-menu-swatches"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onClickCapture={(event) => {
-        if (!draggedRef.current) return;
-        event.preventDefault();
-        event.stopPropagation();
-        draggedRef.current = false;
-      }}
-    >
-      {children}
+    <div className="settings-menu-swatches">
+      {(Object.keys(names) as WallpaperId[]).map((id) => (
+        <button
+          key={id}
+          type="button"
+          className="settings-menu-swatch"
+          onClick={() => onSelect(id)}
+          aria-pressed={selected === id}
+        >
+          <span className="settings-menu-swatch-preview" data-wallpaper={id}>
+            {selected === id && <i className="fa-solid fa-check" aria-hidden="true" />}
+          </span>
+          <span className="settings-menu-swatch-label">{t(names[id] ?? id)}</span>
+        </button>
+      ))}
     </div>
   );
 };
 
-const WallpaperSwatch: React.FC<WallpaperSwatchProps> = ({ id, label, selected, preview, onSelect }) => (
-  <button
-    type="button"
-    className="settings-menu-swatch"
-    onClick={() => onSelect(id)}
-    aria-pressed={selected}
-    title={label}
-  >
-    <span className={`settings-menu-swatch-preview ${selected ? 'is-selected' : ''}`} style={preview}>
-      {selected && <i className="fa-solid fa-check" aria-hidden="true" />}
-    </span>
-    <span className="settings-menu-swatch-label">{label}</span>
-  </button>
-);
+/** ຂໍ້ຄວາມຂຶ້ນຢູ່ທ້າຍເມນູ — ເລື່ອນໃຫ້ເຫັນ */
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
 
 /**
  * The rows inside the Desktop Settings flyout (see the corner icon in the taskbar) — a plain list,
@@ -143,6 +70,7 @@ const DesktopSettings: React.FC<DesktopSettingsProps> = ({
   onSelectWallpaper,
 }) => {
   const t = useT();
+  const { isInstalled, install, steps } = useInstallApp();
 
   return (
     <div className="settings-menu-body">
@@ -217,51 +145,43 @@ const DesktopSettings: React.FC<DesktopSettingsProps> = ({
 
       <div className="settings-menu-section">{t('lifeSettingsWallpaperSection')}</div>
 
-      {/* Row 1 — solid color themes */}
+      {/* Colours */}
       <div className="settings-menu-row is-label-only">
         <span className="settings-menu-row-label">
           <i className="fa-solid fa-palette" aria-hidden="true" />
           {t('lifeSettingsWallpaperColorLabel')}
         </span>
       </div>
-      <ScrollStrip>
-        {wallpaperColorIds.map((id) => {
-          const [from, to] = wallpaperSwatches[id];
-          return (
-            <WallpaperSwatch
-              key={id}
-              id={id}
-              label={t(wallpaperNameKeys[id])}
-              selected={wallpaper === id}
-              preview={{ '--swatch-from': from, '--swatch-to': to } as React.CSSProperties}
-              onSelect={onSelectWallpaper}
-            />
-          );
-        })}
-      </ScrollStrip>
+      <WallpaperSwatches names={wallpaperColors} selected={wallpaper} onSelect={onSelectWallpaper} />
 
-      {/* Row 2 — photo wallpapers */}
+      {/* Pictures */}
       <div className="settings-menu-row is-label-only">
         <span className="settings-menu-row-label">
           <i className="fa-regular fa-image" aria-hidden="true" />
           {t('lifeSettingsWallpaperPhotoLabel')}
         </span>
       </div>
-      <ScrollStrip>
-        {wallpaperPhotoIds.map((id) => (
-          <WallpaperSwatch
-            key={id}
-            id={id}
-            label={t(wallpaperNameKeys[id])}
-            selected={wallpaper === id}
-            preview={{ backgroundImage: `url(${wallpaperPhotos[id]})` }}
-            onSelect={onSelectWallpaper}
-          />
-        ))}
-      </ScrollStrip>
+      <WallpaperSwatches names={wallpaperPhotos} selected={wallpaper} onSelect={onSelectWallpaper} />
 
-      <div className="settings-menu-section">{t('lifeSettingsMoreSection')}</div>
-      <p className="settings-menu-hint">{t('lifeSettingsMoreHint')}</p>
+      {!isInstalled && (
+        <>
+          <div className="settings-menu-section">{t('lifeSettingsMoreSection')}</div>
+          <div className="settings-menu-row">
+            <span className="settings-menu-row-label">
+              <img className="settings-menu-app-icon" src={BRAND.appIcon} alt="" width={38} height={38} />
+              <span>
+                {t('installAppLabel')}
+                <small className="settings-menu-row-hint">{t('installAppHint')}</small>
+              </span>
+            </span>
+            <button type="button" className="settings-menu-btn" onClick={install}>
+              {t('installAppButton')}
+            </button>
+          </div>
+          {steps && <p ref={reveal} className="settings-menu-hint" role="status">{t(steps)}</p>}
+        </>
+      )}
+
     </div>
   );
 };

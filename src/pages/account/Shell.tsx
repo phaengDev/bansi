@@ -471,12 +471,7 @@ const AccountShell: React.FC = () => {
         setLangMenuOpen(false);
       }}
     >
-      <div className="life-desktop-wallpaper" aria-hidden="true">
-        <div className="life-desktop-glow" />
-        <div className="life-desktop-bloom life-desktop-bloom--back" />
-        <div className="life-desktop-bloom life-desktop-bloom--middle" />
-        <div className="life-desktop-bloom life-desktop-bloom--front" />
-      </div>
+      <div className="life-desktop-wallpaper" aria-hidden="true" />
       <div className={`life-desktop-stage ${!taskbarVisible ? 'is-full' : ''}`}>
         <Outlet context={outletContext} />
       </div>
