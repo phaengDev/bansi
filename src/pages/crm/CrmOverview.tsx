@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { DateRangePicker, Loader } from 'rsuite';
 import moment from 'moment';
+import { formatNumber } from '../../utils/configApi';
 import { useCurrency } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import { FilterSelect } from '../account/setting/settingKit';
@@ -9,12 +10,13 @@ import { CountUp, Sparkline } from '../account/journal/OverviewCharts';
 import { DeltaPill } from '../account/journal/OverviewCards';
 import { previousRange, rangeOf, type Range } from '../account/journal/reportData';
 import {
-  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUS_ORDER, durationText, isOpenQuote, quoteMoney, stageName, useCrmProjects, useCrmSummary, useCrmTeams,
+  QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUS_ORDER, durationText, byCurrency, isOpenQuote, namedTotals, stageName, useCrmProjects, useCrmSummary, useCrmTeams,
   type CrmStage, type Quote, type Scope, type SummaryBucket, type TeamFilter,
 } from './crmApi';
-import { StageBadge, TeamBadge } from './crmKit';
+import { MoneyLines, StageBadge, TeamBadge } from './crmKit';
 import { ActivityHeat, Funnel, TrendChart, WinRing, amountIn } from './CrmReportCharts';
-import { Attention, Leaders, QuoteDrawer, type DrawerSection, type DrawerState } from './CrmReportLists';
+import { QuoteDrawer, type DrawerSection, type DrawerState } from './CrmDrawer';
+import { Attention, Leaders } from './CrmReportLists';
 
 /** ຂັ້ນທີ່ນັບເວລາສະເລ່ຍ (ຂັ້ນທີ່ປິດແລ້ວ ໃບຢູ່ຕະຫຼອດໄປ ບໍ່ນັບ) */
 const TIMED = [QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_ON_HOLD];
@@ -127,15 +129,14 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
 
   const summary = data?.data;
   const curName = (id: string) => (id ? String(currencies.find((c) => String(c.value) === id)?.label ?? 'LAK') : 'LAK');
-  /** ສະກຸນທີ່ມີໃນລາຍງານ — ກີບກ່ອນ, ແລ້ວຕາມຍອດ */
+  /** ສະກຸນທີ່ມີໃນລາຍງານ — ກີບກ່ອນ, ແລ້ວຕາມຊື່ */
   const present = useMemo(() => {
     if (!summary) return [] as string[];
     const sums = new Map<string, number>();
     const add = (totals: Record<string, number>) => Object.entries(totals).forEach(([id, v]) => sums.set(id, (sums.get(id) ?? 0) + v));
     Object.values(summary.by_status).forEach((b) => add(b.totals));
     summary.trend.forEach((m) => { add(m.created.totals); add(m.won.totals); });
-    const isKip = (id: string) => /^(LAK|KIP)$/i.test(curName(id));
-    return [...sums].filter(([, v]) => v > 0).sort((a, b) => Number(isKip(b[0])) - Number(isKip(a[0])) || b[1] - a[1]).map(([id]) => id);
+    return [...sums].filter(([, v]) => v > 0).map(([id]) => id).sort((a, b) => byCurrency(curName(a), curName(b)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary, currencies]);
 
@@ -149,10 +150,10 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
   const idsOf = (...statuses: number[]) => statuses.flatMap((s) => summary.by_status[s]?.ids ?? []);
   const openBuckets = [QUOTE_FOLLOWING, QUOTE_ON_HOLD].map((s) => summary.by_status[s]).filter((b): b is SummaryBucket => !!b);
   const pipeline = openBuckets.reduce((n, b) => n + amountIn(b, cur), 0);
-  const otherPipeline = present.filter((id) => id !== cur)
-    .map((id) => ({ id, sum: openBuckets.reduce((n, b) => n + amountIn(b, id), 0) }))
-    .filter((x) => x.sum > 0)
-    .map((x) => quoteMoney(x.sum, curName(x.id)));
+  const totalsOf = (totals: Record<string, number> | undefined) => namedTotals(totals, curName);
+  /** ສະກຸນອື່ນ (ນອກຈາກທີ່ເລືອກ) — ແຖວຂອງມັນເອງ ບໍ່ບວກກັບສະກຸນທີ່ເລືອກ */
+  const others = (totals: Record<string, number> | undefined) => <MoneyLines totals={totalsOf(totals).filter(([name]) => name !== curLabel)} empty={null} />;
+  const openTotals = Object.fromEntries(present.map((id) => [id, openBuckets.reduce((n, b) => n + amountIn(b, id), 0)]));
   const { now, prev: before } = summary.kpi;
   const dueNow = summary.due.filter((q) => q.due);
   const late = summary.due.filter((q) => q.overdue).length;
@@ -168,8 +169,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
   const maxCount = Math.max(1, ...bars.map((b) => b.count));
   const timed = bars.filter((b) => isOpenQuote(b.status));
   const maxAvg = Math.max(1, ...timed.map((b) => b.avg ?? 0));
-  const totalsText = (totals: Record<string, number> | undefined) =>
-    Object.entries(totals ?? {}).filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]).map(([id, sum]) => quoteMoney(sum, curName(id))).join(' · ');
+  const totalsText = (totals: Record<string, number> | undefined) => totalsOf(totals).map(([name, sum]) => `${formatNumber(sum)} ${name}`).join('\n');
   const periodLabel = period === 'custom'
     ? `${range.start.format('DD/MM/YYYY')} – ${range.end.format('DD/MM/YYYY')}`
     : t(PERIODS.find((p) => p.key === period)!.label);
@@ -205,7 +205,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
               setRange({ start: moment(value[0]).startOf('day'), end: moment(value[1]).endOf('day') });
             }}
           />
-          {(summary.shared ?? summary.top) && (
+          {summary.leads && (
             <div className="acc-type-segment" role="tablist" aria-label={t('crmScope')}>
               {(['all', 'mine'] as Scope[]).map((s) => (
                 <button key={s} type="button" role="tab" aria-selected={scope === s} className={scope === s ? 'is-active' : ''} onClick={() => setScope(s)}>
@@ -214,7 +214,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
               ))}
             </div>
           )}
-          {(summary.shared ?? summary.top) && branches.filter}
+          {summary.leads && branches.filter}
           {projectOptions.length > 1 && (
             <FilterSelect data={projectOptions} value={projectId} onChange={(v) => setProjectId(v === null ? null : Number(v))} placeholder={t('taskAllProjects')} width={190} />
           )}
@@ -237,20 +237,20 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
 
         <div className="crm-tiles">
           <Tile index={0} tone="is-hero" icon="fa-bars-progress" label={t('crmOpenValue')}
-            value={<><CountUp value={pipeline} />{curLabel !== 'LAK' && <small className="crm-tile-cur"> {curLabel}</small>}</>}
-            sub={[...otherPipeline, t('crmKpiPipelineSub').replace('{n}', String(count(QUOTE_FOLLOWING) + count(QUOTE_ON_HOLD))).replace('{d}', String(count(QUOTE_DRAFT)))].join(' · ')}
+            value={<><CountUp value={pipeline} /><small className="crm-tile-cur"> {curLabel}</small></>}
+            sub={<>{others(openTotals)}<span>{t('crmKpiPipelineSub').replace('{n}', String(count(QUOTE_FOLLOWING) + count(QUOTE_ON_HOLD))).replace('{d}', String(count(QUOTE_DRAFT)))}</span></>}
             onClick={() => pickMany(t('crmOpenValue'), [{ label: t('crmStatusFollowing'), ids: idsOf(QUOTE_FOLLOWING) }, { label: t('crmStatusHold'), ids: idsOf(QUOTE_ON_HOLD) }])}
           >
             {spark.filter(Boolean).length >= 3 && <Sparkline values={spark} tone="in" />}
           </Tile>
           <Tile index={1} icon="fa-file-circle-plus" label={`${t('crmKpiNew')} · ${periodLabel}`}
             value={<><CountUp value={now.created.count} /> <small className="crm-tile-unit">{t('crmQuotesUnit')}</small></>}
-            sub={<>{quoteMoney(amountIn(now.created, cur), curLabel)} <DeltaPill current={now.created.count} previous={before.created.count} good /></>}
+            sub={<><MoneyLines totals={totalsOf(now.created.totals)} empty="0" /> <DeltaPill current={now.created.count} previous={before.created.count} good /></>}
             onClick={() => pick(`${t('crmKpiNew')} · ${periodLabel}`, now.created.ids)}
           />
           <Tile index={2} tone="is-won" icon="fa-handshake" label={`${t('crmKpiWon')} · ${periodLabel}`}
-            value={<CountUp value={amountIn(now.won, cur)} />}
-            sub={<>{now.won.count} {t('crmQuotesUnit')} <DeltaPill current={amountIn(now.won, cur)} previous={amountIn(before.won, cur)} good /></>}
+            value={<><CountUp value={amountIn(now.won, cur)} /><small className="crm-tile-cur"> {curLabel}</small></>}
+            sub={<>{others(now.won.totals)}{now.won.count} {t('crmQuotesUnit')} <DeltaPill current={amountIn(now.won, cur)} previous={amountIn(before.won, cur)} good /></>}
             onClick={() => pick(`${t('crmKpiWon')} · ${periodLabel}`, now.won.ids)}
           />
           <Tile index={3} icon="fa-bullseye" label={t('crmKpiWinRate')}
@@ -275,7 +275,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
 
           <section className="crm-panel is-7" style={order(7)}>
             <header><b><i className="fa-solid fa-trophy" /> {t('crmLeadersTitle')}</b><small>{t('crmLeadersSub').replace('{p}', periodLabel)}</small></header>
-            <Leaders rows={summary.leaders} currency={cur} curLabel={curLabel} onPick={setDrawer} />
+            <Leaders rows={summary.leaders} currency={cur} curLabel={curLabel} totalsOf={totalsOf} onPick={setDrawer} />
           </section>
           <section className="crm-panel is-5 crm-att" style={order(8)}>
             <Attention summary={summary} onOpen={onOpen} onLog={onLog} currencyName={curName} />
@@ -321,7 +321,7 @@ const CrmOverview = ({ quotes, onOpen, onLog }: { quotes: Quote[]; onOpen: (id: 
                     <tr key={x.team?._uuid ?? 'none'} tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
                       <td><TeamBadge team={x.team} showNone /></td>
                       <td>{x.open}</td>
-                      <td>{amountIn({ totals: x.open_totals }, cur) ? quoteMoney(amountIn({ totals: x.open_totals }, cur)) : '—'}</td>
+                      <td><MoneyLines totals={totalsOf(x.open_totals)} /></td>
                       <td>{x.won}</td>
                       <td>{x.lost}</td>
                       <td>{winRateText(x.won, x.lost)}</td>

@@ -28,7 +28,8 @@ const ContextMenu = ({ x, y, placement = 'point', anchorRef, ariaLabel, onClose,
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
+    // offset* = ຂະໜາດເຕັມ (getBoundingClientRect ໄດ້ຂະໜາດທີ່ animation ຫຍໍ້ໄວ້ — ເມນູຈຶ່ງຊິດຂອບຈໍ)
+    const { offsetWidth: width, offsetHeight: height } = el;
     const top = placement === 'above' ? y - height - 10 : y;
     setPos({
       left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),

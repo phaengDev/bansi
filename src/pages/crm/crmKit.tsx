@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DatePicker } from 'rsuite';
 import moment from 'moment';
 import { useT } from '../../context/LanguageContext';
+import { formatNumber } from '../../utils/configApi';
 import { HrAvatar } from '../hr/hrKit';
 import {
   ACTIVITY_STATES, DEFAULT_DOC_ICON, PROJECT_CLOSED, QUOTE_STATUSES, TEAM_CLOSED, activityStateOf, docTypeName, dueText, personName, quoteMoney, stageColor, stageName,
-  type CrmPerson, type DocType, type Quote, type QuoteProject, type QuoteTeam, type StageLabel,
+  type CrmPerson, type DocType, type Quote, type QuoteProject, type QuoteTeam, type StageLabel, type CurrencyTotals,
 } from './crmApi';
 
 /**
@@ -162,6 +163,13 @@ export const Money = ({ value, currency }: { value: unknown; currency?: string |
   <span className="crm-money">{Number(value) > 0 ? quoteMoney(value, currency) : '—'}</span>
 );
 
+/** ຍອດແຍກສະກຸນ: 1 ສະກຸນ = 1 ແຖວ ແລະ ບອກຊື່ສະກຸນທຸກແຖວ (ລວມທັງກີບ) */
+export const MoneyLines = ({ totals, empty = '—' }: { totals: CurrencyTotals; empty?: ReactNode }) => (totals.length ? (
+  <span className="crm-money-lines">
+    {totals.map(([cur, sum]) => <span key={cur}>{formatNumber(sum)} <small>{cur}</small></span>)}
+  </span>
+) : <>{empty}</>);
+
 /** ມື້ນັດ: ຕົວເລືອກວັນທີ + ປຸ່ມດ່ວນ (ມື້ອື່ນ, +3, +7, +14, +30). ບໍ່ໃຫ້ເລືອກມື້ທີ່ຜ່ານມາແລ້ວ */
 const QUICK_DAYS = [1, 3, 7, 14, 30];
 export const DueDateField = ({ label, value, onChange, required, invalid }: {
@@ -245,5 +253,25 @@ export const DropMenu = ({ icon = 'fa-ellipsis-vertical', label, items, align = 
         </div>
       )}
     </div>
+  );
+};
+
+/** ການລຽງຂອງຕາຕະລາງ — null = ລຳດັບຈາກ api */
+export type Sort<K extends string> = { key: K; desc: boolean } | null;
+/** ຫົວຖັນທີ່ກົດລຽງໄດ້: ກົດ 1 = ນ້ອຍ → ຫຼາຍ, 2 = ກັບກັນ, 3 = ເລີກລຽງ */
+export const SortTh = <K extends string>({ sortKey, sort, onSort, className, children }: {
+  sortKey: K;
+  sort: Sort<K>;
+  onSort: (sort: Sort<K>) => void;
+  className?: string;
+  children: ReactNode;
+}) => {
+  const on = sort?.key === sortKey ? sort : null;
+  return (
+    <th className={className} aria-sort={on ? (on.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" onClick={() => onSort(!on ? { key: sortKey, desc: false } : on.desc ? null : { key: sortKey, desc: true })}>
+        {children} {on && <i className={`fa-solid fa-caret-${on.desc ? 'down' : 'up'}`} />}
+      </button>
+    </th>
   );
 };

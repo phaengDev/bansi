@@ -11,6 +11,7 @@ import { ChoiceTiles, SettingModal } from '../setting/settingKit';
 import { nextCode, runSave } from '../setting/settingApi';
 import { accountOptionLabel, useAccountOptions, useChartAccounts } from '../gl/glKit';
 import { AR, KINDS, type Kind, type Partner } from './arapApi';
+import PartnerContacts, { blankContact, contactDraftOf, contactsPayload, missesName, type ContactDraft } from './PartnerContacts';
 import PartnerLogo from './PartnerLogo';
 
 const TYPES = [
@@ -53,15 +54,8 @@ const LogoField = ({ url, name, onPick, onClear }: { url: string | null; name: s
   );
 };
 
-const Section = ({ icon, title, note, children }: { icon: string; title: string; note?: string; children: React.ReactNode }) => (
-  <section className="partner-form-section">
-    <header><i className={`fa-solid ${icon}`} /> <span>{title}</span>{note && <em>{note}</em>}</header>
-    <div className="acc-book-grid">{children}</div>
-  </section>
-);
-
 /**
- * ຟອມຄູ່ຄ້າ: ໂລໂກ້ + ຊື່ + ລະຫັດ + ປະເພດ ຢູ່ເທິງ, ແລ້ວການຕິດຕໍ່. ກຳນົດຊຳລະ ແລະ ບັນຊີລູກໜີ້/ເຈົ້າໜີ້ (ບໍ່ເລືອກ = ບັນຊີເລີ່ມຕົ້ນ)
+ * ຟອມຄູ່ຄ້າ: ຂໍ້ມູນຂອງບໍລິສັດຢູ່ກ່ອງເທິງ (ໂລໂກ້, ລະຫັດ, ຊື່, ປະເພດ, ເບີໂທ, ອີເມວ, ເລກອາກອນ, ທີ່ຢູ່), ແລ້ວຜູ້ຕິດຕໍ່ (ຫຼາຍຄົນ). ກຳນົດຊຳລະ ແລະ ບັນຊີລູກໜີ້/ເຈົ້າໜີ້ (ບໍ່ເລືອກ = ບັນຊີເລີ່ມຕົ້ນ)
  * ພັບໄວ້ຕອນເພີ່ມໃໝ່ — ຄ່າເລີ່ມຕົ້ນໃຊ້ໄດ້ເລີຍ. ໃຊ້ຮ່ວມ: ລູກໜີ້/ເຈົ້າໜີ້, ລາຍຮັບ-ລາຍຈ່າຍ, CRM
  */
 export const PartnerForm = ({ kind, data, initialName = '', partners, onClose, onSaved }: {
@@ -88,13 +82,14 @@ export const PartnerForm = ({ kind, data, initialName = '', partners, onClose, o
   const [inputs, setInputs] = useState<any>({
     partner_code: data?.partner_code ?? nextCode(kind === AR ? 'C' : 'S', partners.map((p) => p.partner_code)),
     name: data?.name ?? initialName,
-    contact_person: data?.contact_person ?? '',
     phone: data?.phone ?? '',
     email: data?.email ?? '',
     tax_number: data?.tax_number ?? '',
     address: data?.address ?? '',
     description: data?.description ?? '',
   });
+  const [contacts, setContacts] = useState<ContactDraft[]>(() => (data ? data.contacts.map(contactDraftOf) : [blankContact()]));
+  const [checked, setChecked] = useState(false);
   const arOptions = useAccountOptions(accounts, (a) => Number(a.account_group) === 1);
   const apOptions = useAccountOptions(accounts, (a) => Number(a.account_group) === 2);
 
@@ -116,10 +111,13 @@ export const PartnerForm = ({ kind, data, initialName = '', partners, onClose, o
   });
 
   const submit = async () => {
+    setChecked(true);
     if (!formRef.current?.check()) return;
+    if (contacts.some(missesName)) return Notific.warning('arapContactNameRequired');
     const body = new FormData();
     const values = {
       ...inputs,
+      contacts: JSON.stringify(contactsPayload(contacts)),
       partner_type: type,
       credit_days: creditDays,
       receivable_account_id: type === 2 ? null : receivable,
@@ -167,15 +165,18 @@ export const PartnerForm = ({ kind, data, initialName = '', partners, onClose, o
             </div>
             <ChoiceTiles label={t('arapPartnerType')} value={type} onChange={setType} options={TYPES.map((x) => ({ value: x.value, label: t(x.label), icon: x.icon }))} />
           </div>
+          <div className="acc-book-grid partner-form-company">
+            <InputField name="phone" label={t('arapCompanyPhone')} required={false} icon={icon('fa-phone')} {...{ inputMode: 'tel' }} />
+            <InputField name="email" label="Email" required={false} icon={icon('fa-envelope')} {...{ inputMode: 'email' }} />
+            <InputField name="tax_number" label={t('arapTaxNumber')} required={false} icon={icon('fa-receipt')} />
+            <InputField name="address" label={t('address')} required={false} icon={icon('fa-location-dot')} />
+          </div>
         </div>
 
-        <Section icon="fa-address-book" title={t('arapContact')}>
-          <InputField name="contact_person" label={t('arapContactPerson')} required={false} icon={icon('fa-user')} />
-          <InputField name="phone" label={t('phone')} required={false} icon={icon('fa-phone')} {...{ inputMode: 'tel' }} />
-          <InputField name="email" label="Email" required={false} icon={icon('fa-envelope')} {...{ inputMode: 'email' }} />
-          <InputField name="tax_number" label={t('arapTaxNumber')} required={false} icon={icon('fa-receipt')} />
-          <div className="is-wide"><InputField name="address" label={t('address')} required={false} icon={icon('fa-location-dot')} /></div>
-        </Section>
+        <section className="partner-form-section">
+          <header><i className="fa-solid fa-users" /> <span>{t('arapContactPerson')}</span><em>{t('arapContactsHint')}</em></header>
+          <PartnerContacts rows={contacts} onChange={setContacts} checked={checked} />
+        </section>
 
         <section className="partner-form-section">
           <button type="button" className="partner-form-toggle" aria-expanded={showTerms} onClick={() => setShowTerms(!showTerms)}>

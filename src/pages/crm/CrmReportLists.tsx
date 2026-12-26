@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import moment from 'moment';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../../context/LanguageContext';
 import { CountUp } from '../account/journal/OverviewCharts';
-import { ActivityClock, Money, PersonAvatar, StageBadge } from './crmKit';
+import { ActivityClock, Money, MoneyLines, PersonAvatar } from './crmKit';
+import type { DrawerSection, DrawerState } from './CrmDrawer';
 import { amountIn } from './CrmReportCharts';
 import {
-  ACTIVITY_KINDS, USER_KINDS, personName, quoteMoney, sumByCurrency,
+  ACTIVITY_KINDS, USER_KINDS, personName, type CurrencyTotals,
   type CrmSummary, type ExpiringQuote, type LeaderRow, type QuietQuote, type Quote,
 } from './crmApi';
 
-/** ລາຍຊື່ຂອງແທັບ ລາຍງານການຂາຍ: ອັນດັບນັກຂາຍ (ແທ່ນ 3 ອັນດັບ), ຕ້ອງເອົາໃຈໃສ່ (ນັດ / ງຽບ / ໃກ້ໝົດອາຍຸ), ແຖບຂ້າງ ລາຍຊື່ໃບ (ກົດຕົວເລກ) */
+/** ລາຍຊື່ຂອງແທັບ ລາຍງານການຂາຍ: ອັນດັບນັກຂາຍ (ແທ່ນ 3 ອັນດັບ), ຕ້ອງເອົາໃຈໃສ່ (ນັດ / ງຽບ / ໃກ້ໝົດອາຍຸ) */
 
 const order = (i: number): CSSProperties => ({ '--i': i } as CSSProperties);
-export type DrawerSection = { label: string; ids: number[] };
-export type DrawerState = { title: string; sections: DrawerSection[] };
 
 const winRate = (won: number, lost: number) => (won + lost ? `${Math.round((won * 100) / (won + lost))}%` : '—');
 
@@ -42,10 +40,12 @@ const KindCounts = ({ kinds }: { kinds: Record<string, number> }) => {
 };
 
 /** ອັນດັບນັກຂາຍ — 3 ອັນດັບທຳອິດຢືນເທິງແທ່ນ (ທີ 1 ຢູ່ກາງ ສູງສຸດ + ມົງກຸດ), ຄົນອື່ນເປັນລາຍການລຸ່ມ */
-export const Leaders = ({ rows, currency, curLabel, onPick }: {
+export const Leaders = ({ rows, currency, curLabel, totalsOf, onPick }: {
   rows: LeaderRow[];
+  /** ສະກຸນທີ່ໃຊ້ຈັດອັນດັບ (ຍອດຕ່າງສະກຸນບໍ່ບວກກັນ — ສະກຸນອື່ນສະແດງເປັນແຖວຂອງມັນ) */
   currency: string;
   curLabel: string;
+  totalsOf: (totals: Record<string, number>) => CurrencyTotals;
   onPick: (state: DrawerState) => void;
 }) => {
   const t = useT();
@@ -70,6 +70,7 @@ export const Leaders = ({ rows, currency, curLabel, onPick }: {
                 </span>
                 <b className="crm-podium-name" title={personName(r.owner)}>{personName(r.owner)}</b>
                 {won > 0 && <span className="crm-podium-value"><CountUp value={won} /> <small>{curLabel}</small></span>}
+                <span className="crm-podium-others"><MoneyLines totals={totalsOf(r.won.totals).filter(([cur]) => cur !== curLabel)} empty={null} /></span>
                 <small className="crm-podium-sub">{t('crmStatusWon')} {r.won.count} · {t('crmActivitiesN').replace('{n}', String(r.activity_total))}</small>
                 <span className="crm-podium-block"><span>{rank + 1}</span></span>
               </button>
@@ -86,7 +87,7 @@ export const Leaders = ({ rows, currency, curLabel, onPick }: {
             <tr key={r.owner?.employee_id ?? i} tabIndex={0} onClick={() => pick(r)} onKeyDown={(e) => e.key === 'Enter' && pick(r)}>
               <td><span className={`crm-rank is-${i + 1}`}>{i < 3 ? <i className="fa-solid fa-medal" /> : i + 1}</span></td>
               <td><span className="crm-leader-who"><PersonAvatar person={r.owner} /> {personName(r.owner)}</span></td>
-              <td>{r.won.count ? <>{amountIn(r.won, currency) ? quoteMoney(amountIn(r.won, currency)) : '—'} <small>({r.won.count})</small></> : '—'}</td>
+              <td>{r.won.count ? <span className="crm-money-count"><MoneyLines totals={totalsOf(r.won.totals)} /> <small>({r.won.count})</small></span> : '—'}</td>
               <td>{r.open.count}</td>
               <td>{winRate(r.won.count, r.lost.count)}</td>
               <td><b>{r.activity_total}</b> <KindCounts kinds={r.activities} /></td>
@@ -179,67 +180,5 @@ export const Attention = ({ summary, onOpen, onLog, currencyName }: {
         </ul>
       ) : <p className="crm-empty-line crm-att-empty"><i className="fa-solid fa-mug-hot" /> {t(info.empty)}</p>}
     </>
-  );
-};
-
-/** ແຖບຂ້າງ: ລາຍຊື່ໃບຂອງຕົວເລກທີ່ກົດ (ຈາກລາຍການທີ່ໜ້າຕ່າງໂຫຼດໄວ້ແລ້ວ) — ກົດໃບ = ເປີດ, Esc / ກົດນອກ = ປິດ */
-export const QuoteDrawer = ({ state, quotes, onOpen, onClose }: {
-  state: DrawerState;
-  quotes: Quote[];
-  onOpen: (id: number) => void;
-  onClose: () => void;
-}) => {
-  const t = useT();
-  const byId = useMemo(() => new Map(quotes.map((q) => [q._uuid, q])), [quotes]);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // ບໍ່ເລື່ອນໜ້າ — ແຖບຍັງເລື່ອນເຂົ້າຢູ່ (ຢູ່ນອກຂອບ) ຕອນ focus
-    closeRef.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  const sections = state.sections
-    .map((s) => ({ ...s, rows: s.ids.map((id) => byId.get(id)).filter((q): q is Quote => !!q) }))
-    .filter((s) => s.rows.length);
-  const all = sections.flatMap((s) => s.rows);
-  return (
-    <div className="crm-drawer-layer">
-      <button type="button" className="crm-drawer-backdrop" aria-label={t('close')} tabIndex={-1} onClick={onClose} />
-      <aside className="crm-drawer" role="dialog" aria-modal="true" aria-label={state.title}>
-        <header>
-          <span>
-            <b>{state.title}</b>
-            <small>{all.length} {t('crmQuotesUnit')}{all.length > 0 && ` · ${sumByCurrency(all).map(([cur, sum]) => quoteMoney(sum, cur)).join(' · ')}`}</small>
-          </span>
-          <button ref={closeRef} type="button" className="crm-icon-btn" onClick={onClose} aria-label={t('close')}><i className="fa-solid fa-xmark" /></button>
-        </header>
-        <div className="crm-drawer-body">
-          {sections.length ? sections.map((s) => (
-            <section key={s.label}>
-              {sections.length > 1 && <h5>{s.label} <small>{s.rows.length}</small></h5>}
-              <ul>
-                {s.rows.map((q, i) => (
-                  <li key={q._uuid} style={order(i)}>
-                    <button type="button" onClick={() => onOpen(q._uuid)}>
-                      <span className="crm-drawer-top">
-                        <b>{q.partner?.name ?? '—'}</b>
-                        <Money value={q.total} currency={q.currency?.name ?? 'LAK'} />
-                      </span>
-                      <small>{q.quote_no} · {q.title}</small>
-                      <span className="crm-drawer-meta">
-                        <StageBadge status={q.status} stage={q.stage} />
-                        <small>{moment(q.quote_date).format('DD/MM/YYYY')}</small>
-                        <PersonAvatar person={q.owner} />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )) : <p className="crm-empty-line">{t('crmDrawerEmpty')}</p>}
-        </div>
-      </aside>
-    </div>
   );
 };

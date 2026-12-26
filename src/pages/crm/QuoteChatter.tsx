@@ -4,16 +4,15 @@ import { deleteApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
-import { useEmployees } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
-import { taskPersonOf, type TaskPerson } from '../hr/task/taskApi';
 import {
   ACTIVITY_KINDS, OUTCOMES, QUOTE_FOLLOWING, QUOTE_ON_HOLD, QUOTE_STATUSES, USER_KINDS, activityStateOf, authorOf, dueText, durationText, isOpenQuote, quoteIdOf,
   stageAuthorOf, stageColor, stageName, type Quote, type QuoteActivity, type QuoteFile, type QuoteStage, type UserKind,
 } from './crmApi';
 import { refreshCrmDue } from './crmDue';
 import { AvatarStack, StageBadge } from './crmKit';
+import { useCrmPeople, withCurrent } from './crmPeople';
 import FollowUpComposer from './FollowUpComposer';
 import { docIcon } from '../hr/hrApi';
 
@@ -144,7 +143,7 @@ const ActivityEntry = ({ a, onEdit, onDelete }: { a: QuoteActivity; onEdit?: () 
  */
 const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChanged: () => void; onOpenFile: (file: QuoteFile) => void }) => {
   const t = useT();
-  const employees = useEmployees();
+  const { all, followers: choices } = useCrmPeople();
   const [writing, setWriting] = useState<'log' | 'note' | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [picking, setPicking] = useState<number[] | null>(null);
@@ -169,12 +168,7 @@ const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChange
     return ago === 0 ? t('crmDueToday') : ago === 1 ? t('crmYesterday') : moment(day).format('DD/MM/YYYY');
   };
 
-  const people = useMemo(() => {
-    const list: TaskPerson[] = employees.map(taskPersonOf);
-    // ຜູ້ຕິດຕາມທີ່ລາອອກແລ້ວ ຍັງສະແດງ
-    for (const f of quote.followers) if (!list.some((p) => p.employee_id === f.employee_id)) list.push({ ...f, profile_url: f.profile_url ?? null });
-    return list.filter((p) => p.employee_id !== quote.owner_id);
-  }, [employees, quote]);
+  const people = useMemo(() => withCurrent(choices, quote.followers).filter((p) => p.employee_id !== quote.owner_id), [choices, quote]);
   const saveFollowers = async (ids: number[]) => {
     const key = (list: number[]) => [...list].sort((a, b) => a - b).join(',');
     if (key(ids) === key(quote.followers.map((f) => f.employee_id))) return;
@@ -275,7 +269,8 @@ const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChange
             void saveFollowers(picking);
             setPicking(null);
           }}
-          title={t('crmFollowers')} hint={t('crmFollowersHint')} max={MAX_FOLLOWERS} maxWarning="crmFollowersMax"
+          title={t('crmFollowers')} hint={t(all ? 'crmFollowersHint' : 'crmFollowersOwn')} max={MAX_FOLLOWERS} maxWarning="crmFollowersMax"
+          tagOf={(p) => ('role' in p && p.role === 'head' ? <span className="crm-role-tag">{t('crmPeopleHead')}</span> : null)}
         />
       )}
     </section>

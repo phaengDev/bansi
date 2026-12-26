@@ -4,10 +4,10 @@ import { canCreate, canEdit } from '../../utils/localStorage';
 import { useT } from '../../context/LanguageContext';
 import PartnerLogo from '../account/arap/PartnerLogo';
 import {
-  ACTIVITY_KINDS, OUTCOMES, QUOTE_STATUS_ORDER, isOpenQuote, isStandardStage, personName, quoteBranch, quoteMoney, sumByCurrency, type GroupBy, type Quote,
+  ACTIVITY_KINDS, OUTCOMES, QUOTE_STATUS_ORDER, isOpenQuote, isStandardStage, byCurrency, personName, quoteBranch, sumByCurrency, type GroupBy, type Quote,
 } from './crmApi';
 import { useBranchName } from '../hr/branch/branchKit';
-import { ActivityClock, DocIcon, DocLabel, FileCount, Money, PersonChip, ProjectBadge, StageBadge, TeamBadge } from './crmKit';
+import { ActivityClock, DocIcon, DocLabel, FileCount, Money, MoneyLines, PersonChip, ProjectBadge, SortTh, StageBadge, TeamBadge, type Sort } from './crmKit';
 
 /** ລຳດັບຂັ້ນ: ປະເພດກ່ອນ (ຮ່າງ → ຍົກເລີກ) ແລ້ວລຳດັບໃນໂປຣເຈັກ */
 const stageOrder = (q: Quote) => QUOTE_STATUS_ORDER.indexOf(q.status) * 1000 + (q.stage?.sort_order ?? 0);
@@ -28,7 +28,7 @@ const sortValue = (q: Quote, key: SortKey): string | number => {
 type Group = { key: string; order: string | number; head: ReactNode; rows: Quote[] };
 
 /**
- * ທໍ່ການຂາຍແບບລາຍການ: ກົດຫົວຖັນ = ລຽງ, ຈັດກຸ່ມໄດ້ (ຂັ້ນ / ໂປຣເຈັກ / ທີມ / ຜູ້ຮັບຜິດຊອບ / ລູກຄ້າ / ປະເພດ / ສາຂາ) — ຫົວກຸ່ມບອກຈຳນວນ + ຍອດລວມ ແລະ ພັບໄດ້
+ * ທໍ່ການຂາຍແບບລາຍການ: ກົດຫົວຖັນ = ລຽງ, ຈັດກຸ່ມໄດ້ (ຂັ້ນ / ໂປຣເຈັກ / ທີມ / ຜູ້ຮັບຜິດຊອບ / ລູກຄ້າ / ປະເພດ / ສາຂາ) — ຫົວກຸ່ມບອກຈຳນວນ + ຍອດແຍກສະກຸນ ແລະ ພັບໄດ້
  */
 const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
   rows: Quote[];
@@ -40,12 +40,15 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
 }) => {
   const t = useT();
   const branchName = useBranchName();
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+  const [sort, setSort] = useState<Sort<SortKey>>(null);
   const [closed, setClosed] = useState<string[]>([]);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
     return [...rows].sort((a, b) => {
+      // ມູນຄ່າ: ແຍກສະກຸນກ່ອນ — ທຽບຕົວເລກສະເພາະສະກຸນດຽວກັນ
+      const currency = sort.key === 'total' ? byCurrency(a.currency?.name ?? 'LAK', b.currency?.name ?? 'LAK') : 0;
+      if (currency) return currency;
       const x = sortValue(a, sort.key);
       const y = sortValue(b, sort.key);
       const diff = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
@@ -89,11 +92,7 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
   }, [sorted, groupBy, branchName, t]);
 
   const head = (k: SortKey, label: string, num = false) => (
-    <th className={num ? 'is-num' : ''} aria-sort={sort?.key === k ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" onClick={() => setSort(sort?.key !== k ? { key: k, desc: false } : sort.desc ? null : { key: k, desc: true })}>
-        {t(label)} {sort?.key === k && <i className={`fa-solid fa-caret-${sort.desc ? 'down' : 'up'}`} />}
-      </button>
-    </th>
+    <SortTh sortKey={k} sort={sort} onSort={setSort} className={num ? 'is-num' : ''}>{t(label)}</SortTh>
   );
 
   const open = (id: number) => onOpen(id, (groups ? groups.flatMap((g) => g.rows) : sorted).map((q) => q._uuid));
@@ -107,7 +106,7 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
         <td className="crm-td-text">
           <div className="crm-customer">
             <PartnerLogo url={q.partner?.logo_url} name={q.partner?.name} />
-            <span><b>{q.partner?.name}</b>{q.contact_name && <small>{q.contact_name}</small>}</span>
+            <span><b>{q.partner?.name}</b>{q.contact_name && <small>{[q.contact_name, q.contact_position].filter(Boolean).join(' · ')}</small>}</span>
           </div>
         </td>
         <td className="crm-td-text"><span><DocIcon doc={q.doc} /> {q.title}</span></td>
@@ -128,7 +127,7 @@ const PipelineList = ({ rows, groupBy, withProject, onOpen, onLog }: {
       </tr>
     );
   };
-  const sums = (list: Quote[]) => sumByCurrency(list).map(([cur, sum]) => quoteMoney(sum, cur)).join(' · ') || '0';
+  const sums = (list: Quote[]) => <MoneyLines totals={sumByCurrency(list)} empty="0" />;
 
   return (
     <div className="crm-list">

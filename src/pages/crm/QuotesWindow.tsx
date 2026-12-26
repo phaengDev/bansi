@@ -18,25 +18,27 @@ import { useHrFeatures } from '../account/accountSettings';
 import { useBranchChoices, useBranchName } from '../hr/branch/branchKit';
 import type { QuoteDraft } from './quoteDraft';
 
-/** ຟອມ, ໂປຣເຈັກ, ທີມ ແລະ ລາຍງານ ໂຫຼດເມື່ອເປີດເທື່ອທຳອິດ — ບໍ່ໃຫ້ທໍ່ການຂາຍຊ້າ */
+/** ຟອມ, ໂປຣເຈັກ, ທີມ, ລາຍງານ ແລະ ລູກຄ້າ ໂຫຼດເມື່ອເປີດເທື່ອທຳອິດ — ບໍ່ໃຫ້ທໍ່ການຂາຍຊ້າ */
 const QuoteForm = lazy(() => import('./QuoteForm'));
 const ProjectsView = lazy(() => import('./ProjectsView'));
 const ProjectDialog = lazy(() => import('./ProjectDialog'));
 const DocTypesDialog = lazy(() => import('./DocTypesDialog'));
 const TeamsView = lazy(() => import('./TeamsView'));
 const CrmOverview = lazy(() => import('./CrmOverview'));
+const CustomersView = lazy(() => import('./CustomersView'));
 
 type View = 'kanban' | 'list';
 const VIEWS: ViewOption<View>[] = [
   { key: 'kanban', icon: 'fa-table-columns', label: 'crmViewBoard' },
   { key: 'list', icon: 'fa-list', label: 'crmViewList' },
 ];
-type Tab = 'pipeline' | 'projects' | 'teams' | 'report';
+type Tab = 'pipeline' | 'projects' | 'teams' | 'report' | 'customers';
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'pipeline', label: 'crmPipeline', icon: 'fa-bars-progress' },
   { key: 'projects', label: 'taskProject', icon: 'fa-diagram-project' },
   { key: 'teams', label: 'crmTeams', icon: 'fa-people-group' },
   { key: 'report', label: 'crmReport', icon: 'fa-chart-simple' },
+  { key: 'customers', label: 'crmCustomersAll', icon: 'fa-building-user' },
 ];
 const NO_BRANCHES: { value: number; label: string }[] = [];
 const EMPTY_QUERY: PipelineQuery = { keyword: '', filters: [], teams: [], branches: [], groupBy: null };
@@ -53,24 +55,24 @@ const Waiting = () => {
   return <div className="crm-blank"><Loader size="md" content={t('loadingDots')} vertical /></div>;
 };
 const searchText = (r: Quote) =>
-  `${r.quote_no} ${r.title} ${r.partner?.name ?? ''} ${r.partner?.partner_code ?? ''} ${r.contact_name ?? ''} ${r.contact_phone ?? ''} ${personName(r.owner)} ${r.team?.name ?? ''} ${r.project?.name ?? ''} ${r.stage?.name ?? ''} ${r.doc?.name ?? ''}`.toLowerCase();
+  `${r.quote_no} ${r.title} ${r.partner?.name ?? ''} ${r.partner?.partner_code ?? ''} ${r.contact_name ?? ''} ${r.contact_position ?? ''} ${r.contact_phone ?? ''} ${personName(r.owner)} ${r.team?.name ?? ''} ${r.project?.name ?? ''} ${r.stage?.name ?? ''} ${r.doc?.name ?? ''}`.toLowerCase();
 
 /**
- * ໂປຣແກຣມ CRM (ແນວ Odoo ໃນແບບຂອງເຮົາ): ເມນູເທິງ ທໍ່ການຂາຍ / ໂປຣເຈັກ / ທີມຂາຍ / ລາຍງານ.
+ * ໂປຣແກຣມ CRM (ແນວ Odoo ໃນແບບຂອງເຮົາ): ເມນູເທິງ ທໍ່ການຂາຍ / ໂປຣເຈັກ / ທີມຂາຍ / ລາຍງານ / ລູກຄ້າທັງໝົດ.
  * ທໍ່ການຂາຍ = ເລືອກໂປຣເຈັກ (ແຕ່ລະອັນມີຂັ້ນຕອນຂອງມັນ) → kanban ຕາມຂັ້ນ (ລາກຍ້າຍຂັ້ນ) ຫຼື ລາຍການ (ຈັດກຸ່ມ), ຄົ້ນຫາ + ຕົວກັ່ນໃນຊ່ອງດຽວ; ກົດໃບ = ຟອມຂອງໃບໃນໜ້າຕ່າງນີ້ (ເລື່ອນໃບກ່ອນ / ຕໍ່ໄປໄດ້).
- * ຜູ້ມີເມນູ CRM ເຫັນທຸກໃບ ແລະ ຈັດການທີມ / ໂປຣເຈັກໄດ້; ກົດແຈ້ງເຕືອນ CRM = ເປີດໃບນັ້ນ (useQuoteRequests)
+ * ຫົວໜ້າເຫັນໃບຂອງລູກທີມ, ພະນັກງານເຫັນສະເພາະຂອງຕົນ, ຜູ້ດູແລລະບົບເຫັນທັງໝົດ; ກົດແຈ້ງເຕືອນ CRM = ເປີດໃບນັ້ນ (useQuoteRequests)
  */
 const QuotesWindow = () => {
   const t = useT();
   const { data, loading, failed, reload } = useQuotes('all');
   const rows = useMemo(() => data?.data ?? [], [data]);
-  /** ເຫັນທຸກໃບ (ມີເມນູ CRM) — server ເກົ່າບໍ່ສົ່ງ shared = ລະດັບສູງສຸດ */
-  const shared = data?.shared ?? !!data?.top;
+  /** ມີເມນູ CRM = ມີແທັບ ໂປຣເຈັກ / ທີມຂາຍ / ລາຍງານ / ລູກຄ້າ */
+  const shared = !!data?.shared;
   // ສາຂາ (ຕົວກັ່ນ, ຈັດກຸ່ມ, ຖັນ Excel): ບໍລິສັດໃຊ້ສາຂາ ແລະ ບັນຊີເຫັນຫຼາຍກວ່າ 1 ແຫ່ງ
   const { branches: branchesOn } = useHrFeatures();
   const branchChoices = useBranchChoices();
   const branchName = useBranchName();
-  const branches = shared && branchesOn && branchChoices.length > 1 ? branchChoices : NO_BRANCHES;
+  const branches = data?.leads && branchesOn && branchChoices.length > 1 ? branchChoices : NO_BRANCHES;
   const { data: teamData, loading: teamsLoading, failed: teamsFailed, reload: reloadTeams } = useCrmTeams(true);
   const teams = useMemo(() => teamData?.data ?? [], [teamData]);
   const { data: projectData, loading: projectsLoading, failed: projectsFailed, reload: reloadProjects } = useCrmProjects();
@@ -211,7 +213,7 @@ const QuotesWindow = () => {
 
         {tab === 'projects' ? (
           <Suspense fallback={<Waiting />}>
-            <ProjectsView projects={projects} loading={projectsLoading} failed={projectsFailed && !projectData} canManage={canManage} onEdit={(p) => setDialog({ project: p })}
+            <ProjectsView projects={projects} quotes={rows} onOpen={openPage} loading={projectsLoading} failed={projectsFailed && !projectData} canManage={canManage} onEdit={(p) => setDialog({ project: p })}
               onPipeline={(p) => { setChoice(p._uuid); setQueryState(EMPTY_QUERY); setTab('pipeline'); }} onChanged={() => { void reloadProjects(); void reload(); }}
             />
           </Suspense>
@@ -223,6 +225,8 @@ const QuotesWindow = () => {
           </Suspense>
         ) : tab === 'report' ? (
           <Suspense fallback={<Waiting />}><CrmOverview quotes={rows} onOpen={(id) => openPage(id)} onLog={setLogging} /></Suspense>
+        ) : tab === 'customers' ? (
+          <Suspense fallback={<Waiting />}><CustomersView quotes={rows} top={!!data?.top} shown={!page} onOpen={openPage} onNew={openNew} onLog={setLogging} /></Suspense>
         ) : (
           <>
             <div className="crm-cp">

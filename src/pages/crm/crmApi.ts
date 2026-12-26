@@ -7,7 +7,8 @@ import { celebrate } from '../../utils/celebrate';
 
 /**
  * CRM — ໃບສະເໜີລາຄາ ແລະ ການຕິດຕາມ. backend: api-bansi controllers/crm/crmController.ts (GET/POST /crm/…), ທີມ = crmTeamController.ts, ໂປຣເຈັກ + ຂັ້ນຕອນ = crmProjectController.ts
- * ຜູ້ມີເມນູ CRM ເຫັນທຸກໃບຂອງບໍລິສັດ (shared) ແລະ ສ້າງທີມເອງໄດ້; ຄົນອື່ນເຫັນສະເພາະໃບຂອງຕົນ (ສ້າງ / ຮັບຜິດຊອບ) + ທີ່ເປັນຜູ້ຕິດຕາມ.
+ * ເຫັນໃບ (api crmPeople.ts): ພະນັກງານ = ຂອງຕົນ (ສ້າງ / ຮັບຜິດຊອບ) + ທີ່ເປັນຜູ້ຕິດຕາມ; ຫົວໜ້າ = + ຂອງລູກທີມ (leads); ຜູ້ດູແລລະບົບ = ທຸກໃບ (top).
+ * shared = ມີເມນູ CRM (ໂປຣເຈັກ, ທີມຂາຍ, ລາຍງານ). ເລືອກຄົນໄດ້ສະເພາະ ຕົນເອງ + ລູກທີມ (useCrmPeople)
  * ທຸກການປ່ຽນສະຖານະ api ບັນທຶກເສັ້ນທາງ (stages) — ຢູ່ແຕ່ລະຂັ້ນດົນປານໃດ, ໃຜຍ້າຍ, ເພາະຫຍັງ.
  * ຕົວເອກະສານເຮັດຢູ່ນອກລະບົບ — ອັບໂຫຼດໄຟລ໌ທີ່ສົ່ງໃຫ້ລູກຄ້າມາໄວ້ (files, QuoteFiles.tsx); ລະບົບເກັບຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ວັນທີ, ມູນຄ່າ, ທີມ)
  */
@@ -133,14 +134,28 @@ export const GROUP_OPTIONS: { key: Exclude<GroupBy, null>; label: string; icon: 
 /** ສາຂາຂອງໃບ = ສາຂາຂອງຜູ້ຮັບຜິດຊອບ (0 = ສຳນັກງານໃຫຍ່); ບໍ່ມີຜູ້ຮັບຜິດຊອບ = null (ກົງກັບ branchWhere ຂອງ api) */
 export const quoteBranch = (q: Pick<Quote, 'owner'>) => (q.owner ? Number(q.owner.branch_id) || 0 : null);
 
-/** ຍອດລວມແຍກສະກຸນ (ຊື່ສະກຸນ → ຍອດ) — ສະກຸນທີ່ຍອດຫຼາຍສຸດກ່ອນ */
+/** ຍອດແຍກສະກຸນ [ຊື່ສະກຸນ, ຍອດ] — ຕ່າງສະກຸນບໍ່ບວກກັນ ແລະ ບໍ່ທຽບກັນ; ສະແດງດ້ວຍ MoneyLines (1 ສະກຸນ = 1 ແຖວ) */
+export type CurrencyTotals = [string, number][];
+/** ລຳດັບສະກຸນ: ກີບກ່ອນ ແລ້ວຕາມຊື່ (ບໍ່ລຽງຕາມຍອດ — ຕົວເລກຕ່າງສະກຸນທຽບກັນບໍ່ໄດ້) */
+export const byCurrency = (a: string, b: string) => {
+  const kip = (cur: string) => Number(/^(LAK|KIP)$/i.test(cur));
+  return kip(b) - kip(a) || a.localeCompare(b);
+};
+const totalsOf = (totals: Map<string, number>): CurrencyTotals => [...totals].filter(([, sum]) => sum > 0).sort((a, b) => byCurrency(a[0], b[0]));
+/** ຍອດຂອງ api (currency_id → ຍອດ) → ຕາມຊື່ສະກຸນ */
+export const namedTotals = (totals: Record<string, number> | undefined, nameOf: (id: string) => string) => {
+  const named = new Map<string, number>();
+  for (const [id, sum] of Object.entries(totals ?? {})) named.set(nameOf(id), (named.get(nameOf(id)) ?? 0) + sum);
+  return totalsOf(named);
+};
+/** ຍອດຂອງໃບເຫຼົ່ານີ້ ແຍກສະກຸນ */
 export const sumByCurrency = (rows: Pick<Quote, 'total' | 'currency'>[]) => {
   const totals = new Map<string, number>();
   for (const r of rows) {
     const cur = r.currency?.name ?? 'LAK';
     totals.set(cur, (totals.get(cur) ?? 0) + (Number(r.total) || 0));
   }
-  return [...totals].filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]);
+  return totalsOf(totals);
 };
 
 /** ປະເພດເອກະສານ (tbl_crm_doc_type) — ແຕ່ລະບໍລິສັດຕັ້ງຊື່ / ໄອຄອນ / ລຳດັບ ແລະ ເພີ່ມເອງ (DocTypesDialog) */
@@ -269,7 +284,9 @@ export type CrmTeam = QuoteTeam & {
   note: string | null;
   leader: CrmPerson | null;
   members: CrmPerson[];
-  /** ຕົວເລກ (ສະເພາະຜູ້ມີເມນູ CRM): ໃບທັງໝົດ, ເປີດຢູ່, ປິດໄດ້ 12 ເດືອນ, ຍອດທີ່ເປີດຢູ່ແຍກສະກຸນ */
+  /** ແກ້ / ປິດ / ລຶບໄດ້: ຫົວໜ້າຂອງທີມ (ຫຼື ຫົວໜ້າຂອງລາວ) ແລະ ຜູ້ດູແລລະບົບ */
+  can_edit: boolean;
+  /** ຕົວເລກຂອງໃບທີ່ຂ້ອຍເຫັນໄດ້: ໃບທັງໝົດ, ເປີດຢູ່, ປິດໄດ້ 12 ເດືອນ, ຍອດທີ່ເປີດຢູ່ແຍກສະກຸນ */
   stats: { quotes: number; open: number; won_12m: number; open_totals: Record<string, number> };
 };
 
@@ -278,7 +295,10 @@ export type Quote = {
   quote_no: string;
   partner_id: number;
   partner: QuotePartner | null;
+  /** ຄົນໃນລາຍຊື່ຂອງລູກຄ້າ (contact_* = ຂໍ້ມູນຫຼ້າສຸດຂອງຄົນນັ້ນ) */
+  contact_id: number | null;
   contact_name: string | null;
+  contact_position: string | null;
   contact_phone: string | null;
   contact_email: string | null;
   title: string;
@@ -381,6 +401,8 @@ export type CrmSummary = {
   stage_seconds: Record<string, { avg_seconds: number; count: number }>;
   top: boolean;
   shared: boolean;
+  /** ເຫັນໃບຂອງຄົນອື່ນ (ຫົວໜ້າ ຫຼື ຜູ້ດູແລລະບົບ) */
+  leads: boolean;
 };
 
 /** ໄລຍະຂອງລາຍງານ (YYYY-MM-DD) + ໄລຍະທີ່ເອົາມາທຽບ */
@@ -418,10 +440,10 @@ export const dueText = (date: string | null | undefined, t: (key: string) => str
 
 const teamParam = (team: TeamFilter) => (team === null ? {} : { team_id: team });
 export const useQuotes = (scope: Scope, team: TeamFilter = null) =>
-  useGetData<{ data: Quote[]; top: boolean; shared?: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
+  useGetData<{ data: Quote[]; top: boolean; shared: boolean; leads: boolean }>('/crm/quote/fetch', { scope, ...teamParam(team) });
 export const useCrmSummary = (scope: Scope, team: TeamFilter, projectId: number | null, branch: { branch_id?: number }, range: SummaryRange) =>
   useGetData<{ data: CrmSummary }>('/crm/summary', { scope, ...teamParam(team), ...(projectId ? { project_id: projectId } : {}), ...branch, ...range });
-/** ທີມຂາຍ — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງ / ແກ້ທີມໄດ້ (ມີເມນູ CRM) */
+/** ທີມຂາຍຂອງຂ້ອຍ (ຜູ້ດູແລລະບົບ = ທຸກທີມ) — all = ລວມທີມທີ່ປິດ; can_manage = ສ້າງທີມໄດ້ (ແກ້ = can_edit ຂອງແຕ່ລະທີມ) */
 export const useCrmTeams = (all = false) => useGetData<{ data: CrmTeam[]; can_manage: boolean }>('/crm/team/fetch', all ? { all: 1 } : {});
 
 /** ໂປຣເຈັກ + ຂັ້ນຕອນ ລວມທີ່ປິດ (ໃບເກົ່າຍັງຢູ່ໃນນັ້ນ) — ໂປຣເຈັກທົ່ວໄປຢູ່ຕົ້ນ; can_manage = ສ້າງ / ແກ້ໄດ້ (ມີເມນູ CRM) */

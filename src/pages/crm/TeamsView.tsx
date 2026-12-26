@@ -4,47 +4,45 @@ import { deleteApi, postApi, putApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import { canCreate, canDelete, canEdit } from '../../utils/localStorage';
-import { useCurrency, useEmployees } from '../../utils/selectOption';
+import { useCurrency } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import { SettingModal } from '../account/setting/settingKit';
 import { HrAvatar, employeeLabel } from '../hr/hrKit';
 import TaskAssigneePicker from '../hr/task/TaskAssigneePicker';
-import { taskPersonOf, type TaskPerson } from '../hr/task/taskApi';
-import { TEAM_ACTIVE, TEAM_CLOSED, TEAM_COLORS, personName, quoteMoney, type CrmPerson, type CrmTeam } from './crmApi';
-import { AvatarStack, ColorPicks, DropMenu, LoadFailed, PersonChip } from './crmKit';
+import { TEAM_ACTIVE, TEAM_CLOSED, TEAM_COLORS, namedTotals, personName, type CrmTeam } from './crmApi';
+import { AvatarStack, ColorPicks, DropMenu, LoadFailed, MoneyLines, PersonChip } from './crmKit';
+import { personOptions, useCrmPeople, withCurrent } from './crmPeople';
 
 /** ກົງກັບ MAX_MEMBERS ຂອງ api (crmTeamController) */
 const MAX_MEMBERS = 100;
 const teamIdOf = (team: { _uuid: number }) => btoa(String(team._uuid));
 
-/** ສ້າງ / ແກ້ທີມ: ຊື່ + ສີ, ຫົວໜ້າ, ສະມາຊິກ, ລາຍລະອຽດ */
+/**
+ * ສ້າງ / ແກ້ທີມ: ຊື່ + ສີ, ຫົວໜ້າ (ຂ້ອຍ ຫຼື ລູກທີມ — ທີມໃໝ່ = ຂ້ອຍ), ສະມາຊິກ (ລູກທີມເທົ່ານັ້ນ), ລາຍລະອຽດ. ຄົນເດີມຂອງທີມຮັກສາໄວ້ໄດ້
+ */
 const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
-  const employees = useEmployees();
+  const { ready, all, self, owners, staff } = useCrmPeople();
   const [name, setName] = useState(team?.name ?? '');
   const [color, setColor] = useState(team?.color ?? TEAM_COLORS[0]);
   const [note, setNote] = useState(team?.note ?? '');
-  const [leaderId, setLeaderId] = useState<number | null>(team?.leader_id ?? null);
+  /** undefined = ຍັງບໍ່ໄດ້ເລືອກ (ທີມໃໝ່ → ຂ້ອຍ) */
+  const [picked, setLeaderId] = useState<number | null | undefined>(team ? team.leader_id : undefined);
   const [memberIds, setMemberIds] = useState<number[]>(() => team?.members.map((m) => m.employee_id) ?? []);
   const [picking, setPicking] = useState(false);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  /** ພະນັກງານທີ່ເຮັດວຽກ + ຄົນເດີມຂອງທີມ (ລາອອກແລ້ວກໍ່ຍັງສະແດງ) */
-  const people = useMemo(() => {
-    const list: TaskPerson[] = employees.map(taskPersonOf);
-    const extra = [team?.leader, ...(team?.members ?? [])].filter((p): p is CrmPerson => !!p);
-    for (const p of extra) if (!list.some((x) => x.employee_id === p.employee_id)) list.push({ ...p, profile_url: p.profile_url ?? null });
-    return list;
-  }, [employees, team]);
-  const personOf = (id: number) => people.find((p) => p.employee_id === id);
-  // employeeLabel ອ່ານ item.employee (ຮູບ, ລະຫັດ, ຊື່, ພະແນກ)
-  const leaderOptions = useMemo(() => people.map((p) => ({ value: p.employee_id, label: `${p.emp_code} ${personName(p)}`, employee: p })), [people]);
+  const leaderOptions = useMemo(() => personOptions(withCurrent(owners, [team?.leader]), t), [owners, team, t]);
+  const leaderId = picked === undefined ? self : picked;
   const members = memberIds.filter((id) => id !== leaderId);
+  const staffList = useMemo(() => withCurrent(staff, team?.members ?? []), [staff, team]);
+  const candidates = staffList.filter((p) => p.employee_id !== leaderId);
 
   const submit = async () => {
     setChecked(true);
     if (!name.trim()) return Notific.warning('crmTeamNameRequired');
+    if (ready && !all && !leaderId) return Notific.warning('crmTeamLeaderPlaceholder');
     try {
       setSaving(true);
       const body = { name: name.trim(), color, note: note.trim() || null, leader_id: leaderId, member_ids: members };
@@ -71,16 +69,16 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
           <ColorPicks colors={TEAM_COLORS} value={color} onChange={setColor} />
         </div>
         <div className="crm-field">
-          <label>{t('crmTeamLeader')}</label>
-          <SelectPicker block data={leaderOptions} value={leaderId} onChange={(v) => setLeaderId((v as number | null) ?? null)} placeholder={t('crmTeamLeaderPlaceholder')}
-            renderOption={employeeLabel} renderValue={employeeLabel} popupClassName="acc-book-menu"
+          <label>{t('crmTeamLeader')}{!all && <span className="text-danger"> *</span>}</label>
+          <SelectPicker block data={leaderOptions} groupBy={all ? undefined : 'group'} value={leaderId} onChange={(v) => setLeaderId((v as number | null) ?? null)} placeholder={t('crmTeamLeaderPlaceholder')}
+            cleanable={all} loading={!ready} renderOption={employeeLabel} renderValue={employeeLabel} popupClassName="acc-book-menu"
           />
         </div>
         <div className="crm-field">
           <label>{t('crmTeamMembers')} <small className="crm-muted">({members.length})</small></label>
           <div className="task-people">
             {members.map((id) => {
-              const p = personOf(id);
+              const p = staffList.find((x) => x.employee_id === id);
               return (
                 <span key={id} className="task-person">
                   <HrAvatar url={p?.profile_url} name={p?.first_name} size="sm" />
@@ -91,11 +89,13 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
                 </span>
               );
             })}
-            <button type="button" className={`task-people-add${members.length ? '' : ' is-empty'}`} title={t('crmTeamAddMembers')} aria-label={t('crmTeamAddMembers')} onClick={() => setPicking(true)}>
-              <i className="fa-solid fa-plus" />{!members.length && <span>{t('crmTeamAddMembers')}</span>}
-            </button>
+            {candidates.length > 0 && (
+              <button type="button" className={`task-people-add${members.length ? '' : ' is-empty'}`} title={t('crmTeamAddMembers')} aria-label={t('crmTeamAddMembers')} onClick={() => setPicking(true)}>
+                <i className="fa-solid fa-plus" />{!members.length && <span>{t('crmTeamAddMembers')}</span>}
+              </button>
+            )}
           </div>
-          <small className="crm-row-hint">{t('crmTeamMembersHint')}</small>
+          <small className="crm-row-hint">{t(!ready || all ? 'crmTeamMembersHint' : staff.length ? 'crmTeamMembersOwn' : 'crmTeamNoStaff')}</small>
         </div>
         <div className="crm-field">
           <label>{t('crmTeamNote')}</label>
@@ -103,8 +103,8 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
         </div>
       </Form>
       {picking && (
-        <TaskAssigneePicker people={people.filter((p) => p.employee_id !== leaderId)} value={members} onChange={setMemberIds} onClose={() => setPicking(false)}
-          title={t('crmTeamMembers')} hint={t('crmTeamMembersHint')} max={MAX_MEMBERS} maxWarning="crmTeamMembersMax"
+        <TaskAssigneePicker people={candidates} value={members} onChange={setMemberIds} onClose={() => setPicking(false)}
+          title={t('crmTeamMembers')} hint={t(all ? 'crmTeamMembersHint' : 'crmTeamMembersOwn')} max={MAX_MEMBERS} maxWarning="crmTeamMembersMax"
         />
       )}
     </SettingModal>
@@ -113,7 +113,7 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
 
 /**
  * ທີມຂາຍ (ບັດ): ຫົວໜ້າ + ສະມາຊິກ, ໃບທີ່ເປີດ + ຍອດ, ປິດໄດ້ 12 ເດືອນ, ປຸ່ມເປີດທໍ່ການຂາຍຂອງທີມ.
- * ຜູ້ມີເມນູ CRM ສ້າງ / ແກ້ / ປິດ-ເປີດ / ລຶບ ເອງໄດ້ (api: crmTeamController). ທີມທີ່ມີໃບແລ້ວ ລຶບບໍ່ໄດ້ — ປິດແທນ
+ * ເຫັນທີມຂອງຕົນ ແລະ ຂອງລູກທີມ; ຜູ້ມີເມນູ CRM ສ້າງໄດ້ (canManage), ແກ້ / ປິດ-ເປີດ / ລຶບ = ຫົວໜ້າທີມ (can_edit) (api: crmTeamController). ທີມທີ່ມີໃບແລ້ວ ລຶບບໍ່ໄດ້ — ປິດແທນ
  */
 const TeamsView = ({ teams, loading, failed, canManage, onPipeline, onChanged }: {
   /** ລວມທີມທີ່ປິດ */
@@ -168,12 +168,11 @@ const TeamsView = ({ teams, loading, failed, canManage, onPipeline, onChanged }:
           <div className="crm-team-grid">
             {shown.map((team) => {
               const closed = team.status === TEAM_CLOSED;
-              const totals = Object.entries(team.stats.open_totals).filter(([, sum]) => sum > 0).map(([id, sum]) => quoteMoney(sum, curName(id)));
               return (
                 <article key={team._uuid} className={`crm-team-card${closed ? ' is-closed' : ''}`} style={{ '--team': team.color || '#5b6f80' } as React.CSSProperties}>
                   <header>
                     <h4>{team.name}{closed && <em>{t('crmTeamClosed')}</em>}</h4>
-                    {canManage && (
+                    {team.can_edit && (
                       <DropMenu label={t('crmMoreActions')} items={[
                         canEdit ? { key: 'edit', icon: 'fa-pen', label: t('crmTeamEdit'), onClick: () => setDialog({ team }) } : null,
                         canEdit ? {
@@ -190,7 +189,7 @@ const TeamsView = ({ teams, loading, failed, canManage, onPipeline, onChanged }:
                   <dl>
                     <div><dt>{t('crmFilterOpen')}</dt><dd>{team.stats.open}</dd></div>
                     <div><dt>{t('crmTeamWon12m')}</dt><dd className="is-good">{team.stats.won_12m}</dd></div>
-                    <div className="is-wide"><dt>{t('crmOpenValue')}</dt><dd>{totals.length ? totals.map((x) => <span key={x}>{x}</span>) : '—'}</dd></div>
+                    <div className="is-wide"><dt>{t('crmOpenValue')}</dt><dd><MoneyLines totals={namedTotals(team.stats.open_totals, curName)} /></dd></div>
                   </dl>
                   <div className="crm-team-people">
                     {team.leader ? <span title={t('crmTeamLeader')}><i className="fa-solid fa-crown" /> <PersonChip person={team.leader} /></span> : <span className="crm-muted">{t('crmNoLeader')}</span>}

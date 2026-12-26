@@ -22,7 +22,7 @@ const PartnerPage = ({ kind, onStatement }: { kind: Kind; onStatement: (partner:
 
   const mine = rows.filter((p) => isPartnerOf(kind, p));
   const q = keyword.trim().toLowerCase();
-  const shown = mine.filter((p) => !q || `${p.partner_code} ${p.name} ${p.phone ?? ''} ${p.contact_person ?? ''}`.toLowerCase().includes(q));
+  const shown = mine.filter((p) => !q || `${p.partner_code} ${p.name} ${p.phone ?? ''} ${p.contacts.map((c) => `${c.name} ${c.position ?? ''} ${c.phone ?? ''}`).join(' ')}`.toLowerCase().includes(q));
   const openOf = (p: Partner) => (kind === AR ? p.ar_open : p.ap_open);
   const overdueOf = (p: Partner) => (kind === AR ? p.ar_overdue : p.ap_overdue);
   const docsOf = (p: Partner) => (kind === AR ? p.ar_docs : p.ap_docs);
@@ -48,9 +48,10 @@ const PartnerPage = ({ kind, onStatement }: { kind: Kind; onStatement: (partner:
               tone={cfg.tone}
               badge={p.logo_url ? <PartnerLogo url={p.logo_url} name={p.name} size="md" /> : <i className={`fa-solid ${p.partner_type === 3 ? 'fa-handshake' : cfg.partnerIcon}`} />}
               title={<>{p.name} <small className="acc-gl-mono text-muted">{p.partner_code}</small></>}
-              subtitle={[p.contact_person, p.phone].filter(Boolean).join(' · ') || undefined}
+              subtitle={[p.contacts[0]?.name, p.contacts[0]?.position, p.contacts[0]?.phone ?? p.phone].filter(Boolean).join(' · ') || undefined}
               meta={
                 <>
+                  {p.contacts.length > 1 && <MetaChip icon="fa-users">{t('arapContactsCount').replace('{n}', String(p.contacts.length))}</MetaChip>}
                   {p.credit_days > 0 && <MetaChip icon="fa-calendar-days">{p.credit_days} {t('days')}</MetaChip>}
                   {docsOf(p) > 0 && <MetaChip icon={cfg.docIcon}>{docsOf(p)} {t('arapOpenDocs')}</MetaChip>}
                   {overdueOf(p) > 0 && <MetaChip icon="fa-triangle-exclamation" tone="coral">{t('arapStatusOverdue')} {money(overdueOf(p))}</MetaChip>}

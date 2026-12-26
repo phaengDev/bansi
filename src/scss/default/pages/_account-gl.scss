@@ -929,8 +929,9 @@
 // ຟອມຄູ່ຄ້າ (arap/PartnerForm)
 .partner-form-hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 22px;
+  gap: 16px 22px;
   margin-bottom: 20px;
   padding: 18px;
   background: linear-gradient(135deg, #f4faf8, #f5f8fc);
@@ -938,6 +939,7 @@
   border-radius: 16px;
 }
 .partner-form-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 12px; }
+.partner-form-company { flex: 0 0 100%; }
 .partner-logo-field { display: flex; flex: none; flex-direction: column; align-items: center; gap: 8px; small { color: #62788a; font-size: 11px; } }
 .partner-logo-pick {
   position: relative;
@@ -1010,6 +1012,61 @@
   gap: 6px;
   button { min-height: 34px; flex: 1 1 auto; padding: 0 12px; color: #35506a; background: #fff; border: 1px solid #d5dfe7; border-radius: 99px; font-size: 12.5px; font-weight: 600; &:hover { border-color: #9db3c3; } &.is-active { color: #075c47; background: #e4f5ef; border-color: #0b8a6a; } }
 }
+.partner-contacts { display: grid; gap: 16px; > .acc-arap-quick-add { justify-self: start; } }
+// ດາວ (ແຖວຊື່) ແລະ ຖັງຂີ້ເຫຍື້ອ (ແຖວສຸດທ້າຍ) ຢູ່ຖັນຊ້າຍ — ຊ່ອງຂໍ້ມູນຍາວເຕັມຂອບຂວາ
+.partner-contact {
+  display: grid;
+  align-items: end;
+  gap: 10px 12px;
+  grid-template-columns: 26px repeat(2, minmax(0, 1fr));
+
+  & + & { padding-top: 16px; border-top: 1px dashed #d5dfe7; }
+  label { display: block; margin: 0; > span { display: block; margin-bottom: 4px; color: #4a6377; font-size: 12px; font-weight: 600; } i { font-style: normal; } }
+  .is-name, .is-position, .partner-contact-last { grid-column: 2 / -1; }
+  .is-phone { grid-column: 2; }
+  .rs-input.has-error { border-color: #d93a41; }
+}
+.partner-contact-last {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  grid-row: 4;
+  label { min-width: 0; flex: 1; }
+  // ສູງຂຶ້ນຕາມຂໍ້ຄວາມ
+  textarea.rs-input { min-width: 0; min-height: 38px; max-height: 160px; field-sizing: content; resize: none; }
+  .acc-arap-quick-add { height: 38px; }
+}
+.partner-contact-star, .partner-contact-remove {
+  display: grid;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  color: #9db3c3;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  &:focus-visible { outline: 2px solid #0b8a6a; }
+}
+.partner-contact-remove { grid-column: 1; grid-row: 4; }
+.partner-contact-star { &:hover { color: #d9920a; } .is-main > & { color: #e5a512; cursor: default; } }
+.partner-contact-remove:hover { color: #b5343a; background: #fdeced; }
+
+.partner-contact-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+
+  .partner-logo { border-radius: 50%; }
+  > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  b { font-weight: 600; }
+  em { margin-left: 7px; padding: 1px 8px; color: #35506a; background: #eaf1f6; border-radius: 999px; font-size: 11.5px; font-style: normal; }
+  small { margin-left: 8px; color: #62788a; font-size: 12px; }
+  mark { margin-left: 7px; padding: 1px 8px; color: #8a5a06; background: #fdf1d8; border-radius: 999px; font-size: 11px; }
+}
+.partner-contact-icon { display: grid; width: 22px; height: 22px; flex: none; place-items: center; color: #4d6478; background: #e8eef3; border-radius: 50%; font-size: 10.5px; }
+
 @media (max-width: 620px) {
   .partner-form-hero { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
 }

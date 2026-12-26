@@ -84,6 +84,8 @@ const AccountShell: React.FC = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [clockPanelOpen, setClockPanelOpen] = useState(false);
+  /** ບ່ອນຂອງປຸ່ມຜູ້ຊ່ວຍ AI ໃນແຖບລຸ່ມ */
+  const [aiSlot, setAiSlot] = useState<HTMLElement | null>(null);
   // The flyout's own little month grid: closed until the date is clicked, and the month it is showing.
   const [clockCalendarOpen, setClockCalendarOpen] = useState(false);
   const [clockMonth, setClockMonth] = useState(() => new Date());
@@ -520,7 +522,7 @@ const AccountShell: React.FC = () => {
       {menusLoaded && !menuOf('crmQuotes') && <QuoteHost desktopRef={desktopRef} labels={windowLabels} />}
 
       {/* ຜູ້ຊ່ວຍ AI — ປຸ່ມລອຍທີ່ລາກຍ້າຍໄດ້ (ຖາມວິທີໃຊ້ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ); ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ */}
-      <AiAssistant />
+      <AiAssistant traySlot={aiSlot} />
 
       {unlocking && menuOf(unlocking) && (
         <MenuUnlockModal
@@ -731,6 +733,8 @@ const AccountShell: React.FC = () => {
           {/* ທົດລອງໃຊ້ / ໃກ້ໝົດອາຍຸ / ໝົດອາຍຸ — ບໍ່ຂຶ້ນເມື່ອແພັກເກດບໍ່ມີວັນໝົດອາຍຸ */}
           <PlanBadge />
           <MySpaceTray menus={myMenus} onOpenMenu={openShortcut} openIds={MY_TRAY_IDS.filter((id) => popupWindows[id]?.open)} />
+          {/* ຜູ້ຊ່ວຍ AI ທີ່ປິດລົງໄວ້ — AiAssistant ແຕ້ມປຸ່ມຂອງມັນໃສ່ບ່ອນນີ້ */}
+          <span className="ai-tray-slot" ref={setAiSlot} />
           {TRAY_APPS.filter((id) => menuOf(id)).map((id) => (
             <button
               key={id}

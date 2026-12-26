@@ -1,10 +1,14 @@
 import moment from 'moment';
+import type { Partner, PartnerContact } from '../account/arap/arapApi';
 import type { Quote } from './crmApi';
 
 /** ຄ່າໃນແຜງຂໍ້ມູນຕິດຕາມ (ລູກຄ້າ, ເອກະສານ, ມູນຄ່າ, ທີມ) */
 export type QuoteDraft = {
   partnerId: number | null;
+  /** ຄົນໃນລາຍຊື່ຂອງລູກຄ້າ — null = ເບີກາງຂອງບໍລິສັດ ຫຼື ຊື່ທີ່ພິມເອງ (ໃບລຸ້ນເກົ່າ) */
+  contactId: number | null;
   contactName: string;
+  contactPosition: string;
   contactPhone: string;
   contactEmail: string;
   title: string;
@@ -28,7 +32,9 @@ export type QuoteDraft = {
 
 export const draftOf = (quote?: Quote | null): QuoteDraft => ({
   partnerId: quote?.partner_id ?? null,
+  contactId: quote?.contact_id ?? null,
   contactName: quote?.contact_name ?? '',
+  contactPosition: quote?.contact_position ?? '',
   contactPhone: quote?.contact_phone ?? '',
   contactEmail: quote?.contact_email ?? '',
   title: quote?.title ?? '',
@@ -44,6 +50,17 @@ export const draftOf = (quote?: Quote | null): QuoteDraft => ({
   projectId: quote?.project_id ?? null,
 });
 
+/** ຜູ້ຕິດຕໍ່ຂອງໃບ = ຄົນນີ້ (null = ເບີກາງຂອງບໍລິສັດ) */
+export const contactPatch = (partner: Partner | null | undefined, contact: PartnerContact | null | undefined) => ({
+  contactId: contact?._uuid ?? null,
+  contactName: contact?.name ?? '',
+  contactPosition: contact?.position ?? '',
+  contactPhone: (contact ? contact.phone : partner?.phone) ?? '',
+  contactEmail: (contact ? contact.email : partner?.email) ?? '',
+});
+/** ຫາກໍ່ເລືອກລູກຄ້າ: ຜູ້ຕິດຕໍ່ຫຼັກ ຫຼື ເບີກາງຂອງບໍລິສັດ */
+export const mainContactPatch = (partner: Partner | null | undefined) => contactPatch(partner, partner?.contacts[0]);
+
 const toDay = (d: Date) => moment(d).format('YYYY-MM-DD');
 /** ວັນໝົດອາຍຸກ່ອນວັນທີຂອງເອກະສານ */
 export const validBeforeDate = (d: QuoteDraft) => !!d.validUntil && toDay(d.validUntil) < toDay(d.quoteDate);
@@ -53,7 +70,9 @@ export const payloadOf = (d: QuoteDraft, myEmployeeId: number | null) => {
   const ownerId = d.ownerId === undefined ? myEmployeeId : d.ownerId;
   return {
     partner_id: d.partnerId,
+    contact_id: d.contactId,
     contact_name: d.contactName.trim() || null,
+    contact_position: d.contactPosition.trim() || null,
     contact_phone: d.contactPhone.trim() || null,
     contact_email: d.contactEmail.trim() || null,
     title: d.title.trim(),

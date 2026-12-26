@@ -209,6 +209,20 @@ button.crm-clock {
 .crm-doc-icon { color: #7d92a2; font-size: 0.9em; }
 .crm-doc-label { display: inline-flex; min-width: 0; align-items: center; gap: 8px; > i { width: 16px; flex: none; text-align: center; } > span { overflow: hidden; text-overflow: ellipsis; } }
 .crm-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crm-money-lines {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  white-space: nowrap;
+
+  small { color: $muted; font-size: 0.82em; font-weight: 600; }
+}
+.crm-money-count { display: inline-flex; align-items: baseline; gap: 5px; }
+// ໃນຕາຕະລາງ ຕົວເລກຫຼາຍສະກຸນຊິດຂວາຄືກັນ
+td .crm-money-lines { align-items: flex-end; }
+.crm-role-tag { margin-left: 8px; padding: 1px 8px; color: $crm-dark; background: rgba($crm, 0.12); border-radius: 999px; font-size: 11px; font-weight: 600; }
 
 .crm-drop { position: relative; display: inline-flex; flex: none; }
 .crm-drop-btn {
@@ -642,6 +656,75 @@ button.crm-clock {
   em { color: $muted; font-size: 12px; font-style: normal; }
 }
 
+// ---- ລູກຄ້າທັງໝົດ (CustomersView + CustomerDrawer) ----
+.crm-customers {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: clip;
+
+  .crm-cp .crm-chips b { font-variant-numeric: tabular-nums; opacity: 0.75; }
+  .crm-search { flex: 1 1 240px; max-width: 420px; margin: 0 0 0 auto; }
+  .crm-cp-right { margin-left: 0; }
+}
+.crm-list.is-customers {
+  .is-name { max-width: 280px; }
+  .is-num > .crm-muted { font-weight: 400; }
+}
+.crm-more { margin-left: 6px; padding: 1px 7px; color: #35506a; background: #eaf1f6; border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 600; }
+.crm-tel { color: $crm-dark; font-weight: 600; white-space: nowrap; text-decoration: none; i { font-size: 11px; } &:hover { color: $crm-dark; text-decoration: underline; } &:focus-visible { @include focus-ring; } }
+.crm-customers-note { flex: none; margin: -4px 16px 10px; color: $muted; font-size: 12px; }
+.crm-customer-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+
+  > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+}
+.crm-customer-logo { width: 46px; height: 46px; flex: none; overflow: hidden; border: 1px solid $line; border-radius: 12px; .partner-logo { font-size: 20px; } }
+.crm-customer-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 8px 4px; }
+.crm-customer-info {
+  display: grid;
+  gap: 6px;
+  margin: 10px 8px 4px;
+
+  > div { display: grid; gap: 10px; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); }
+  dt { color: #4a6377; font-size: 12.5px; font-weight: 500; i { width: 16px; color: #8a9cab; font-size: 11.5px; } }
+  dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+  a { color: $crm-dark; text-decoration: none; &:hover { text-decoration: underline; } &:focus-visible { @include focus-ring; } }
+}
+.crm-customers .crm-drawer-body h5 { display: flex; min-height: 28px; align-items: center; gap: 6px; margin-top: 14px; .crm-btn { margin-left: auto; } }
+.crm-customers .crm-drawer-body .crm-empty-line { padding: 10px 8px; }
+.crm-customer-people {
+  margin: 0 8px;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  > div {
+    display: grid;
+    align-items: center;
+    gap: 0 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 10px;
+    & + div { border-top: 1px solid #edf1f5; }
+  }
+  .crm-contact-links, .crm-contact-note { grid-column: 1 / -1; padding: 2px 0 0 30px; }
+  .crm-contact-note { margin: 0; }
+}
+.crm-customer-sums {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 16px 8px 0;
+
+  > div { padding: 10px 12px; background: $soft; border-radius: 12px; }
+  dt { color: #4a6377; font-size: 12px; font-weight: 500; }
+  dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 700; &.is-good { color: #07694a; } }
+}
+
 // ---- ຟອມ ----
 .crm-crumbs {
   display: flex;
@@ -837,12 +920,22 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
 }
 .crm-read { display: block; padding: 8px 0; overflow-wrap: anywhere; }
 .crm-row-error { margin: 4px 0 4px 10px; color: $bad; font-size: 12px; }
-.crm-linked {
+.crm-contact-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  > a { display: grid; width: 30px; height: 30px; flex: none; place-items: center; color: $crm-dark; border-radius: 8px; &:hover { background: #e4f5ef; } &:focus-visible { @include focus-ring; } }
+  gap: 2px 14px;
+  padding: 2px 0 6px 11px;
+  font-size: 12.5px;
+
+  a, button { padding: 3px 0; color: $crm-dark; background: none; border: 0; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; } &:focus-visible { @include focus-ring; } }
+  a > i, button > i { width: 14px; font-size: 11px; }
+  button { color: $muted; &.is-add { color: $crm-dark; } }
+  small { color: $muted; font-weight: 500; }
 }
+.crm-read + .crm-contact-links { padding-left: 0; }
+// ລາຍລະອຽດຂອງຜູ້ຕິດຕໍ່
+.crm-contact-note { margin: 0 0 6px 11px; color: #4a6377; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 
 .crm-tabs {
   display: flex;
@@ -1249,17 +1342,18 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
 .crm-stage-preview { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 
 .crm-project-rows { display: flex; flex-direction: column; gap: 10px; }
+.crm-projects { position: relative; overflow: clip; }
 .crm-project-row {
   display: grid;
-  align-items: center;
-  gap: 12px 22px;
-  grid-template-columns: 230px minmax(0, 1fr) auto;
-  padding: 12px 12px 12px 16px;
+  align-items: start;
+  gap: 18px 24px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 16px 16px 18px 20px;
   background: #fff;
   border: 1px solid $line;
   border-radius: 14px;
 
-  &.is-closed { background: #fafbfc; .crm-project-stages { opacity: 0.6; } }
+  &.is-closed { background: #fafbfc; .crm-project-path { opacity: 0.6; } }
 }
 .crm-project-info {
   min-width: 0;
@@ -1268,28 +1362,84 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
     align-items: center;
     gap: 9px;
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
+    line-height: 34px;
     overflow-wrap: anywhere;
     &::before { width: 12px; height: 12px; flex: none; background: var(--team); border-radius: 4px; content: ''; }
-    em { padding: 1px 8px; color: #4a6377; background: #e9eef2; border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
+    em { padding: 1px 8px; color: #4a6377; background: #e9eef2; border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 600; line-height: 1.6; white-space: nowrap; }
   }
-  p { margin: 2px 0 0 21px; color: #4a6377; font-size: 12.5px; @include ellipsis; }
-  small { display: block; margin: 2px 0 0 21px; }
+  p { margin: 0 0 0 21px; color: #4a6377; font-size: 12.5px; }
 }
-// ແຕ່ລະຂັ້ນ = 1 ຊ່ອງ ຢືດເທົ່າກັນເຕັມຄວາມກວ້າງ; ຫຼາຍຂັ້ນເກີນ = ຂຶ້ນແຖວໃໝ່
-.crm-project-stages {
-  display: grid;
-  gap: 8px 4px;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+// ຕົວເລກສຳຄັນຂອງໂປຣເຈັກ — ຂ້າງຊ້າຍຂອງປຸ່ມ ເປີດກະດານ
+.crm-project-facts {
+  display: flex;
+  gap: 26px;
   margin: 0;
-  padding: 0;
-  list-style: none;
 
-  li { min-width: 0; padding: 6px 10px 7px; background: color-mix(in srgb, var(--stage) 9%, #fff); border-top: 4px solid var(--stage); border-radius: 4px; }
-  span { display: block; color: color-mix(in srgb, var(--stage) 70%, #0f2a3d); font-size: 12px; font-weight: 600; @include ellipsis; }
-  b { font-size: 17px; line-height: 1.35; font-variant-numeric: tabular-nums; }
-  .is-none { background: $soft; border-top-color: color-mix(in srgb, var(--stage) 32%, #fff); b { color: #8a9cab; font-weight: 500; } }
+  dt { color: $muted; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  dd { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  button { padding: 0; color: $bad; background: none; border: 0; font-weight: 700; i { font-size: 12px; } &:hover { text-decoration: underline; } &:focus-visible { @include focus-ring; } }
+}
+
+// ---- ເສັ້ນທາງຂອງຂັ້ນຕອນ (ProjectStages) ----
+$node: 36px;
+.crm-project-path {
+  display: grid;
+  grid-column: 1 / -1;
+  align-items: start;
+  gap: 20px 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 270px);
+
+  ol, ul { margin: 0; padding: 0; list-style: none; }
+  li > button, li > div { width: 100%; padding: 0; color: inherit; background: none; border: 0; font: inherit; }
+  li > button:focus-visible { @include focus-ring; border-radius: 10px; }
+  .crm-money-lines { color: $ink; font-size: 12px; font-weight: 600; }
+}
+.crm-steps {
+  display: flex;
+  // ຂັ້ນຫຼາຍເກີນຄວາມກວ້າງ = ເລື່ອນຂ້າງ (ເສັ້ນຍັງເປັນເສັ້ນດຽວ)
+  overflow-x: auto;
+  scrollbar-width: thin;
+
+  // ມີໜ້ອຍຂັ້ນ = ບໍ່ຍືດຫ່າງກັນເກີນໄປ
+  li { position: relative; min-width: 84px; max-width: 190px; flex: 1 1 0; }
+  // ເສັ້ນເຊື່ອມໄປຂັ້ນຕໍ່ໄປ
+  li:not(:last-child)::before { position: absolute; top: $node * 0.5 + 1px; left: 50%; width: 100%; height: 2px; background: #dbe4eb; content: ''; }
+  li > button, li > div { position: relative; display: flex; flex-direction: column; align-items: center; padding: 2px 5px 4px; text-align: center; }
+  .crm-step-node { display: grid; min-width: $node; height: $node; place-items: center; }
+  li > button .crm-step-node { padding: 0 9px; color: #fff; background: var(--stage); border-radius: 99px; box-shadow: 0 0 0 4px #fff; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; transition: box-shadow 0.15s; }
+  li > button:hover .crm-step-node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--stage) 26%, #fff); }
+  .is-none .crm-step-node::before { width: 12px; height: 12px; background: #fff; border: 2px solid color-mix(in srgb, var(--stage) 55%, #fff); border-radius: 50%; box-shadow: 0 0 0 4px #fff; content: ''; }
+  .crm-step-name { margin-top: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+  .is-none .crm-step-name { color: $muted; font-weight: 500; }
+  .crm-money-lines { align-items: center; margin-top: 2px; }
+}
+.is-closed .crm-steps .crm-step-node { box-shadow: none; }
+// ຜົນ: ປິດໄດ້ / ບໍ່ໄດ້ — 1 ຂັ້ນ = 1 ແຖວ
+.crm-results {
+  display: grid;
+  gap: 6px;
+
+  li > button, li > div {
+    display: grid;
+    align-items: center;
+    gap: 0 9px;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    padding: 8px 12px 8px 10px;
+    text-align: left;
+    background: color-mix(in srgb, var(--stage) 9%, #fff);
+    border-radius: 10px;
+  }
+  li > button:hover { background: color-mix(in srgb, var(--stage) 16%, #fff); }
+  .is-none > div { color: $muted; background: $soft; }
+  .crm-step-node { color: var(--stage); text-align: center; font-size: 14px; }
+  .is-none .crm-step-node { opacity: 0.55; }
+  .crm-step-name { font-size: 12.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+  .is-none .crm-step-name { font-weight: 500; }
+  b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .is-none b { font-weight: 500; }
+  .crm-money-lines { grid-column: 2 / -1; align-items: flex-start; }
 }
 .crm-project-tools { display: flex; align-items: center; gap: 4px; }
 
@@ -1396,6 +1546,8 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   > b { font-size: 25px; font-variant-numeric: tabular-nums; line-height: 1.3; overflow-wrap: anywhere; }
   > em { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: auto; color: $muted; font-size: 12px; font-style: normal; }
   .crm-tile-unit, .crm-tile-cur { color: $muted; font-size: 13px; font-weight: 600; }
+  // ສະກຸນອື່ນ = ແຖວຂອງມັນເອງ
+  > em .crm-money-lines { flex: 1 0 100%; align-items: flex-start; color: $ink; font-size: 14px; font-weight: 700; }
 
   &.is-click {
     cursor: pointer;
@@ -1440,6 +1592,7 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
     }
     > * { position: relative; z-index: 1; }
     small, em, small i, .crm-tile-cur { color: #cdeade; }
+    > em .crm-money-lines { color: #fff; font-size: 17px; }
     > b { font-size: 32px; letter-spacing: -0.01em; }
     &.is-click:hover { box-shadow: 0 16px 34px rgba(6, 78, 59, 0.32); }
     .acc-jo-spark { position: absolute; z-index: 0; --jo-tone: rgba(255, 255, 255, 0.85); --jo-soft: rgba(255, 255, 255, 0.12); }
@@ -1679,6 +1832,7 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
 }
 .crm-podium-name { max-width: 100%; @include ellipsis; font-size: 13.5px; }
 .crm-podium-value { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; small { color: $muted; font-size: 11px; font-weight: 600; } }
+.crm-podium-others { font-size: 13px; font-weight: 700; }
 .crm-podium-sub { color: $muted; font-size: 11.5px; }
 .crm-podium-block {
   display: flex;
@@ -1927,6 +2081,7 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
     border-bottom: 1px solid $line;
     b { display: block; font-size: 15.5px; }
     small { color: $muted; font-size: 12.5px; }
+    .crm-money-lines { display: flex; margin-top: 4px; align-items: flex-start; font-size: 14px; font-weight: 600; }
     > button {
       width: 34px;
       height: 34px;
@@ -1946,7 +2101,7 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   padding: 8px 10px 16px;
   overflow: auto;
 
-  h5 { margin: 12px 8px 4px; color: #4a6377; font-size: 12.5px; small { color: $muted; font-weight: 600; } }
+  h5 { margin: 12px 8px 4px; color: #4a6377; font-size: 13px; small { color: $muted; font-size: 12.5px; font-weight: 600; } }
   ul { margin: 0; padding: 0; list-style: none; }
   li { animation: crm-rise 0.35s ease both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
   li > button {
@@ -1995,13 +2150,37 @@ h1.crm-title { padding-left: 0; overflow-wrap: anywhere; }
   .crm-stage-edit > li { grid-template-columns: 30px minmax(0, 1fr) auto; > .rs-picker, > .crm-stage-kind { grid-column: 2 / -1; grid-row: 2; } }
 }
 @container crm-app (max-width: 1100px) {
-  .crm-project-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .crm-project-stages { grid-column: 1 / -1; grid-row: 2; }
+  .crm-project-path { grid-template-columns: minmax(0, 1fr); }
+  .crm-results { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 }
 @container crm-app (max-width: 720px) {
+  .crm-project-row { gap: 12px; grid-template-columns: minmax(0, 1fr) auto; padding: 14px; }
+  .crm-project-facts { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: 6px 22px; }
+  // ໂທລະສັບ: ເສັ້ນຕັ້ງ — ຊື່ຢູ່ຂ້າງຂວາຂອງຈຸດ
+  .crm-steps {
+    display: block;
+    li { max-width: none; }
+    li:not(:last-child)::before { top: 50%; left: 17px; width: 2px; height: 100%; }
+    li > button, li > div { display: grid; min-height: 34px; align-items: center; justify-items: start; gap: 0 10px; grid-template-columns: 36px minmax(0, 1fr) auto; padding: 0; text-align: left; }
+    li > button { min-height: 46px; }
+    .crm-step-node { width: 36px; min-width: 0; }
+    li > button .crm-step-node { width: auto; min-width: 32px; height: 32px; margin-left: 2px; padding: 0 6px; font-size: 14.5px; }
+    .crm-step-name { margin: 0; font-size: 13px; }
+    .crm-money-lines { align-items: flex-end; margin: 0; }
+  }
   .crm-search { order: 5; max-width: none; flex-basis: 100%; }
   .crm-search-panel { grid-template-columns: minmax(0, 1fr); section:not(:first-child) { margin-top: 10px; padding-top: 10px; border-top: 1px solid $line; border-left: 0; } }
   .crm-col:not(.is-folded) { min-width: 84%; }
+  .crm-customers .crm-search { max-width: none; flex-basis: 100%; }
+  .crm-customers .crm-cp { > .crm-btn { order: 1; } .crm-cp-right { order: 2; margin-left: auto; } .crm-chips { order: 3; } }
+  // ໂທລະສັບ: ເຫຼືອ ຊື່, ຜູ້ຕິດຕໍ່, ປຸ່ມໂທ — ສ່ວນທີ່ເຫຼືອຢູ່ແຖບຂ້າງ
+  .crm-list.is-customers {
+    table { min-width: 0; table-layout: fixed; }
+    .is-extra { display: none; }
+    th.is-phone { width: 62px; overflow: hidden; font-size: 0; }
+    .crm-tel { display: grid; width: 38px; height: 38px; place-items: center; background: #e4f5ef; border-radius: 50%; span { display: none; } i { font-size: 13px; } }
+  }
+  .crm-drawer { width: min(460px, 100%); }
 }
 @container crm-report (max-width: 1180px) {
   .crm-report-grid > .crm-panel { grid-column: 1 / -1; }

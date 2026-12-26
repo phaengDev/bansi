@@ -3,7 +3,6 @@ import { DatePicker, Input, NumberInput, SelectPicker, type PickerHandle } from 
 import moment from 'moment';
 import { CurrencyPicker } from '../../components/Elements/CurrencyPicker';
 import { canCreate, canEdit } from '../../utils/localStorage';
-import { useEmployees, type EmployeeOption, type OptionOf } from '../../utils/selectOption';
 import { useT } from '../../context/LanguageContext';
 import { amountFormatter } from '../account/gl/glKit';
 import { AR, usePartners, type Partner } from '../account/arap/arapApi';
@@ -12,10 +11,12 @@ import PartnerLogo from '../account/arap/PartnerLogo';
 import { useMyEmployee } from '../account/accountMenus';
 import { employeeLabel } from '../hr/hrKit';
 import {
-  PROJECT_CLOSED, QUOTE_FOLLOWING, docTypeName, firstStage, personName, stageName, useCrmDocTypes, useCrmTeams, type CrmProject, type DocType, type Quote, type QuoteTeam,
+  PROJECT_CLOSED, QUOTE_FOLLOWING, docTypeName, firstStage, stageName, useCrmDocTypes, useCrmTeams, type CrmProject, type DocType, type Quote, type QuoteTeam,
 } from './crmApi';
 import { DocLabel, Money, PersonChip, ProjectBadge, TeamBadge } from './crmKit';
-import { validBeforeDate, type QuoteDraft } from './quoteDraft';
+import { personOptions, useCrmPeople, withCurrent } from './crmPeople';
+import QuoteContact from './QuoteContact';
+import { mainContactPatch, validBeforeDate, type QuoteDraft } from './quoteDraft';
 
 const DocTypesDialog = lazy(() => import('./DocTypesDialog'));
 
@@ -60,7 +61,7 @@ const QuoteFormFields = ({ draft, onChange, quote, projects, checked, readOnly, 
 }) => {
   const t = useT();
   const { rows: partners, reload: reloadPartners } = usePartners();
-  const employees = useEmployees();
+  const { all, owners } = useCrmPeople();
   const me = useMyEmployee();
   const ownerId = draft.ownerId === undefined ? (me?._uuid ?? null) : draft.ownerId;
   const { data: teamData } = useCrmTeams();
@@ -76,30 +77,10 @@ const QuoteFormFields = ({ draft, onChange, quote, projects, checked, readOnly, 
     if (quote?.team && !list.some((o) => o.value === quote.team!._uuid)) list.push({ value: quote.team._uuid, label: quote.team.name, team: quote.team });
     return list;
   }, [teams, quote]);
-  const ownerOptions = useMemo(() => {
-    const list = employees.map((e) => ({ value: e._uuid, label: e.label, employee: e }));
-    // ຜູ້ຮັບຜິດຊອບເດີມທີ່ລາອອກແລ້ວ ຍັງສະແດງ
-    if (quote?.owner && !list.some((o) => o.value === quote.owner!.employee_id)) {
-      const o = quote.owner;
-      const label = `${o.emp_code} ${personName(o)}`;
-      const employee: OptionOf<EmployeeOption> = { _uuid: o.employee_id, emp_code: o.emp_code, first_name: o.first_name, last_name: o.last_name, profile_url: o.profile_url, department: null, user_id: null, label, value: o.employee_id };
-      list.push({ value: o.employee_id, label, employee });
-    }
-    return list;
-  }, [employees, quote]);
+  const ownerOptions = useMemo(() => personOptions(withCurrent(owners, [quote?.owner]), t), [owners, quote, t]);
 
-  // ປ່ຽນລູກຄ້າ: ຊ່ອງຜູ້ຕິດຕໍ່ທີ່ວ່າງ ຫຼື ຍັງເປັນຂອງລູກຄ້າເກົ່າ → ເອົາຂອງລູກຄ້າໃໝ່ (ທີ່ພິມເອງບໍ່ແຕະ)
-  const pickPartner = (id: number | null, picked: Partner | null) => {
-    const before = partners.find((p) => p._uuid === draft.partnerId);
-    const swap = (current: string, old: string | null | undefined, next: string | null | undefined) =>
-      (!current.trim() || current === (old ?? '') ? next ?? '' : current);
-    onChange({
-      partnerId: id,
-      contactName: swap(draft.contactName, before?.contact_person, picked?.contact_person),
-      contactPhone: swap(draft.contactPhone, before?.phone, picked?.phone),
-      contactEmail: swap(draft.contactEmail, before?.email, picked?.email),
-    });
-  };
+  // ປ່ຽນລູກຄ້າ = ຜູ້ຕິດຕໍ່ຫຼັກຂອງລູກຄ້າໃໝ່
+  const pickPartner = (id: number | null, picked: Partner | null) => onChange({ partnerId: id, ...mainContactPatch(picked) });
 
   // ໂປຣເຈັກທີ່ປິດແລ້ວ ເລືອກໃຫ້ໃບອື່ນບໍ່ໄດ້ — ແຕ່ຂອງໃບເດີມຍັງສະແດງ
   const projectId = draft.projectId ?? projects.find((p) => p.is_default)?._uuid ?? null;
@@ -111,8 +92,6 @@ const QuoteFormFields = ({ draft, onChange, quote, projects, checked, readOnly, 
 
   const validDays = draft.validUntil ? moment(draft.validUntil).startOf('day').diff(moment(draft.quoteDate).startOf('day'), 'days') : null;
   const validBad = validBeforeDate(draft);
-  const phone = draft.contactPhone.trim();
-  const email = draft.contactEmail.trim();
 
   // ປະເພດເອກະສານຂອງບໍລິສັດ; ອັນທີ່ລຶບແລ້ວຂອງໃບເດີມ ຍັງສະແດງ / ຮັກສາໄວ້ໄດ້
   const { data: docData, reload: reloadDocs } = useCrmDocTypes();
@@ -176,20 +155,8 @@ const QuoteFormFields = ({ draft, onChange, quote, projects, checked, readOnly, 
               invalid={checked && !draft.partnerId} placeholder={t('crmPickCustomer')}
             />
           </Row>
-          <Row label={t('crmContact')} readOnly={readOnly} read={draft.contactName}>
-            <Input value={draft.contactName} onChange={(v) => onChange({ contactName: v })} maxLength={150} placeholder={t('crmContactName')} />
-          </Row>
-          <Row label={t('crmPhone')} readOnly={readOnly} read={phone && <a href={`tel:${phone}`}><i className="fa-solid fa-phone" /> {phone}</a>}>
-            <span className="crm-linked">
-              <Input value={draft.contactPhone} onChange={(v) => onChange({ contactPhone: v })} maxLength={50} inputMode="tel" placeholder={t('crmContactPhone')} />
-              {phone && <a href={`tel:${phone}`} title={t('crmKindCall')} aria-label={t('crmKindCall')}><i className="fa-solid fa-phone" /></a>}
-            </span>
-          </Row>
-          <Row label={t('crmEmail')} readOnly={readOnly} read={email && <a href={`mailto:${email}`}><i className="fa-solid fa-envelope" /> {email}</a>}>
-            <span className="crm-linked">
-              <Input value={draft.contactEmail} onChange={(v) => onChange({ contactEmail: v })} maxLength={150} type="email" placeholder={t('crmContactEmail')} />
-              {email && <a href={`mailto:${email}`} title={t('crmKindEmail')} aria-label={t('crmKindEmail')}><i className="fa-solid fa-envelope" /></a>}
-            </span>
+          <Row label={t('arapContactPerson')} readOnly={false} read={null}>
+            <QuoteContact draft={draft} partner={partners.find((p) => p._uuid === draft.partnerId) ?? null} onChange={onChange} onSaved={reloadPartners} readOnly={readOnly} />
           </Row>
         </div>
         <div>
@@ -203,8 +170,8 @@ const QuoteFormFields = ({ draft, onChange, quote, projects, checked, readOnly, 
             />
           </Row>
           <Row label={t('crmOwner')} readOnly={readOnly} read={<PersonChip person={quote?.owner} empty={t('crmNoOwner')} />}>
-            <SelectPicker block data={ownerOptions} value={ownerId} onChange={(v) => onChange({ ownerId: (v as number | null) ?? null })} placeholder={t('crmOwnerPlaceholder')}
-              renderOption={employeeLabel} renderValue={employeeLabel} popupClassName="acc-book-menu"
+            <SelectPicker block data={ownerOptions} groupBy={all ? undefined : 'group'} value={ownerId} onChange={(v) => onChange({ ownerId: (v as number | null) ?? null })} placeholder={t('crmOwnerPlaceholder')}
+              cleanable={all} renderOption={employeeLabel} renderValue={employeeLabel} popupClassName="acc-book-menu"
             />
           </Row>
           <Row label={t('crmTeam')} readOnly={readOnly} read={<TeamBadge team={quote?.team} showNone />}

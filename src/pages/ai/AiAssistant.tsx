@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage, useT } from '../../context/LanguageContext';
 import { openWindowPage } from '../account/windowMemory';
 import { useStackLayer } from '../../components/Elements/windowStack';
+import { useIsTouch } from '../../utils/hook/useMediaQuery';
+import { Notific } from '../../utils/Notification';
 import AiActionCard from './AiActionCard';
 import AiIcon from './AiIcon';
 import AiMarkdown from './AiMarkdown';
+import AiMenu, { type AiMenuSpot } from './AiMenu';
+import { useVoiceCall, voiceCallSupported } from './useVoiceCall';
 import {
   AiError, actionOf, askAi, fetchAiStatus, historyToSend, loadHistory, saveAction, saveHistory,
   type AiAction, type AiMessage, type AiStatus,
@@ -14,6 +19,7 @@ import {
  * ຜູ້ຊ່ວຍ AI ຂອງ desktop — ປຸ່ມມົນລອຍ (ລາກໄປວາງບ່ອນໃດກໍ່ໄດ້, ຈື່ຕຳແໜ່ງ) + ກ່ອງຖາມ-ຕອບ ທີ່ເປີດຂ້າງປຸ່ມ (ຂະຫຍາຍໄດ້).
  * ຖາມວິທີໃຊ້ລະບົບ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ (ສະເພາະເມນູທີ່ມີສິດ — ກວດຢູ່ api-bansi /ai/chat), ສັ່ງເປີດໜ້າຕ່າງ,
  * ແລະ ໃຫ້ກະກຽມ ລາຍຮັບ / ລາຍຈ່າຍ / ໂອນເງິນ ເປັນບັດ — ບັນທຶກແທ້ເມື່ອຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ.
+ * ຄລິກຂວາ (ຈໍສຳຜັດ = ກົດຄ້າງ) = ເມນູ: ປິດລົງແຖບລຸ່ມ (ກົດຢູ່ນັ້ນ = ກັບຂຶ້ນບ່ອນເກົ່າ) ແລະ ເອີ້ນດ້ວຍສຽງ (useVoiceCall).
  * ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ (GET /ai/status). ໃສ່ເທື່ອດຽວໃນ Shell
  */
 
@@ -31,6 +37,12 @@ const TASKBAR_H = 56;
 const LARGE_KEY = 'ai-panel-large';
 /** ເຄີຍເປີດຜູ້ຊ່ວຍ AI ແລ້ວ — ກ່ອນນັ້ນປ້າຍ "ຖາມຜູ້ຊ່ວຍ AI" ຂຶ້ນຂ້າງປຸ່ມຕະຫຼອດ, ຫຼັງຈາກນັ້ນຂຶ້ນສະເພາະຕອນເອົາເມົາຊີ້ */
 const USED_KEY = 'ai-used';
+/** ປິດລົງແຖບລຸ່ມໄວ້ */
+const DOCK_KEY = 'ai-docked';
+/** ເອີ້ນດ້ວຍສຽງ — ແຍກຕາມຜູ້ໃຊ້: ຄົນອື່ນທີ່ໃຊ້ເຄື່ອງນີ້ຕໍ່ ໄມບໍ່ຟັງເອງ */
+const voiceKey = () => `ai-voice:${localStorage.getItem('userid') ?? ''}`;
+/** ຈໍສຳຜັດບໍ່ມີຄລິກຂວາ — ກົດຄ້າງເທົ່ານີ້ = ເປີດເມນູ */
+const HOLD_MS = 500;
 /** ລາກເກີນນີ້ (px) = ຍ້າຍ, ບໍ່ແມ່ນກົດ */
 const DRAG_THRESHOLD = 4;
 
@@ -79,7 +91,13 @@ const readFlag = (key: string) => {
   }
 };
 
-const readLarge = () => readFlag(LARGE_KEY);
+const writeFlag = (key: string, on: boolean) => {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* ບໍ່ເປັນຫຍັງ */
+  }
+};
 
 /** ເປີດເບິ່ງລາຍການທີ່ບັນທຶກແລ້ວ */
 const VIEW_PAGE: Record<AiAction['kind'], [string, string]> = {
@@ -90,15 +108,26 @@ const VIEW_PAGE: Record<AiAction['kind'], [string, string]> = {
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-/** ລາກດ້ວຍ pointer — ສົ່ງ onTap ເມື່ອບໍ່ໄດ້ລາກ */
-const useDrag = (pos: Pos, setPos: (pos: Pos) => void, onTap?: () => void) => {
+/** ລາກດ້ວຍ pointer — ສົ່ງ onTap ເມື່ອບໍ່ໄດ້ລາກ, onHold ເມື່ອນິ້ວກົດຄ້າງຢູ່ກັບທີ່ */
+const useDrag = (pos: Pos, setPos: (pos: Pos) => void, onTap?: () => void, onHold?: (spot: AiMenuSpot) => void) => {
   const start = useRef<{ x: number; y: number; pos: Pos; moved: boolean } | null>(null);
+  const holdTimer = useRef(0);
+  const dropHold = () => window.clearTimeout(holdTimer.current);
+  useEffect(() => dropHold, []);
   const onPointerDown = (event: React.PointerEvent) => {
-    if (event.button !== 0) return;
+    // Ctrl + ຄລິກ ຂອງ Mac = ຄລິກຂວາ
+    if (event.button !== 0 || event.ctrlKey) return;
     // ປຸ່ມໃນຫົວກ່ອງ (ໃໝ່ / ປິດ) ບໍ່ແມ່ນບ່ອນລາກ
     if ((event.target as HTMLElement).closest('[data-no-drag]')) return;
     start.current = { x: event.clientX, y: event.clientY, pos, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    if (!onHold || event.pointerType === 'mouse') return;
+    const spot = { x: event.clientX, y: event.clientY };
+    dropHold();
+    holdTimer.current = window.setTimeout(() => {
+      start.current = null;
+      onHold(spot);
+    }, HOLD_MS);
   };
   const onPointerMove = (event: React.PointerEvent) => {
     const s = start.current;
@@ -107,9 +136,11 @@ const useDrag = (pos: Pos, setPos: (pos: Pos) => void, onTap?: () => void) => {
     const dy = event.clientY - s.y;
     if (!s.moved && Math.abs(dx) + Math.abs(dy) < DRAG_THRESHOLD) return;
     s.moved = true;
+    dropHold();
     setPos(clamp({ r: s.pos.r - dx, b: s.pos.b - dy }));
   };
   const onPointerUp = (event: React.PointerEvent) => {
+    dropHold();
     const s = start.current;
     start.current = null;
     if (!s) return;
@@ -122,10 +153,19 @@ const useDrag = (pos: Pos, setPos: (pos: Pos) => void, onTap?: () => void) => {
       }
     } else onTap?.();
   };
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: () => (start.current = null) };
+  const onPointerCancel = () => {
+    dropHold();
+    start.current = null;
+  };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 };
 
-const AiAssistant: React.FC = () => {
+type Props = {
+  /** ບ່ອນຂອງປຸ່ມໃນແຖບລຸ່ມ (Shell) ຕອນປິດລົງໄວ້ */
+  traySlot: HTMLElement | null;
+};
+
+const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const t = useT();
   const { lang } = useLanguage();
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -136,10 +176,16 @@ const AiAssistant: React.FC = () => {
   useLayoutEffect(() => {
     if (open) raisePanel();
   }, [open, raisePanel]);
-  const [large, setLarge] = useState(readLarge);
+  const [large, setLarge] = useState(() => readFlag(LARGE_KEY));
   const [used, setUsed] = useState(() => readFlag(USED_KEY));
   const [hover, setHover] = useState(false);
   const [pos, setPos] = useState<Pos>(readPos);
+  const [docked, setDocked] = useState(() => readFlag(DOCK_KEY));
+  const [menu, setMenu] = useState<AiMenuSpot | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const [voice, setVoice] = useState(() => readFlag(voiceKey()));
+  // ໂທລະສັບ / ແທັບເລັດ: Android ມີສຽງຕິກທຸກເທື່ອທີ່ໄມເລີ່ມຟັງໃໝ່ — ໃຫ້ໃຊ້ສະເພາະຄອມພິວເຕີ
+  const voiceReady = !useIsTouch() && voiceCallSupported();
   const [messages, setMessages] = useState<AiMessage[]>(loadHistory);
   const [input, setInput] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
@@ -173,11 +219,7 @@ const AiAssistant: React.FC = () => {
     if (!open) return;
     if (!used) {
       setUsed(true);
-      try {
-        localStorage.setItem(USED_KEY, '1');
-      } catch {
-        /* ບໍ່ເປັນຫຍັງ */
-      }
+      writeFlag(USED_KEY, true);
     }
     refreshStatus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
@@ -274,13 +316,37 @@ const AiAssistant: React.FC = () => {
 
   const toggleLarge = () =>
     setLarge((value) => {
-      try {
-        localStorage.setItem(LARGE_KEY, value ? '0' : '1');
-      } catch {
-        /* ບໍ່ເປັນຫຍັງ */
-      }
+      writeFlag(LARGE_KEY, !value);
       return !value;
     });
+
+  /** ລົງແຖບລຸ່ມ (ປິດກ່ອງພ້ອມ — ຄຳຕອບທີ່ກຳລັງຕອບຢູ່ ຕອບຕໍ່ຈົນຈົບ) / ກັບຂຶ້ນບ່ອນເກົ່າ */
+  const dock = (down: boolean) => {
+    setDocked(down);
+    writeFlag(DOCK_KEY, down);
+    setHover(false);
+    if (down) setOpen(false);
+  };
+
+  const changeVoice = (on: boolean) => {
+    setVoice(on);
+    writeFlag(voiceKey(), on);
+  };
+
+  // ເອີ້ນດ້ວຍສຽງ: ປຸ່ມກັບຂຶ້ນບ່ອນເກົ່າ ແລະ ກ່ອງເປີດພ້ອມຖາມ. ກ່ອງຢູ່ຕໍ່ໜ້າແລ້ວ = ໄມບໍ່ຟັງ
+  const listening = useVoiceCall({
+    active: !!status?.enabled && voice && voiceReady && !(open && front),
+    onCall: () => {
+      setMenu(null);
+      dock(false);
+      setOpen(true);
+      raisePanel();
+    },
+    onProblem: (problem) => {
+      changeVoice(false);
+      Notific.warning(problem);
+    },
+  });
 
   const newChat = () => {
     abort.current?.abort();
@@ -305,7 +371,12 @@ const AiAssistant: React.FC = () => {
 
   /** ເປີດຢູ່ແຕ່ມີໜ້າຕ່າງທັບ = ດຶງກ່ອງຂຶ້ນເທິງ; ນອກນັ້ນ ເປີດ / ປິດ */
   const onBubble = () => (open && !front ? raisePanel() : setOpen((o) => !o));
-  const bubbleDrag = useDrag(pos, setPos, onBubble);
+  const bubbleDrag = useDrag(pos, setPos, onBubble, setMenu);
+  const onContextMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({ x: event.clientX, y: event.clientY });
+  };
   const headerDrag = useDrag(pos, setPos);
 
   if (!status?.enabled) return null;
@@ -318,9 +389,41 @@ const AiAssistant: React.FC = () => {
   const userName = localStorage.getItem('user_name')?.trim();
   const greeting = t('aiGreeting').replace('{name}', userName ? ` ${userName}` : '');
 
+  /** ໄມກຳລັງຟັງ — ເຫັນໄດ້ທັງປຸ່ມລອຍ ແລະ ປຸ່ມໃນແຖບລຸ່ມ */
+  const micSign = listening && <span className="ai-mic" aria-hidden="true"><i className="fa-solid fa-microphone" /></span>;
+
   return (
     <>
-      <button
+      {menu && (
+        <AiMenu
+          {...menu}
+          docked={docked}
+          onDock={dock}
+          voice={voiceReady ? voice : null}
+          onVoice={changeVoice}
+          onClose={closeMenu}
+        />
+      )}
+      {docked && traySlot && createPortal(
+        <button
+          type="button"
+          className={`life-taskbar-tray-app ai-tray${busy ? ' is-busy' : ''}`}
+          title={t(listening ? 'aiVoiceHint' : 'aiUndockTip')}
+          aria-label={t('aiUndockTip')}
+          onClick={() => dock(false)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const rect = event.currentTarget.getBoundingClientRect();
+            setMenu({ x: rect.left, y: rect.top, placement: 'above' });
+          }}
+        >
+          <AiIcon size={26} />
+          {micSign}
+        </button>,
+        traySlot,
+      )}
+      {!docked && <button
         type="button"
         className={`ai-bubble${showClose ? ' is-open' : ''}${busy ? ' is-busy' : ''}`}
         // ກ່ອງຢູ່ເທິງສຸດ = ປຸ່ມຢູ່ຊັ້ນດຽວກັບກ່ອງ (ກ່ອງທັບປຸ່ມ); ມີໜ້າຕ່າງທັບກ່ອງ = ປຸ່ມຢູ່ເທິງໜ້າຕ່າງ ໃຫ້ກົດດຶງກ່ອງຄືນໄດ້
@@ -333,6 +436,7 @@ const AiAssistant: React.FC = () => {
         onClick={(event) => {
           if (event.detail === 0) onBubble();
         }}
+        onContextMenu={onContextMenu}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
       >
@@ -346,10 +450,11 @@ const AiAssistant: React.FC = () => {
             <span className="ai-bubble-shine" aria-hidden="true" />
             <span className="ai-bubble-spark is-a" aria-hidden="true" />
             <span className="ai-bubble-spark is-b" aria-hidden="true" />
+            {micSign}
           </>
         )}
-      </button>
-      {!open && (!used || hover) && (
+      </button>}
+      {!docked && !open && !menu && (!used || hover) && (
         <span
           className={`ai-bubble-hint ${hintOnLeft ? 'is-left' : 'is-right'}`}
           style={{
@@ -358,7 +463,7 @@ const AiAssistant: React.FC = () => {
           }}
           aria-hidden="true"
         >
-          <i className="fa-solid fa-wand-magic-sparkles" /> {t('aiHint')}
+          <i className={`fa-solid ${listening ? 'fa-microphone' : 'fa-wand-magic-sparkles'}`} /> {t(listening ? 'aiVoiceHint' : 'aiHint')}
         </span>
       )}
 

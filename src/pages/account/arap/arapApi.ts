@@ -57,12 +57,17 @@ export const KINDS = {
 
 export type Currency = { _id: number; name: string; genus?: string | null };
 
+/** ພະນັກງານຂອງຄູ່ຄ້າທີ່ເຮົາຕິດຕໍ່ໄດ້ (ຄົນທຳອິດຂອງລາຍຊື່ = ຜູ້ຕິດຕໍ່ຫຼັກ) */
+export type PartnerContact = { _uuid: number; name: string; position: string | null; phone: string | null; email: string | null; description: string | null };
+
 export type Partner = {
   _uuid: number;
   partner_code: string;
   name: string;
   partner_type: number;
+  /** ຊື່ຜູ້ຕິດຕໍ່ຫຼັກ (api ໃສ່ໃຫ້ເອງຈາກ contacts) */
   contact_person?: string | null;
+  contacts: PartnerContact[];
   phone?: string | null;
   email?: string | null;
   address?: string | null;
@@ -144,18 +149,21 @@ export type PartnerPayment = {
   allocations: { _uuid: number; doc_id: number; amount: string | number; doc?: { doc_number: string; doc_date: string; due_date: string } | null }[];
 };
 
-/** ດຶງລາຍການຈາກ API — notReady = ຍັງບໍ່ໄດ້ແລ່ນ SQL */
+/** ດຶງລາຍການຈາກ API — notReady = ຍັງບໍ່ໄດ້ແລ່ນ SQL, failed = ໂຫຼດຄັ້ງຫຼ້າສຸດບໍ່ສຳເລັດ (rows ຍັງເປັນຂອງເກົ່າ) */
 const useFetch = <T,>(load: () => Promise<{ data: { data?: T[] } }>, deps: unknown[]) => {
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [notReady, setNotReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
     try {
       setLoading(true);
       const res = await load();
       setRows(res.data?.data ?? []);
       setNotReady(false);
+      setFailed(false);
     } catch (error) {
+      setFailed(true);
       if (isNotReady(error)) setNotReady(true);
       else Notific.error(getErrorMessage(error));
     } finally {
@@ -167,7 +175,7 @@ const useFetch = <T,>(load: () => Promise<{ data: { data?: T[] } }>, deps: unkno
   useEffect(() => {
     reload();
   }, [reload]);
-  return { rows, loading, notReady, reload };
+  return { rows, loading, notReady, failed, reload };
 };
 
 export const usePartners = () => useFetch<Partner>(() => getApi('/partner/fetch'), []);

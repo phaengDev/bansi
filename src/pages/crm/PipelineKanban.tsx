@@ -13,12 +13,12 @@ import PartnerPicker from '../account/arap/PartnerPicker';
 import { useMyEmployee } from '../account/accountMenus';
 import {
   ACTIVITY_STATES, ACTIVITY_STATE_ORDER, PROJECT_CLOSED, QUOTE_DRAFT, QUOTE_FOLLOWING, QUOTE_LOST, QUOTE_STATUSES, QUOTE_STATUS_ORDER, activityStateOf, durationText, firstStage, freeStageColor,
-  isOpenQuote, isStandardStage, moveKind, moveQuote, quoteMoney, stageColor, stageName, sumByCurrency,
+  isOpenQuote, isStandardStage, moveKind, moveQuote, stageColor, stageName, sumByCurrency,
   type ActivityState, type CrmProject, type CrmStage, type Quote, type QuoteAction,
 } from './crmApi';
 import { refreshCrmDue } from './crmDue';
-import { ActivityClock, DocIcon, DropMenu, FileCount, Money, PersonAvatar, ProjectBadge, StageBadge, TeamBadge, type MenuItem } from './crmKit';
-import { draftOf, payloadOf, type QuoteDraft } from './quoteDraft';
+import { ActivityClock, DocIcon, DropMenu, FileCount, Money, MoneyLines, PersonAvatar, ProjectBadge, StageBadge, TeamBadge, type MenuItem } from './crmKit';
+import { draftOf, mainContactPatch, payloadOf, type QuoteDraft } from './quoteDraft';
 import StageDialog from './StageDialog';
 
 /** ບັດທີ່ສະແດງກ່ອນຕໍ່ຖັນ (ທີ່ເຫຼືອ = ປຸ່ມ "ເບິ່ງຕື່ມ") — ຖັນປິດໄດ້ / ຍົກເລີກ ສະສົມໄປເລື້ອຍໆ */
@@ -66,11 +66,8 @@ const QuickCreate = ({ start, onClose, onCreated, onMore }: {
   const [total, setTotal] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
-  /** ຜູ້ຕິດຕໍ່ເອົາຈາກລູກຄ້າທີ່ເລືອກ (ຄືກັບຟອມເຕັມ) */
-  const values = (): Partial<QuoteDraft> => {
-    const p = partners.find((x) => x._uuid === partnerId);
-    return { ...start, partnerId, title, total, contactName: p?.contact_person ?? '', contactPhone: p?.phone ?? '', contactEmail: p?.email ?? '' };
-  };
+  /** ຜູ້ຕິດຕໍ່ຫຼັກຂອງລູກຄ້າທີ່ເລືອກ (ຄືກັບຟອມເຕັມ) */
+  const values = (): Partial<QuoteDraft> => ({ ...start, partnerId, title, total, ...mainContactPatch(partners.find((x) => x._uuid === partnerId)) });
 
   const create = async () => {
     setChecked(true);
@@ -368,9 +365,7 @@ const PipelineKanban = ({ rows, project, projects, canManage, onOpen, onLog, onN
                     ))}
                   </div>
                 ) : <div className="crm-col-bar is-plain" />}
-                <strong title={totals.map(([cur, sum]) => quoteMoney(sum, cur)).join(' · ')}>
-                  {totals.length ? totals.slice(0, 2).map(([cur, sum]) => <span key={cur}>{quoteMoney(sum, cur)}</span>) : '0'}
-                </strong>
+                <strong><MoneyLines totals={totals} empty="0" /></strong>
               </div>
             </header>
             <div className="crm-col-body">
