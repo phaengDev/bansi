@@ -14,6 +14,7 @@ import { useT } from '../../../context/LanguageContext';
 import { CardAction, FormSection, ListState, SettingModal, SettingToolbar } from './settingKit';
 import { postfixProp, runSave, toApiDate } from './settingApi';
 import { refreshCurrencies, useCurrency, type CurrencyOption } from '../../../utils/selectOption';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 /** ສະກຸນເງິນຈາກລາຍການກາງ (useCurrency) */
 type Currency = CurrencyOption;
@@ -155,6 +156,7 @@ const CurrencyRatePage = () => {
     reload();
     loadHistory(selected?._id);
   };
+  useDataChanged('exchange-rate', afterRate);
 
   const removeRate = (row: RateRow) =>
     Notific.confirm('curDeleteRateConfirm', async () => {

@@ -11,6 +11,7 @@ import { SOURCES, isNotReady, money, type JournalEntry } from './glApi';
 import { AccountCode, GlNotReady, SourceChip, useChartAccounts } from './glKit';
 import JournalEntryForm from './JournalEntryForm';
 import { SearchBox } from '../setting/settingKit';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 /**
  * ສະໝຸດລາຍວັນ (General Journal) — ທຸກໃບບັນທຶກບັນຊີຕາມວັນທີ, ແຕ່ລະໃບສະແດງແຖວໜີ້/ມີ.
@@ -53,6 +54,7 @@ const GeneralJournalPage = ({ manualOnly = false }: { manualOnly?: boolean }) =>
     const timer = window.setTimeout(load, keyword ? 300 : 0);
     return () => window.clearTimeout(timer);
   }, [load, keyword]);
+  useDataChanged('journal-entry', load);
 
   const reverse = (entry: JournalEntry) => {
     Notific.confirm(`${t('glReverseConfirm')} ${entry.entry_number}?`, async () => {

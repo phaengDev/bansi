@@ -9,6 +9,7 @@ import { useT } from '../../../context/LanguageContext';
 import { ListState, SettingModal, SettingToolbar, YearStepper } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { HOLIDAY_COMPANY, HOLIDAY_OFFICIAL, toApiDay, weekdayKey, type Holiday } from './attendanceApi';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 /** ປະເພດວັນພັກ — ທັງສອງແບບ ພະນັກງານທຸກຄົນພັກ ແລະ ບໍ່ນັບເປັນມື້ເຮັດວຽກ */
 const HOLIDAY_KINDS: Record<number, { label: string; hint: string; icon: string; tone: string; placeholder: string }> = {
@@ -280,6 +281,7 @@ const HolidayPage = () => {
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged('holiday', reload);
 
   const groups = useMemo(() => groupHolidays(rows), [rows]);
   const shown = filter ? groups.filter((g) => g.kind === filter) : groups;

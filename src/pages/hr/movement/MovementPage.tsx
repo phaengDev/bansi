@@ -12,6 +12,7 @@ import { fullName } from '../hrApi';
 import { MV_APPLIED, MV_APPROVED, MV_PENDING, type Movement, type MovementList } from './movementApi';
 import { MovementCard, MovementDecideModal } from './movementKit';
 import MovementForm from './MovementForm';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 type Tab = 'pending' | 'scheduled' | 'applied' | 'closed' | 'all';
 const TABS: { key: Tab; label: string; match: (m: Movement) => boolean }[] = [
@@ -40,6 +41,7 @@ export const useMovements = (employeeId?: number | null) => {
   useEffect(() => {
     reload();
   }, [employeeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDataChanged('movement', reload);
   return { list, loading, reload };
 };
 

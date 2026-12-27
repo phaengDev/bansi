@@ -1,31 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { SPEECH_LANG, isVoiceCall } from './voiceCall';
+import { SPEECH_LANG, recognitionClass, type Recognition } from './speechKit';
+import { isVoiceCall } from './voiceCall';
 
 /**
  * ເອີ້ນຜູ້ຊ່ວຍ AI ດ້ວຍສຽງ — ໃຊ້ການຟັງສຽງຂອງ browser (Chrome / Edge / Safari; Firefox ບໍ່ມີ).
  * ຟັງສະເພາະຕອນໜ້າເວັບນີ້ສະແດງຢູ່. browser ຢຸດຟັງເອງເມື່ອມິດດົນ (~8 ວິນາທີ) — ເລີ່ມຟັງໃໝ່ໃຫ້.
  * ສຽງຖືກສົ່ງໄປໃຫ້ຜູ້ເຮັດ browser ແປງເປັນຂໍ້ຄວາມ (Chrome = Google) — ຈຶ່ງປິດໄວ້ກ່ອນ ໃຫ້ຜູ້ໃຊ້ເປີດເອງ
  */
-
-/** TypeScript ຍັງບໍ່ມີ type ຂອງ SpeechRecognition — ເອົາແຕ່ສ່ວນທີ່ໃຊ້ */
-type Recognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onaudiostart: (() => void) | null;
-  onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  abort: () => void;
-};
-
-const recognitionClass = () => {
-  const w = window as unknown as Record<string, (new () => Recognition) | undefined>;
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
-};
 
 export const voiceCallSupported = () => !!recognitionClass();
 

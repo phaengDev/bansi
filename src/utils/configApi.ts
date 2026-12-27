@@ -6,6 +6,7 @@ export const CONFIG = {
 import axios, { type AxiosRequestConfig } from "axios";
 import moment from 'moment';
 import numeral from 'numeral';
+import { goToLogin } from './session';
 
 const getCurrentToken = () => localStorage.getItem("token");
 const api = CONFIG.URLAPI;
@@ -23,15 +24,12 @@ export const axiosInstanceFile = axios.create({
 });
 
 // token ໝົດອາຍຸ / ບໍ່ຖືກຕ້ອງ (401 ຈາກ verifyToken ຂອງ api-bansi) → ກັບໄປໜ້າ login
+// (ຢູ່ໜ້າ login ແລ້ວ = ລະຫັດຜ່ານຜິດ, ໜ້ານັ້ນສະແດງຂໍ້ຄວາມເອງ). ລວມ axios ກາງ ທີ່ utils/useCRUD.ts ໃຊ້
 const redirectOnUnauthorized = (error: unknown) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401 && window.location.pathname !== '/login') {
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-    }
+    if (axios.isAxiosError(error) && error.response?.status === 401 && window.location.pathname !== '/login') goToLogin();
     return Promise.reject(error);
 };
-axiosInstance.interceptors.response.use((res) => res, redirectOnUnauthorized);
-axiosInstanceFile.interceptors.response.use((res) => res, redirectOnUnauthorized);
+[axios, axiosInstance, axiosInstanceFile].forEach((client) => client.interceptors.response.use((res) => res, redirectOnUnauthorized));
 
 const withAuth = (config?: AxiosRequestConfig): AxiosRequestConfig => {
     const token = getCurrentToken();

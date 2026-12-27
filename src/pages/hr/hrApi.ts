@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../utils/useCRUD';
 import { Notific } from '../../utils/Notification';
 import type { Bank, Province } from '../../utils/selectOption';
 import type { PayCurrency } from './payroll/payrollApi';
+import { dataKindOf, useDataChanged } from '../../utils/hook/useDataChanged';
 
 /**
  * ຂໍ້ມູນພື້ນຖານ (HR) — api-bansi: /user/*, /department/*, /employee/*, /address/province.
@@ -448,6 +449,7 @@ export const useHrList = <T,>(path: string, method: 'get' | 'post' = 'get') => {
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged(dataKindOf(path), reload);
 
   return { rows, extra, loading, reload };
 };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApi } from '../../utils/configApi';
 import { getErrorMessage } from '../../utils/useCRUD';
 import type { Loan, LoanCurrency, LoanDetail, LoanPayment } from '../account/loans/loanApi';
+import { dataKindOf, useDataChanged } from '../../utils/hook/useDataChanged';
 
 /**
  * ລະບົບສິນເຊື່ອ (GET/POST /credit/… ຂອງ api-bansi creditController — ຕາຕະລາງຕາມ sql/credit_system.sql)
@@ -526,6 +527,7 @@ export const useCreditList = <T,>(path: string) => {
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged(dataKindOf(path), reload);
   return { rows, extra, loading, error, reload };
 };
 

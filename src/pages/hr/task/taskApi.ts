@@ -5,6 +5,7 @@ import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
 import type { EmployeeOption } from '../../../utils/selectOption';
 import type { PersonBranch } from '../branch/branchKit';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 
 /**
  * ມອບໝາຍວຽກ — api-bansi: /task/*. ມອບໝາຍ = ຜູ້ຮັບຜິດຊອບໄດ້ຮັບແຈ້ງເຕືອນເດັ້ງຂຶ້ນຈໍມືຖື, ອັບເດດສະຖານະ / ລາຍການຍ່ອຍໃນ app
@@ -212,6 +213,7 @@ export const useTasks = (archived: boolean) => {
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged('task', reload);
 
   return { rows, setRows, summary, loading, reload };
 };

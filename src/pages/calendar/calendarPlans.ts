@@ -6,6 +6,7 @@ import { HR_MEETINGS, MY_MEETINGS, meetingListUrl, type Meeting, type MeetingBas
 import { TASK_DONE, type Task } from '../hr/task/taskApi'
 import { isPlanDone, type WorkPlan, type WorkPlanPage, type WorkPlanRange } from '../me/meApi'
 import { getApi, postApi } from '../../utils/configApi'
+import { useDataChanged } from '../../utils/hook/useDataChanged'
 
 const dayKeyOf = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
 /** ທຸກວັນ first..last (YYYY-MM-DD) */
@@ -127,6 +128,7 @@ export const useCalendarTasks = (from: string, to: string) => {
   useEffect(() => {
     reload()
   }, [reload])
+  useDataChanged('task', reload)
 
   const rows = data && data.source === source ? data.rows : null
   const today = data?.today ?? null

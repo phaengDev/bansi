@@ -221,10 +221,11 @@ export const deleteById = async (args: {
       `${api}${path}/${encodeURIComponent(btoa(id))}`,
       {
         headers: authHeader(),
-        validateStatus: () => true,
+        // 401 = token ໃຊ້ບໍ່ໄດ້ — ໃຫ້ interceptor (configApi) ພາກັບໄປໜ້າ login
+        validateStatus: (status) => status !== 401,
       }
     ).then((res) => {
-      // ລາຍງານ status ໃຫ້ຜູ້ເອີ້ນ ບໍ່ວ່າຈະສຳເລັດ ຫຼື ລົ້ມເຫຼວ (validateStatus ຮັບທຸກ status)
+      // ລາຍງານ status ໃຫ້ຜູ້ເອີ້ນ ບໍ່ວ່າຈະສຳເລັດ ຫຼື ລົ້ມເຫຼວ (validateStatus ຮັບທຸກ status ນອກຈາກ 401)
       setStatus?.(res.status);
 
       if (res.status !== 200) {

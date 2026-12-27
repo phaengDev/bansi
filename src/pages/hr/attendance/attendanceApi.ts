@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import type { EmployeeRef } from '../hrApi';
 import type { PayCurrency } from '../payroll/payrollApi';
+import { dataKindOf, useDataChanged } from '../../../utils/hook/useDataChanged';
 
 /**
  * ການເຂົ້າ-ອອກວຽກ — api-bansi: /attendance/*, /holiday/*. ພະນັກງານສະແກນຜ່ານ app ມືຖື (POST /attendance/scan);
@@ -388,6 +389,7 @@ export const usePostData = <T,>(path: string, body: Record<string, unknown> | nu
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged(dataKindOf(path), reload);
 
   return { data, loading, reload };
 };
@@ -427,6 +429,7 @@ export const useGetData = <T,>(path: string, params: Record<string, unknown> | n
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged(dataKindOf(path), reload);
 
   return { data, loading, failed, reload };
 };

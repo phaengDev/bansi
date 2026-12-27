@@ -5,20 +5,28 @@ import { openWindowPage } from '../account/windowMemory';
 import { useStackLayer } from '../../components/Elements/windowStack';
 import { useIsTouch } from '../../utils/hook/useMediaQuery';
 import { Notific } from '../../utils/Notification';
-import AiActionCard from './AiActionCard';
+import AiActionList from './AiActionList';
+import AiComposer from './AiComposer';
+import AiFileChip from './AiFileChip';
 import AiIcon from './AiIcon';
 import AiMarkdown from './AiMarkdown';
 import AiMenu, { type AiMenuSpot } from './AiMenu';
+import AiTalk from './AiTalk';
+import { canHear } from './ears';
+import { talkTime, useTalk } from './useTalk';
+import { useDictation } from './useDictation';
 import { useVoiceCall, voiceCallSupported } from './useVoiceCall';
+import { FileProblemError, MAX_ATTACH, dropFile, readFile, type AiFile } from './aiFiles';
 import {
-  AiError, actionOf, askAi, fetchAiStatus, historyToSend, loadHistory, saveAction, saveHistory,
+  AiError, NO_STATUS, actionOf, askAi, fetchAiStatus, forgetFiles, historyToSend, loadHistory, saveAction, saveHistory,
   type AiAction, type AiMessage, type AiStatus,
 } from './aiApi';
 
 /**
  * ຜູ້ຊ່ວຍ AI ຂອງ desktop — ປຸ່ມມົນລອຍ (ລາກໄປວາງບ່ອນໃດກໍ່ໄດ້, ຈື່ຕຳແໜ່ງ) + ກ່ອງຖາມ-ຕອບ ທີ່ເປີດຂ້າງປຸ່ມ (ຂະຫຍາຍໄດ້).
  * ຖາມວິທີໃຊ້ລະບົບ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ (ສະເພາະເມນູທີ່ມີສິດ — ກວດຢູ່ api-bansi /ai/chat), ສັ່ງເປີດໜ້າຕ່າງ,
- * ແລະ ໃຫ້ກະກຽມ ລາຍຮັບ / ລາຍຈ່າຍ / ໂອນເງິນ ເປັນບັດ — ບັນທຶກແທ້ເມື່ອຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ.
+ * ແລະ ໃຫ້ເຮັດວຽກແທນ (ລົງບັນຊີ, ໃບລາ, ມອບໝາຍວຽກ, ໃບບິນ …) ເປັນບັດ — ບັນທຶກແທ້ເມື່ອຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ.
+ * ສັ່ງໄດ້ດ້ວຍການພິມ, ໄຟລ໌ (ຮູບ / PDF / Excel), ພິມດ້ວຍສຽງ (useDictation) ແລະ ລົມກັນດ້ວຍສຽງ ໂດຍບໍ່ຂຶ້ນຕົວໜັງສື (useTalk).
  * ຄລິກຂວາ (ຈໍສຳຜັດ = ກົດຄ້າງ) = ເມນູ: ປິດລົງແຖບລຸ່ມ (ກົດຢູ່ນັ້ນ = ກັບຂຶ້ນບ່ອນເກົ່າ) ແລະ ເອີ້ນດ້ວຍສຽງ (useVoiceCall).
  * ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ (GET /ai/status). ໃສ່ເທື່ອດຽວໃນ Shell
  */
@@ -100,10 +108,11 @@ const writeFlag = (key: string, on: boolean) => {
 };
 
 /** ເປີດເບິ່ງລາຍການທີ່ບັນທຶກແລ້ວ */
-const VIEW_PAGE: Record<AiAction['kind'], [string, string]> = {
+const VIEW_PAGE: Record<Exclude<AiAction['kind'], 'work'>, [string, string]> = {
   income: ['journal', 'income'],
   expense: ['journal', 'expense'],
   transfer: ['cashBank', ''],
+  journal: ['journal', 'generalEntry'],
 };
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -187,16 +196,28 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   // ໂທລະສັບ / ແທັບເລັດ: Android ມີສຽງຕິກທຸກເທື່ອທີ່ໄມເລີ່ມຟັງໃໝ່ — ໃຫ້ໃຊ້ສະເພາະຄອມພິວເຕີ
   const voiceReady = !useIsTouch() && voiceCallSupported();
   const [messages, setMessages] = useState<AiMessage[]>(loadHistory);
+  /** ບົດສົນທະນາລ່າສຸດ — ວຽກທີ່ແລ່ນຍາວ (ບັນທຶກຫຼາຍບັດ, ລົມກັນ) ອ່ານຄ່າປັດຈຸບັນ ບໍ່ແມ່ນຄ່າຕອນເລີ່ມ */
+  const latest = useRef(messages);
   const [input, setInput] = useState('');
+  const [files, setFiles] = useState<AiFile[]>([]);
+  const [reading, setReading] = useState(false);
+  /** ລາກໄຟລ໌ມາຢູ່ເທິງກ່ອງ */
+  const [dropping, setDropping] = useState(false);
+  /** ບົດສົນທະນາທີເທົ່າໃດ — ໄຟລ໌ທີ່ອ່ານບໍ່ທັນແລ້ວຂອງບົດເກົ່າ ບໍ່ເຂົ້າບົດໃໝ່ */
+  const chatNo = useRef(0);
   const [copied, setCopied] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  /** ຂໍ້ຄວາມທີ່ມີຢູ່ໃນຊ່ອງພິມກ່ອນກົດໄມ */
+  const dictated = useRef('');
+  /** ການລົມດ້ວຍສຽງປັດຈຸບັນ */
+  const [talkId, setTalkId] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const busy = messages.some((m) => m.pending);
 
   const refreshStatus = useCallback(() => {
-    fetchAiStatus().then(setStatus).catch(() => setStatus((s) => s ?? { enabled: false, limit: 0, left: 0 }));
+    fetchAiStatus().then(setStatus).catch(() => setStatus((s) => s ?? NO_STATUS));
   }, []);
 
   useEffect(refreshStatus, [refreshStatus]);
@@ -215,55 +236,37 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   // ປິດ desktop / ອອກຈາກລະບົບ ຂະນະກຳລັງຕອບ = ຢຸດ
   useEffect(() => () => abort.current?.abort(), []);
 
-  useEffect(() => {
-    if (!open) return;
-    if (!used) {
-      setUsed(true);
-      writeFlag(USED_KEY, true);
-    }
-    refreshStatus();
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
-    const onKey = (event: KeyboardEvent) => {
-      // ມີໜ້າຕ່າງທັບຢູ່ = Escape ເປັນຂອງໜ້າຕ່າງນັ້ນ
-      if (event.key === 'Escape' && isFrontNow()) setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, refreshStatus, isFrontNow]);
-
   // ເລື່ອນລົງລຸ່ມສຸດເມື່ອມີຂໍ້ຄວາມໃໝ່ (ຖ້າຜູ້ໃຊ້ບໍ່ໄດ້ເລື່ອນຂຶ້ນໄປອ່ານເບື້ອງເທິງ)
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list && stick.current) list.scrollTop = list.scrollHeight;
   }, [messages, open]);
 
-  // ຊ່ອງພິມສູງຕາມຂໍ້ຄວາມ (ສູງສຸດ ~5 ແຖວ)
-  useLayoutEffect(() => {
-    const box = inputRef.current;
-    if (!box) return;
-    box.style.height = 'auto';
-    box.style.height = `${Math.min(box.scrollHeight, 120)}px`;
-  }, [input, open]);
+  const put = (list: AiMessage[]) => {
+    latest.current = list;
+    setMessages(list);
+  };
+  const update = (id: string, change: (m: AiMessage) => AiMessage) => put(latest.current.map((m) => (m.id === id ? change(m) : m)));
 
-  const update = (id: string, change: (m: AiMessage) => AiMessage) => setMessages((list) => list.map((m) => (m.id === id ? change(m) : m)));
-
-  /** base = ບົດສົນທະນາກ່ອນຄຳຖາມນີ້ (ຖາມໃໝ່ = ບໍ່ມີຄຳຖາມ / ຄຳຕອບທີ່ຜິດພາດ) */
-  const send = async (text: string, base: AiMessage[] = messages) => {
+  /**
+   * ຖາມ AI — ຄືນຄຳຕອບ (null = ບໍ່ໄດ້ຖາມ / ຜິດພາດ / ຖືກຢຸດ).
+   * base = ບົດສົນທະນາກ່ອນຄຳຖາມນີ້ (ຖາມໃໝ່ = ບໍ່ມີຄຳຖາມ / ຄຳຕອບທີ່ຜິດພາດ), talkId = ຖາມດ້ວຍສຽງ (ຜິດພາດ = ແຈ້ງເຕືອນ ເພາະບໍ່ສະແດງຂໍ້ຄວາມ)
+   */
+  const send = async (text: string, { attached = [], base = latest.current, talkId: spoken }: { attached?: AiFile[]; base?: AiMessage[]; talkId?: string } = {}): Promise<string | null> => {
     const question = text.trim();
-    if (!question || busy) return;
-    const user: AiMessage = { id: newId(), role: 'user', content: question };
-    const reply: AiMessage = { id: newId(), role: 'assistant', content: '', pending: true, steps: [] };
+    if ((!question && !attached.length) || latest.current.some((m) => m.pending)) return null;
+    const inTalk = spoken ? { talk: { id: spoken, seconds: 0 } } : {};
+    const user: AiMessage = { id: newId(), role: 'user', content: question, ...(attached.length ? { files: attached } : {}), ...inTalk };
+    const reply: AiMessage = { id: newId(), role: 'assistant', content: '', pending: true, steps: [], ...inTalk };
     const history = historyToSend([...base, user]);
-    setMessages([...base, user, reply]);
-    setInput('');
+    put([...base, user, reply]);
     stick.current = true;
     const controller = new AbortController();
     abort.current = controller;
+    let answer: string | null = null;
+    let problem = '';
     try {
-      await askAi(history, lang, (event) => {
+      await askAi({ messages: history, lang, ...(spoken ? { voice: true } : {}) }, (event) => {
         if (event.type === 'step') update(reply.id, (m) => ({ ...m, steps: [...(m.steps ?? []).filter((s) => s !== event.label), event.label] }));
         else if (event.type === 'text') update(reply.id, (m) => ({ ...m, content: m.content + event.delta }));
         else if (event.type === 'reset') update(reply.id, (m) => ({ ...m, content: '' }));
@@ -276,20 +279,32 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
         } else if (event.type === 'action') {
           const action = actionOf({ ...(event.action as object), status: 'pending' });
           if (action) update(reply.id, (m) => ({ ...m, actions: [...(m.actions ?? []), action] }));
-        }
+        } else if (event.type === 'next') update(reply.id, (m) => ({ ...m, next: String(event.note) }));
         else if (event.type === 'reply') {
+          answer = event.reply;
           update(reply.id, (m) => ({ ...m, content: event.reply, pending: false }));
           setStatus((s) => (s ? { ...s, left: event.left } : s));
-        } else if (event.type === 'error') update(reply.id, (m) => ({ ...m, content: event.message, pending: false, error: true }));
+        } else if (event.type === 'error') {
+          problem = event.message;
+          update(reply.id, (m) => ({ ...m, content: event.message, pending: false, error: true }));
+        }
       }, controller.signal);
       // ສາຍຂາດກ່ອນຄຳຕອບສຸດທ້າຍ
-      update(reply.id, (m) => (m.pending ? { ...m, pending: false, error: !m.content, content: m.content || t('aiNetworkError') } : m));
+      if (latest.current.find((m) => m.id === reply.id)?.pending) {
+        problem = t('aiNetworkError');
+        update(reply.id, (m) => ({ ...m, pending: false, error: !m.content, content: m.content || problem }));
+      }
     } catch (error) {
-      const message = controller.signal.aborted ? t('aiStopped') : error instanceof AiError ? error.message : t('aiNetworkError');
-      update(reply.id, (m) => ({ ...m, pending: false, error: !controller.signal.aborted || !m.content, content: m.content && controller.signal.aborted ? m.content : message }));
+      const stopped = controller.signal.aborted;
+      if (!stopped) problem = error instanceof AiError ? error.message : t('aiNetworkError');
+      update(reply.id, (m) => ({ ...m, pending: false, error: !stopped || !m.content, content: stopped ? m.content || t('aiStopped') : problem }));
     } finally {
       if (abort.current === controller) abort.current = null;
     }
+    if (spoken && problem) Notific.warning(problem);
+    // ບັນທຶກທຸກບັດແລ້ວ ລະຫວ່າງ AI ຍັງຂຽນຄຳຕອບ
+    goOn(reply.id);
+    return answer;
   };
 
   const stop = () => abort.current?.abort();
@@ -297,21 +312,142 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const setAction = (messageId: string, actionId: string, change: Partial<AiAction>) =>
     update(messageId, (m) => ({ ...m, actions: m.actions?.map((a) => (a.id === actionId ? { ...a, ...change } : a)) }));
 
-  /** ຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ — ສົ່ງດ້ວຍ token ຂອງຜູ້ໃຊ້ (server ກວດສິດ / ຍອດເງິນ / ງວດ ອີກເທື່ອ) */
-  const confirmAction = async (messageId: string, action: AiAction) => {
-    setAction(messageId, action.id, { status: 'saving', message: undefined });
-    try {
-      const number = await saveAction(action);
-      setAction(messageId, action.id, { status: 'done', number });
-    } catch (error) {
-      setAction(messageId, action.id, { status: 'error', message: error instanceof AiError ? error.message : t('aiNetworkError') });
+  /**
+   * ຜູ້ໃຊ້ກົດ "ບັນທຶກ" (ບັດດຽວ ຫຼື ທັງໝົດ) — ສົ່ງເທື່ອລະບັດຕາມລຳດັບ ດ້ວຍ token ຂອງຜູ້ໃຊ້ (server ກວດສິດ / ຍອດເງິນ / ງວດ ອີກເທື່ອ).
+   * ລະຫວ່າງນັ້ນຜູ້ໃຊ້ຍົກເລີກ ຫຼື ບັນທຶກບັດໃດເອງແລ້ວ = ຂ້າມ
+   */
+  const saveActions = async (messageId: string, list: AiAction[]) => {
+    for (const { id } of list) {
+      const action = latest.current.find((m) => m.id === messageId)?.actions?.find((a) => a.id === id);
+      if (action?.status !== 'pending' && action?.status !== 'error') continue;
+      setAction(messageId, id, { status: 'saving', message: undefined });
+      try {
+        setAction(messageId, id, { status: 'done', ...(await saveAction(action)) });
+      } catch (error) {
+        setAction(messageId, id, { status: 'error', message: error instanceof AiError ? error.message : t('aiNetworkError') });
+      }
     }
+    goOn(messageId);
   };
 
-  const viewAction = (action: AiAction) => {
-    const [windowId, tab] = VIEW_PAGE[action.kind];
-    setLarge(false);
-    openWindowPage(windowId, tab);
+  const cancelActions = (messageId: string, list: AiAction[]) => {
+    list.forEach((action) => setAction(messageId, action.id, { status: 'cancelled' }));
+    goOn(messageId);
+  };
+
+  /** ທຸກບັດບັນທຶກ / ຍົກເລີກແລ້ວ ແລະ AI ມີຂັ້ນຕໍ່ໄປ = ສັ່ງຕໍ່ເອງ (ຖ້າຜູ້ໃຊ້ຍັງບໍ່ໄດ້ລົມເລື່ອງອື່ນ — ບໍ່ດັ່ງນັ້ນລໍໃຫ້ກົດ) */
+  const goOn = (messageId: string, asked = false) => {
+    const list = latest.current;
+    const message = list.find((m) => m.id === messageId);
+    const actions = message?.actions ?? [];
+    if (!message?.next || message.nextDone || list.some((m) => m.pending)) return;
+    if (!actions.some((a) => a.status === 'done') || actions.some((a) => a.status !== 'done' && a.status !== 'cancelled')) return;
+    if (!asked && list[list.length - 1].id !== messageId) return;
+    update(messageId, (m) => ({ ...m, nextDone: true }));
+    const order = t('aiNextMessage').replace('{s}', message.next);
+    if (talk.phase === 'off') send(order);
+    else talk.submit(order);
+  };
+
+  /** ໜ້າທີ່ເບິ່ງລາຍການທີ່ບັນທຶກແລ້ວ (ວຽກບາງຢ່າງບໍ່ມີໜ້າໃຫ້ເປີດ) */
+  const viewOf = (action: AiAction) => {
+    const view = action.kind === 'work' ? action.view : { window: VIEW_PAGE[action.kind][0], tab: VIEW_PAGE[action.kind][1], rail: undefined };
+    if (!view) return undefined;
+    return () => {
+      setLarge(false);
+      openWindowPage(view.window, view.tab, view.rail);
+    };
+  };
+
+  const dictation = useDictation({
+    server: !!status?.voice.listen,
+    onText: (text) => setInput([dictated.current, text].filter(Boolean).join(' ').slice(0, 4000)),
+    onProblem: (problem) => Notific.warning(problem),
+  });
+  const talk = useTalk({
+    listen: !!status?.voice.listen,
+    speak: !!status?.voice.speak,
+    // ໄຟລ໌ທີ່ແນບໄວ້ລະຫວ່າງລົມ ໄປພ້ອມຄຳເວົ້າຕໍ່ໄປ ("ລົງລາຍຈ່າຍຈາກໃບບິນນີ້")
+    ask: (text) => {
+      setFiles([]);
+      return send(text, { attached: files, talkId });
+    },
+    stopAsking: stop,
+    onProblem: (problem) => Notific.warning(problem),
+    onEnd: (seconds) => put(latest.current.map((m) => (m.talk?.id === talkId ? { ...m, talk: { id: talkId, seconds } } : m))),
+    // ຄຳຖາມ ແລະ ຄຳຕອບຫຼ້າສຸດ ກາຍເປັນຂໍ້ຄວາມແຊັດທຳມະດາ — ບໍ່ດັ່ງນັ້ນຜູ້ໃຊ້ຈະບໍ່ໄດ້ຄຳຕອບ
+    onVoiceless: () => put(latest.current.map((m, i, list) => (i < list.length - 2 ? m : { ...m, talk: undefined }))),
+  });
+  const { cancel: stopDictation } = dictation;
+  const { end: endTalk } = talk;
+
+  /** ປິດກ່ອງ — ໄມ ແລະ ສຽງປິດພ້ອມ (ຄຳຕອບທີ່ກຳລັງຕອບຢູ່ ຕອບຕໍ່ຈົນຈົບ) */
+  const closePanel = () => {
+    stopDictation();
+    endTalk();
+    setOpen(false);
+  };
+  const closeNow = useRef(closePanel);
+  useEffect(() => {
+    closeNow.current = closePanel;
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    if (!used) {
+      setUsed(true);
+      writeFlag(USED_KEY, true);
+    }
+    refreshStatus();
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    const onKey = (event: KeyboardEvent) => {
+      // ມີໜ້າຕ່າງທັບຢູ່ = Escape ເປັນຂອງໜ້າຕ່າງນັ້ນ
+      if (event.key === 'Escape' && isFrontNow()) closeNow.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, refreshStatus, isFrontNow]);
+
+  /** ສົ່ງສິ່ງທີ່ຢູ່ໃນຊ່ອງພິມ (ຂໍ້ຄວາມ + ໄຟລ໌) */
+  const submit = () => {
+    if (busy || reading || (!input.trim() && !files.length) || (status?.left ?? 0) <= 0) return;
+    stopDictation();
+    setInput('');
+    if (talk.phase !== 'off') return talk.submit(input);
+    setFiles([]);
+    send(input, { attached: files });
+  };
+
+  const addFiles = async (chosen: File[]) => {
+    const room = MAX_ATTACH - files.length;
+    if (chosen.length > room) Notific.warning(t('aiFileMany').replace('{n}', String(MAX_ATTACH)));
+    const mine = chatNo.current;
+    setReading(true);
+    for (const file of chosen.slice(0, Math.max(0, room))) {
+      try {
+        const ready = await readFile(file);
+        if (mine === chatNo.current) setFiles((list) => [...list, ready]);
+        else dropFile(ready.id);
+      } catch (error) {
+        Notific.warning(t(error instanceof FileProblemError ? error.problem : 'aiFileBroken').replace('{f}', file.name));
+      }
+    }
+    setReading(false);
+    inputRef.current?.focus();
+  };
+
+  const removeFile = (id: string) => {
+    dropFile(id);
+    setFiles((list) => list.filter((file) => file.id !== id));
+  };
+
+  const dictate = () => {
+    if (dictation.state === 'on') return dictation.stop();
+    dictated.current = input.trim();
+    dictation.start();
   };
 
   const toggleLarge = () =>
@@ -325,7 +461,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     setDocked(down);
     writeFlag(DOCK_KEY, down);
     setHover(false);
-    if (down) setOpen(false);
+    if (down) closePanel();
   };
 
   const changeVoice = (on: boolean) => {
@@ -335,7 +471,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
   // ເອີ້ນດ້ວຍສຽງ: ປຸ່ມກັບຂຶ້ນບ່ອນເກົ່າ ແລະ ກ່ອງເປີດພ້ອມຖາມ. ກ່ອງຢູ່ຕໍ່ໜ້າແລ້ວ = ໄມບໍ່ຟັງ
   const listening = useVoiceCall({
-    active: !!status?.enabled && voice && voiceReady && !(open && front),
+    active: !!status?.enabled && voice && voiceReady && !(open && front) && talk.phase === 'off' && dictation.state === 'off',
     onCall: () => {
       setMenu(null);
       dock(false);
@@ -350,8 +486,13 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
   const newChat = () => {
     abort.current?.abort();
-    setMessages([]);
+    stopDictation();
+    endTalk();
+    chatNo.current += 1;
+    forgetFiles();
+    put([]);
     setInput('');
+    setFiles([]);
     inputRef.current?.focus();
   };
 
@@ -359,7 +500,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const retry = (index: number) => {
     const question = messages[index - 1];
     if (question?.role !== 'user') return;
-    send(question.content, messages.filter((_, i) => i !== index && i !== index - 1));
+    send(question.content, { attached: question.files, base: messages.filter((_, i) => i !== index && i !== index - 1) });
   };
 
   const copy = (message: AiMessage) => {
@@ -370,7 +511,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   };
 
   /** ເປີດຢູ່ແຕ່ມີໜ້າຕ່າງທັບ = ດຶງກ່ອງຂຶ້ນເທິງ; ນອກນັ້ນ ເປີດ / ປິດ */
-  const onBubble = () => (open && !front ? raisePanel() : setOpen((o) => !o));
+  const onBubble = () => (!open ? setOpen(true) : front ? closePanel() : raisePanel());
   const bubbleDrag = useDrag(pos, setPos, onBubble, setMenu);
   const onContextMenu = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -389,8 +530,35 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const userName = localStorage.getItem('user_name')?.trim();
   const greeting = t('aiGreeting').replace('{name}', userName ? ` ${userName}` : '');
 
+  /** ໜ້າຕ່າງທີ່ AI ເປີດໃຫ້ — ກົດເພື່ອເປີດຄືນ */
+  const openedOf = (m: AiMessage) =>
+    !!m.opened?.length && (
+      <div className="ai-chips">
+        {m.opened.map((o, i) => (
+          <button key={`${o.window}-${i}`} type="button" className="ai-chip" onClick={() => openWindowPage(o.window, o.tab, o.rail)}>
+            <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /> {t('aiOpened').replace('{s}', o.label)}
+          </button>
+        ))}
+      </div>
+    );
+  /** ບັດທີ່ AI ກຽມໃຫ້ */
+  const cardsOf = (m: AiMessage) => (
+    <AiActionList
+      message={m}
+      busy={busy || left <= 0}
+      onSave={(list) => saveActions(m.id, list)}
+      onCancel={(list) => cancelActions(m.id, list)}
+      viewOf={viewOf}
+      onNext={() => goOn(m.id, true)}
+    />
+  );
+  /** ບັດຂອງການລົມປັດຈຸບັນ: ຊຸດຫຼ້າສຸດ ແລະ ຊຸດກ່ອນໆທີ່ຍັງບໍ່ໄດ້ບັນທຶກ / ຍົກເລີກ */
+  const talkCards = messages
+    .filter((m) => m.talk?.id === talkId && m.actions?.length)
+    .filter((m, i, list) => i === list.length - 1 || m.actions?.some((a) => a.status !== 'done' && a.status !== 'cancelled'));
+
   /** ໄມກຳລັງຟັງ — ເຫັນໄດ້ທັງປຸ່ມລອຍ ແລະ ປຸ່ມໃນແຖບລຸ່ມ */
-  const micSign = listening && <span className="ai-mic" aria-hidden="true"><i className="fa-solid fa-microphone" /></span>;
+  const micSign = (listening || talk.phase === 'listening' || dictation.state === 'on') && <span className="ai-mic" aria-hidden="true"><i className="fa-solid fa-microphone" /></span>;
 
   return (
     <>
@@ -469,12 +637,27 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
       {box && (
         <section
-          className={`ai-panel${large ? ' is-large' : ''}`}
+          className={`ai-panel${large ? ' is-large' : ''}${talk.phase !== 'off' ? ' is-talk' : ''}`}
           style={{ ...box, zIndex: panelZ }}
           role="dialog"
           aria-label={t('aiTitle')}
           onPointerDown={raisePanel}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes('Files')) return;
+            event.preventDefault();
+            setDropping(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+          }}
+          onDrop={(event) => {
+            if (!dropping) return;
+            event.preventDefault();
+            setDropping(false);
+            addFiles(Array.from(event.dataTransfer.files));
+          }}
         >
+          {dropping && <div className="ai-drop" aria-hidden="true"><i className="fa-solid fa-file-arrow-up" /> {t('aiDropHere')}</div>}
           <header className="ai-panel-head" {...headerDrag}>
             <span className="ai-panel-icon"><AiIcon size={34} /></span>
             <span className="ai-panel-title">
@@ -487,105 +670,108 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
             <button type="button" data-no-drag onClick={toggleLarge} title={t(large ? 'aiShrink' : 'aiEnlarge')} aria-label={t(large ? 'aiShrink' : 'aiEnlarge')}>
               <i className={`fa-solid ${large ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center'}`} aria-hidden="true" />
             </button>
-            <button type="button" data-no-drag onClick={() => setOpen(false)} title={t('close')} aria-label={t('close')}>
+            <button type="button" data-no-drag onClick={closePanel} title={t('close')} aria-label={t('close')}>
               <i className="fa-solid fa-xmark" aria-hidden="true" />
             </button>
           </header>
 
-          <div
-            className="ai-panel-body"
-            ref={listRef}
-            onScroll={(event) => {
-              const el = event.currentTarget;
-              stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-            }}
-          >
-            {/* ຄຳທັກທາຍ — ຂໍ້ຄວາມທຳອິດຂອງ AI ໃນທຸກບົດສົນທະນາ (ບໍ່ເກັບ ແລະ ບໍ່ສົ່ງໃຫ້ AI) */}
-            <div className="ai-msg is-ai is-greeting"><p>{greeting}</p></div>
-            {messages.map((m, index) =>
-              m.role === 'user' ? (
-                <div key={m.id} className="ai-msg is-user"><p>{m.content}</p></div>
-              ) : (
-                <div key={m.id} className={`ai-msg is-ai${m.error ? ' is-error' : ''}${m.pending ? ' is-pending' : ''}`}>
-                  {m.content ? (
-                    m.error ? <p>{m.content}</p> : <AiMarkdown text={m.content} />
-                  ) : m.pending ? (
-                    <div className="ai-typing">
-                      <span className="ai-dots" aria-hidden="true"><i /><i /><i /></span>
-                      {m.steps?.length ? t('aiReading').replace('{s}', m.steps[m.steps.length - 1]) : t('aiThinking')}
-                    </div>
-                  ) : null}
-                  {!!m.opened?.length && (
-                    <div className="ai-chips">
-                      {m.opened.map((o, i) => (
-                        <button key={`${o.window}-${i}`} type="button" className="ai-chip" onClick={() => openWindowPage(o.window, o.tab, o.rail)}>
-                          <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /> {t('aiOpened').replace('{s}', o.label)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {m.actions?.map((action) => (
-                    <AiActionCard
-                      key={action.id}
-                      action={action}
-                      onSave={() => confirmAction(m.id, action)}
-                      onCancel={() => setAction(m.id, action.id, { status: 'cancelled' })}
-                      onView={() => viewAction(action)}
-                    />
-                  ))}
-                  {!m.pending && !!m.steps?.length && !m.error && (
-                    <small className="ai-msg-steps"><i className="fa-solid fa-database" aria-hidden="true" /> {m.steps.join(' · ')}</small>
-                  )}
-                  {!m.pending && (
-                    <div className="ai-msg-tools">
-                      {m.error ? (
-                        <button type="button" onClick={() => retry(index)} disabled={busy}>
-                          <i className="fa-solid fa-rotate-right" aria-hidden="true" /> {t('aiRetry')}
-                        </button>
-                      ) : m.content ? (
-                        <button type="button" onClick={() => copy(m)}>
-                          <i className={`fa-solid ${copied === m.id ? 'fa-check' : 'fa-copy'}`} aria-hidden="true" /> {t(copied === m.id ? 'aiCopied' : 'aiCopy')}
-                        </button>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              ),
-            )}
-          </div>
-
-          <footer className="ai-panel-foot">
-            <form
-              className="ai-compose"
-              onSubmit={(event) => {
-                event.preventDefault();
-                send(input);
+          {talk.phase !== 'off' ? (
+            <AiTalk phase={talk.phase} hearing={talk.hearing} onTap={talk.tap}>
+              {talkCards.length ? talkCards.map((m) => <React.Fragment key={m.id}>{cardsOf(m)}</React.Fragment>) : null}
+            </AiTalk>
+          ) : (
+            <div
+              className="ai-panel-body"
+              ref={listRef}
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
               }}
             >
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={input}
-                maxLength={4000}
-                placeholder={t('aiPlaceholder')}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    send(input);
-                  }
-                }}
-              />
-              {busy ? (
-                <button type="button" className="is-stop" onClick={stop} title={t('aiStop')} aria-label={t('aiStop')}>
-                  <i className="fa-solid fa-stop" aria-hidden="true" />
-                </button>
-              ) : (
-                <button type="submit" disabled={!input.trim() || left <= 0} title={t('aiSend')} aria-label={t('aiSend')}>
-                  <i className="fa-solid fa-paper-plane" aria-hidden="true" />
-                </button>
+              {/* ຄຳທັກທາຍ — ຂໍ້ຄວາມທຳອິດຂອງ AI ໃນທຸກບົດສົນທະນາ (ບໍ່ເກັບ ແລະ ບໍ່ສົ່ງໃຫ້ AI) */}
+              <div className="ai-msg is-ai is-greeting"><p>{greeting}</p></div>
+              {messages.map((m, index) =>
+                m.talk ? (
+                  // ລົມກັນດ້ວຍສຽງ = ແຖວດຽວ, ໄຟລ໌ ແລະ ບັດທີ່ AI ກຽມໃຫ້ (ບໍ່ມີຂໍ້ຄວາມທີ່ລົມກັນ)
+                  <React.Fragment key={m.id}>
+                    {messages[index - 1]?.talk?.id !== m.talk.id && (
+                      <div className="ai-talk-log">
+                        <span className="ai-wave" aria-hidden="true"><i /><i /><i /><i /></span> {t('aiTalk')} {m.talk.seconds > 0 && <b>{talkTime(m.talk.seconds)}</b>}
+                      </div>
+                    )}
+                    {!!m.files?.length && (
+                      <div className="ai-msg-files">{m.files.map((file) => <AiFileChip key={file.id} file={file} />)}</div>
+                    )}
+                    {m.role === 'assistant' && (!!m.opened?.length || !!m.actions?.length) && (
+                      <div className="ai-msg is-ai">{openedOf(m)}{cardsOf(m)}</div>
+                    )}
+                  </React.Fragment>
+                ) : m.role === 'user' ? (
+                  <React.Fragment key={m.id}>
+                    {!!m.files?.length && (
+                      <div className="ai-msg-files">{m.files.map((file) => <AiFileChip key={file.id} file={file} />)}</div>
+                    )}
+                    {m.content && <div className="ai-msg is-user"><p>{m.content}</p></div>}
+                  </React.Fragment>
+                ) : (
+                  <div key={m.id} className={`ai-msg is-ai${m.error ? ' is-error' : ''}${m.pending ? ' is-pending' : ''}`}>
+                    {m.content ? (
+                      m.error ? <p>{m.content}</p> : <AiMarkdown text={m.content} />
+                    ) : m.pending ? (
+                      <div className="ai-typing">
+                        <span className="ai-dots" aria-hidden="true"><i /><i /><i /></span>
+                        {m.steps?.length ? t('aiReading').replace('{s}', m.steps[m.steps.length - 1]) : t('aiThinking')}
+                      </div>
+                    ) : null}
+                    {openedOf(m)}
+                    {cardsOf(m)}
+                    {!m.pending && !!m.steps?.length && !m.error && (
+                      <small className="ai-msg-steps"><i className="fa-solid fa-database" aria-hidden="true" /> {m.steps.join(' · ')}</small>
+                    )}
+                    {!m.pending && (
+                      <div className="ai-msg-tools">
+                        {m.error ? (
+                          <button type="button" onClick={() => retry(index)} disabled={busy}>
+                            <i className="fa-solid fa-rotate-right" aria-hidden="true" /> {t('aiRetry')}
+                          </button>
+                        ) : m.content ? (
+                          <button type="button" onClick={() => copy(m)}>
+                            <i className={`fa-solid ${copied === m.id ? 'fa-check' : 'fa-copy'}`} aria-hidden="true" /> {t(copied === m.id ? 'aiCopied' : 'aiCopy')}
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                ),
               )}
-            </form>
+            </div>
+          )}
+
+          <footer className="ai-panel-foot">
+            <AiComposer
+              inputRef={inputRef}
+              value={input}
+              onChange={(value) => {
+                // ພິມເອງລະຫວ່າງໄມຟັງ = ປິດໄມ ບໍ່ໃຫ້ຂຽນທັບ
+                stopDictation();
+                setInput(value);
+              }}
+              files={files}
+              reading={reading}
+              onFiles={addFiles}
+              onRemoveFile={removeFile}
+              onSend={submit}
+              onStop={stop}
+              busy={busy}
+              full={left <= 0}
+              dictation={canHear(status.voice.listen) ? dictation.state : null}
+              onDictate={dictate}
+              onTalk={() => {
+                setTalkId(newId());
+                talk.start();
+              }}
+              talk={talk.phase === 'off' ? null : { micOff: talk.micOff, onMic: talk.toggleMic, onEnd: endTalk }}
+            />
             <small className="ai-foot-note">
               <span className={left <= 5 ? 'is-low' : undefined}>{t('aiLeft').replace('{n}', String(left))}</span>
               <span>{t('aiDisclaimer')}</span>

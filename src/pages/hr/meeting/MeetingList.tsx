@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { DateRangePicker } from 'rsuite';
 import moment from 'moment';
 import { getApi, putApi } from '../../../utils/configApi';
+import { useDataChanged } from '../../../utils/hook/useDataChanged';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
@@ -76,6 +77,7 @@ const MeetingList = ({ base, tools, reloadKey = 0, intent, onIntentDone }: {
     load();
     refreshMyInbox();
   };
+  useDataChanged('meeting', changed);
   const { start, starting } = useStartMeeting(base, (d) => {
     changed();
     setOpening({ id: d._uuid });

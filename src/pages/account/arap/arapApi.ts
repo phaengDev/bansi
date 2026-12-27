@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { isNotReady } from '../gl/glApi';
 import type { Tax } from '../../../utils/selectOption';
+import { useDataChanged, type DataKind } from '../../../utils/hook/useDataChanged';
 
 /**
  * ລູກໜີ້ (AR, kind 1) ແລະ ເຈົ້າໜີ້ (AP, kind 2) — ຊະນິດຂໍ້ມູນ, ການຕັ້ງຄ່າຂອງແຕ່ລະຝັ່ງ ແລະ hook ດຶງຂໍ້ມູນ.
@@ -150,7 +151,7 @@ export type PartnerPayment = {
 };
 
 /** ດຶງລາຍການຈາກ API — notReady = ຍັງບໍ່ໄດ້ແລ່ນ SQL, failed = ໂຫຼດຄັ້ງຫຼ້າສຸດບໍ່ສຳເລັດ (rows ຍັງເປັນຂອງເກົ່າ) */
-const useFetch = <T,>(load: () => Promise<{ data: { data?: T[] } }>, deps: unknown[]) => {
+const useFetch = <T,>(kind: DataKind, load: () => Promise<{ data: { data?: T[] } }>, deps: unknown[]) => {
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [notReady, setNotReady] = useState(false);
@@ -175,16 +176,17 @@ const useFetch = <T,>(load: () => Promise<{ data: { data?: T[] } }>, deps: unkno
   useEffect(() => {
     reload();
   }, [reload]);
+  useDataChanged(kind, reload);
   return { rows, loading, notReady, failed, reload };
 };
 
-export const usePartners = () => useFetch<Partner>(() => getApi('/partner/fetch'), []);
+export const usePartners = () => useFetch<Partner>('partner', () => getApi('/partner/fetch'), []);
 
 export const usePartnerDocs = (kind: Kind, filter: { start_date?: string; partner_id?: number; open_only?: boolean } = {}) =>
-  useFetch<PartnerDoc>(() => postApi('/partner-doc/fetch', { kind, ...filter }), [kind, filter.start_date, filter.partner_id, filter.open_only]);
+  useFetch<PartnerDoc>('partner-doc', () => postApi('/partner-doc/fetch', { kind, ...filter }), [kind, filter.start_date, filter.partner_id, filter.open_only]);
 
 export const usePartnerPayments = (kind: Kind, filter: { start_date?: string; partner_id?: number } = {}) =>
-  useFetch<PartnerPayment>(() => postApi('/partner-payment/fetch', { kind, ...filter }), [kind, filter.start_date, filter.partner_id]);
+  useFetch<PartnerPayment>('partner-payment', () => postApi('/partner-payment/fetch', { kind, ...filter }), [kind, filter.start_date, filter.partner_id]);
 
 export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
