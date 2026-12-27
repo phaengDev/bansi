@@ -5,7 +5,7 @@ import { SPEECH_LANG, recognitionClass, type Recognition } from './speechKit';
 import { soundContext } from './mouth';
 
 /**
- * ຟັງຜູ້ໃຊ້ເວົ້າ → ຂໍ້ຄວາມ (ພິມດ້ວຍສຽງ ແລະ ລົມກັນ). ໃຊ້ການຟັງຂອງ browser ກ່ອນ (ບໍ່ເສຍຄ່າ, ເຫັນຂໍ້ຄວາມທັນທີ);
+ * ຟັງຜູ້ໃຊ້ເວົ້າ → ຂໍ້ຄວາມ (ສົ່ງສຽງ ແລະ ລົມກັນ). ໃຊ້ການຟັງຂອງ browser ກ່ອນ (ບໍ່ເສຍຄ່າ, ເຫັນຂໍ້ຄວາມທັນທີ);
  * browser ເຮັດບໍ່ໄດ້ (Firefox, ບໍ່ຮູ້ພາສາລາວ) = ອັດສຽງ ແລ້ວສົ່ງໃຫ້ server ແປງ (POST /ai/transcribe — Gemini)
  */
 
@@ -29,6 +29,10 @@ type Options = {
   onSpeech?: () => void;
   /** ອັດແລ້ວ ກຳລັງໃຫ້ server ແປງ */
   onWorking?: () => void;
+  /** ຕ້ອງການສຽງທີ່ອັດໄວ້ (ສົ່ງສຽງ) = ໃຊ້ທາງ server ກ່ອນ; ເອີ້ນກ່ອນ onDone */
+  onClip?: (clip: Blob) => void;
+  /** ຄວາມດັງຂອງສຽງຜູ້ໃຊ້ (0–1) ຕະຫຼອດການອັດ */
+  onLevel?: (level: number) => void;
   /** problem = key ຂອງ lao-dict ຫຼື ຂໍ້ຄວາມຂອງ server */
   onDone: (text: string, problem?: string) => void;
 };
@@ -47,6 +51,58 @@ const joinText = (...parts: string[]) => parts.join(' ').replace(/\s+/g, ' ').tr
 
 export const canHear = (server: boolean) => !!recognitionClass() || (server && !!navigator.mediaDevices?.getUserMedia);
 
+const LEVEL_MS = 80;
+
+/** ວັດຄວາມດັງຂອງໄມ (RMS) ທຸກ LEVEL_MS — ຄືນຄຳສັ່ງຢຸດ */
+const watchLevel = (stream: MediaStream, onLevel: (rms: number) => void) => {
+  const context = soundContext();
+  context.resume().catch(() => undefined);
+  const ear = context.createAnalyser();
+  ear.fftSize = 1024;
+  const source = context.createMediaStreamSource(stream);
+  source.connect(ear);
+  const wave = new Float32Array(ear.fftSize);
+  const timer = window.setInterval(() => {
+    ear.getFloatTimeDomainData(wave);
+    onLevel(Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length));
+  }, LEVEL_MS);
+  return () => {
+    window.clearInterval(timer);
+    source.disconnect();
+  };
+};
+/** RMS → 0–1 ສຳລັບແຕ້ມຄື້ນ: ເວົ້າຄ່ອຍກໍ່ເຫັນ, ສຽງອ້ອມຂ້າງບໍ່ເຫັນ */
+const loudness = (rms: number) => Math.min(1, Math.max(0, Math.sqrt(rms) * 2.2 - 0.12));
+
+/** ການຟັງຂອງ browser ບໍ່ບອກຄວາມດັງ — ເປີດໄມອີກທາງເພື່ອວັດ (ອະນຸຍາດໄວ້ແລ້ວເທົ່ານັ້ນ ບໍ່ໃຫ້ຖາມຊ້ຳ; Android ໃຊ້ໄມສອງທາງພ້ອມກັນບໍ່ໄດ້) */
+const micMeter = (onLevel: (level: number) => void) => {
+  let over = false;
+  let release = () => undefined as void;
+  const open = async () => {
+    if (/android/i.test(navigator.userAgent)) return;
+    const allowed = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    if (over || allowed.state !== 'granted') return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const close = () => stream.getTracks().forEach((track) => track.stop());
+    if (over) return close();
+    const stop = watchLevel(stream, (rms) => onLevel(loudness(rms)));
+    meter.on = true;
+    release = () => {
+      stop();
+      close();
+    };
+  };
+  const meter = {
+    on: false,
+    stop: () => {
+      over = true;
+      release();
+    },
+  };
+  open().catch(() => undefined);
+  return meter;
+};
+
 const browserEars = (o: Options, onUnusable: (problem: string) => void): Ears => {
   const Recognizer = recognitionClass()!;
   let current: Recognition | null = null;
@@ -60,11 +116,22 @@ const browserEars = (o: Options, onUnusable: (problem: string) => void): Ears =>
   let quiet = 0;
   let lastHeard = Date.now();
   const text = () => joinText(kept, live);
+  const meter = o.onLevel ? micMeter(o.onLevel) : null;
+  let fade = 0;
+  /** ວັດບໍ່ໄດ້ = ຂະຫຍັບຄື້ນເທື່ອລະຄຳທີ່ໄດ້ຍິນ */
+  const pulse = () => {
+    if (!meter || meter.on) return;
+    o.onLevel?.(0.6);
+    window.clearTimeout(fade);
+    fade = window.setTimeout(() => o.onLevel?.(0), 400);
+  };
 
   const close = () => {
     over = true;
     window.clearTimeout(restart);
     window.clearTimeout(quiet);
+    window.clearTimeout(fade);
+    meter?.stop();
     const running = current;
     current = null;
     running?.abort();
@@ -101,6 +168,7 @@ const browserEars = (o: Options, onUnusable: (problem: string) => void): Ears =>
       if (!live) return;
       fails = 0;
       lastHeard = Date.now();
+      pulse();
       o.onSpeech?.();
       o.onLive?.(text());
       if (ending || !o.pause) return;
@@ -178,7 +246,6 @@ const transcribe = async (wav: Blob, lang: LangCode, signal: AbortSignal): Promi
   return joinText(String(data?.text ?? ''));
 };
 
-const LEVEL_MS = 80;
 /** ຕອນເລີ່ມອັດ ຍັງມີສຽງສັນຍານຂອງເຮົາເອງ — ບໍ່ນັບວ່າຜູ້ໃຊ້ເວົ້າ */
 const SETTLE_MS = 300;
 /** ດັງກວ່ານີ້ (RMS) ຈຶ່ງນັບວ່າເວົ້າ — ແລະ ຕ້ອງດັງກວ່າສຽງອ້ອມຂ້າງ */
@@ -189,12 +256,12 @@ const serverEars = (o: Options): Ears => {
   let over = false;
   let stream: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
-  let meter = 0;
+  let unwatch = () => undefined as void;
   let wanted = true;
   let spoke = false;
 
   const release = () => {
-    window.clearInterval(meter);
+    unwatch();
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
   };
@@ -235,27 +302,24 @@ const serverEars = (o: Options): Ears => {
       if (!spoke) return finish('');
       o.onWorking?.();
       try {
-        finish(await transcribe(await toWav(new Blob(parts, { type: running.mimeType })), o.lang, request.signal));
+        const wav = await toWav(new Blob(parts, { type: running.mimeType }));
+        const text = await transcribe(wav, o.lang, request.signal);
+        if (!over && text) o.onClip?.(wav);
+        finish(text);
       } catch (error) {
         finish('', error instanceof Error && !(error instanceof TypeError) && !(error instanceof DOMException) ? error.message : 'aiListenFailed');
       }
     };
     running.start();
 
-    const context = soundContext();
-    context.resume().catch(() => undefined);
-    const ear = context.createAnalyser();
-    ear.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(ear);
-    const wave = new Float32Array(ear.fftSize);
     const startedAt = Date.now();
     let lastLoud = startedAt;
-    let floor = 1;
-    meter = window.setInterval(() => {
-      ear.getFloatTimeDomainData(wave);
-      const level = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
+    // ເລີ່ມຈາກລະດັບມິດ — ຜູ້ທີ່ເວົ້າທັນທີທີ່ເປີດໄມ ບໍ່ຖືກນັບເປັນສຽງອ້ອມຂ້າງ
+    let floor = MIN_LEVEL;
+    unwatch = watchLevel(stream, (level) => {
       // ສຽງອ້ອມຂ້າງ: ລົງໄວ ຂຶ້ນຊ້າ
       floor = Math.min(level, floor * 1.02);
+      o.onLevel?.(loudness(level));
       const now = Date.now();
       if (now - startedAt > SETTLE_MS && level > Math.max(MIN_LEVEL, floor * 2.5)) {
         if (!spoke) o.onSpeech?.();
@@ -264,7 +328,7 @@ const serverEars = (o: Options): Ears => {
       }
       if (now - startedAt > MAX_RECORD_MS) stop();
       else if (spoke ? o.pause && now - lastLoud > o.pause : now - startedAt > o.idle) stop();
-    }, LEVEL_MS);
+    });
   };
   record();
   return { stop, cancel };
@@ -273,7 +337,7 @@ const serverEars = (o: Options): Ears => {
 /** ເລີ່ມຟັງ — ຟັງບໍ່ໄດ້ທັງສອງທາງ = onDone('', ເຫດຜົນ) */
 export const openEars = (o: Options): Ears => {
   const recorderReady = o.server && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
-  if (!recognitionClass() || (deaf.has(o.lang) && recorderReady)) {
+  if (!recognitionClass() || ((o.onClip || deaf.has(o.lang)) && recorderReady)) {
     if (recorderReady) return serverEars(o);
     window.setTimeout(() => o.onDone('', 'aiVoiceNoLang'));
     return { stop: () => undefined, cancel: () => undefined };

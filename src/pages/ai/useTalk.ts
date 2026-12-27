@@ -8,7 +8,7 @@ export const talkTime = (seconds: number) => `${String(Math.floor(seconds / 60))
 
 /**
  * ລົມກັບ AI ດ້ວຍສຽງ: ຟັງ → (ຜູ້ໃຊ້ມິດ ~1.4 ວິນາທີ) ຖາມ AI → AI ຕອບເປັນສຽງ → ຟັງຕໍ່ … ຈົນກວ່າຈະກົດຈົບ.
- * ບໍ່ຂຶ້ນຕົວໜັງສືເລີຍ — ຮອບຂອງໃຜ ເຫັນຈາກວົງກົມ (AiOrb). ໄມປິດຕອນ AI ເວົ້າ (ບໍ່ໃຫ້ມັນໄດ້ຍິນໂຕເອງ) — ກົດວົງກົມເພື່ອຂັດ.
+ * ບໍ່ຂຶ້ນຕົວໜັງສືຂອງສິ່ງທີ່ລົມກັນ — ຮອບຂອງໃຜ ເຫັນຈາກວົງກົມ (AiOrb), ຄື້ນສຽງ (AiWave) ແລະ ຄຳບອກສັ້ນໆ. ໄມປິດຕອນ AI ເວົ້າ (ບໍ່ໃຫ້ມັນໄດ້ຍິນໂຕເອງ) — ກົດວົງກົມເພື່ອຂັດ.
  * ສຽງຂອງ AI ໃຊ້ບໍ່ໄດ້ (ໂຄຕາໝົດ) = ຈົບການລົມ ບອກເຫດຜົນ ແລະ ຄຳຕອບທີ່ເວົ້າບໍ່ໄດ້ນັ້ນໄປຢູ່ໃນແຊັດ (onVoiceless)
  */
 export type TalkPhase = 'off' | 'listening' | 'thinking' | 'speaking' | 'paused';
@@ -40,6 +40,8 @@ export const useTalk = ({ listen, speak, ask, stopAsking, onProblem, onEnd, onVo
   /** ໄດ້ຍິນຜູ້ໃຊ້ເວົ້າຢູ່ */
   const [hearing, setHearing] = useState(false);
   const [micOff, setMicOff] = useState(false);
+  /** ຜູ້ໃຊ້ເວົ້າດັງເທົ່າໃດ (AiWave ອ່ານໄປແຕ້ມຄື້ນ) */
+  const mic = useRef(0);
   const ears = useRef<Ears | null>(null);
   const speech = useRef<Speech | null>(null);
   const timer = useRef(0);
@@ -59,6 +61,7 @@ export const useTalk = ({ listen, speak, ask, stopAsking, onProblem, onEnd, onVo
     ears.current = null;
     speech.current?.stop();
     speech.current = null;
+    mic.current = 0;
     setHearing(false);
   }, []);
   const end = useCallback(() => {
@@ -88,6 +91,9 @@ export const useTalk = ({ listen, speak, ask, stopAsking, onProblem, onEnd, onVo
       pause: PAUSE_MS,
       idle: IDLE_MS,
       onSpeech: () => setHearing(true),
+      onLevel: (level) => {
+        mic.current = level;
+      },
       onWorking: () => setPhase('thinking'),
       onDone: (text, problem) => {
         if (mine !== round.current) return;
@@ -174,5 +180,5 @@ export const useTalk = ({ listen, speak, ask, stopAsking, onProblem, onEnd, onVo
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [phase, pause]);
 
-  return { phase, hearing, micOff: micOff || phase === 'paused', start, end, tap, toggleMic, submit };
+  return { phase, hearing, mic, micOff: micOff || phase === 'paused', start, end, tap, toggleMic, submit };
 };

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { soundLevel } from './mouth';
+import { soundLevel, talkBeat } from './mouth';
 import type { TalkPhase } from './useTalk';
 
 /**
@@ -29,7 +29,7 @@ const paint = ([r, g, b]: Rgb, alpha: number) => `rgba(${r | 0}, ${g | 0}, ${b |
 type Mood = { force: number; speed: number; spin: number; speak: number; grey: number };
 const moodOf = (phase: TalkPhase, hearing: boolean, time: number): Mood => {
   // ບໍ່ມີຄ່າຄວາມດັງ (ສຽງຂອງ browser / ໄມຂອງຜູ້ໃຊ້) = ຈັງຫວະຄ້າຍການເວົ້າ
-  const beat = 0.35 + 0.45 * Math.abs(Math.sin(time * 5.1) * Math.sin(time * 2.3));
+  const beat = talkBeat(time);
   if (phase === 'speaking') return { force: 0.2 + 0.8 * (soundLevel() || beat), speed: 1.5, spin: 0, speak: 1, grey: 0 };
   if (phase === 'thinking') return { force: 0.24, speed: 1.1, spin: 1.5, speak: 0.5, grey: 0 };
   if (phase === 'listening') return hearing ? { force: beat, speed: 1.3, spin: 0, speak: 0, grey: 0 } : { force: 0.16, speed: 0.6, spin: 0, speak: 0, grey: 0 };

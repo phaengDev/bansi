@@ -12,10 +12,11 @@ import AiIcon from './AiIcon';
 import AiMarkdown from './AiMarkdown';
 import AiMenu, { type AiMenuSpot } from './AiMenu';
 import AiTalk from './AiTalk';
+import AiVoiceNote from './AiVoiceNote';
 import { canHear } from './ears';
 import { talkTime, useTalk } from './useTalk';
-import { useDictation } from './useDictation';
 import { useVoiceCall, voiceCallSupported } from './useVoiceCall';
+import { useVoiceNotes, type VoiceNote } from './useVoiceNotes';
 import { FileProblemError, MAX_ATTACH, dropFile, readFile, type AiFile } from './aiFiles';
 import {
   AiError, NO_STATUS, actionOf, askAi, fetchAiStatus, forgetFiles, historyToSend, loadHistory, saveAction, saveHistory,
@@ -26,7 +27,7 @@ import {
  * ຜູ້ຊ່ວຍ AI ຂອງ desktop — ປຸ່ມມົນລອຍ (ລາກໄປວາງບ່ອນໃດກໍ່ໄດ້, ຈື່ຕຳແໜ່ງ) + ກ່ອງຖາມ-ຕອບ ທີ່ເປີດຂ້າງປຸ່ມ (ຂະຫຍາຍໄດ້).
  * ຖາມວິທີໃຊ້ລະບົບ ແລະ ຂໍ້ມູນຂອງບໍລິສັດ (ສະເພາະເມນູທີ່ມີສິດ — ກວດຢູ່ api-bansi /ai/chat), ສັ່ງເປີດໜ້າຕ່າງ,
  * ແລະ ໃຫ້ເຮັດວຽກແທນ (ລົງບັນຊີ, ໃບລາ, ມອບໝາຍວຽກ, ໃບບິນ …) ເປັນບັດ — ບັນທຶກແທ້ເມື່ອຜູ້ໃຊ້ກົດ "ບັນທຶກ" ໃນບັດ.
- * ສັ່ງໄດ້ດ້ວຍການພິມ, ໄຟລ໌ (ຮູບ / PDF / Excel), ພິມດ້ວຍສຽງ (useDictation) ແລະ ລົມກັນດ້ວຍສຽງ ໂດຍບໍ່ຂຶ້ນຕົວໜັງສື (useTalk).
+ * ສັ່ງໄດ້ດ້ວຍການພິມ, ໄຟລ໌ (ຮູບ / PDF / Excel), ສົ່ງສຽງ (useVoiceNotes: ຕອບເປັນສຽງ, ຂໍເປັນຂໍ້ຄວາມກໍ່ໄດ້) ແລະ ລົມກັນດ້ວຍສຽງ ໂດຍບໍ່ຂຶ້ນຕົວໜັງສື (useTalk).
  * ຄລິກຂວາ (ຈໍສຳຜັດ = ກົດຄ້າງ) = ເມນູ: ປິດລົງແຖບລຸ່ມ (ກົດຢູ່ນັ້ນ = ກັບຂຶ້ນບ່ອນເກົ່າ) ແລະ ເອີ້ນດ້ວຍສຽງ (useVoiceCall).
  * ບໍ່ສະແດງເມື່ອ server ບໍ່ໄດ້ເປີດໃຊ້ (GET /ai/status). ໃສ່ເທື່ອດຽວໃນ Shell
  */
@@ -207,8 +208,6 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const chatNo = useRef(0);
   const [copied, setCopied] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
-  /** ຂໍ້ຄວາມທີ່ມີຢູ່ໃນຊ່ອງພິມກ່ອນກົດໄມ */
-  const dictated = useRef('');
   /** ການລົມດ້ວຍສຽງປັດຈຸບັນ */
   const [talkId, setTalkId] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -250,13 +249,17 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
   /**
    * ຖາມ AI — ຄືນຄຳຕອບ (null = ບໍ່ໄດ້ຖາມ / ຜິດພາດ / ຖືກຢຸດ).
-   * base = ບົດສົນທະນາກ່ອນຄຳຖາມນີ້ (ຖາມໃໝ່ = ບໍ່ມີຄຳຖາມ / ຄຳຕອບທີ່ຜິດພາດ), talkId = ຖາມດ້ວຍສຽງ (ຜິດພາດ = ແຈ້ງເຕືອນ ເພາະບໍ່ສະແດງຂໍ້ຄວາມ)
+   * base = ບົດສົນທະນາກ່ອນຄຳຖາມນີ້ (ຖາມໃໝ່ = ບໍ່ມີຄຳຖາມ / ຄຳຕອບທີ່ຜິດພາດ), talkId = ລົມກັນດ້ວຍສຽງ (ຜິດພາດ = ແຈ້ງເຕືອນ ເພາະບໍ່ສະແດງຂໍ້ຄວາມ),
+   * note = ຂໍ້ຄວາມສຽງ (ຕອບເປັນສຽງ — ນອກຈາກຜູ້ໃຊ້ຂໍເປັນຂໍ້ຄວາມໃນສຽງນັ້ນ)
    */
-  const send = async (text: string, { attached = [], base = latest.current, talkId: spoken }: { attached?: AiFile[]; base?: AiMessage[]; talkId?: string } = {}): Promise<string | null> => {
+  const send = async (
+    text: string,
+    { attached = [], base = latest.current, talkId: spoken, note }: { attached?: AiFile[]; base?: AiMessage[]; talkId?: string; note?: VoiceNote } = {},
+  ): Promise<string | null> => {
     const question = text.trim();
     if ((!question && !attached.length) || latest.current.some((m) => m.pending)) return null;
     const inTalk = spoken ? { talk: { id: spoken, seconds: 0 } } : {};
-    const user: AiMessage = { id: newId(), role: 'user', content: question, ...(attached.length ? { files: attached } : {}), ...inTalk };
+    const user: AiMessage = { id: note?.id ?? newId(), role: 'user', content: question, ...(attached.length ? { files: attached } : {}), ...inTalk, ...(note ? { voice: { seconds: note.seconds } } : {}) };
     const reply: AiMessage = { id: newId(), role: 'assistant', content: '', pending: true, steps: [], ...inTalk };
     const history = historyToSend([...base, user]);
     put([...base, user, reply]);
@@ -266,7 +269,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     let answer: string | null = null;
     let problem = '';
     try {
-      await askAi({ messages: history, lang, ...(spoken ? { voice: true } : {}) }, (event) => {
+      await askAi({ messages: history, lang, ...(spoken || note ? { voice: true } : {}), ...(note ? { written: true } : {}) }, (event) => {
         if (event.type === 'step') update(reply.id, (m) => ({ ...m, steps: [...(m.steps ?? []).filter((s) => s !== event.label), event.label] }));
         else if (event.type === 'text') update(reply.id, (m) => ({ ...m, content: m.content + event.delta }));
         else if (event.type === 'reset') update(reply.id, (m) => ({ ...m, content: '' }));
@@ -282,7 +285,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
         } else if (event.type === 'next') update(reply.id, (m) => ({ ...m, next: String(event.note) }));
         else if (event.type === 'reply') {
           answer = event.reply;
-          update(reply.id, (m) => ({ ...m, content: event.reply, pending: false }));
+          update(reply.id, (m) => ({ ...m, content: event.reply, pending: false, ...(note && !event.written ? { voice: { seconds: 0 } } : {}) }));
           setStatus((s) => (s ? { ...s, left: event.left } : s));
         } else if (event.type === 'error') {
           problem = event.message;
@@ -304,6 +307,8 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     if (spoken && problem) Notific.warning(problem);
     // ບັນທຶກທຸກບັດແລ້ວ ລະຫວ່າງ AI ຍັງຂຽນຄຳຕອບ
     goOn(reply.id);
+    // ປິດກ່ອງໄປແລ້ວ = ບໍ່ເວົ້າຂຶ້ນມາເອງ (ເປີດຄືນແລ້ວກົດຟັງໄດ້)
+    if (answer && opened.current && latest.current.find((m) => m.id === reply.id)?.voice) notes.play(reply.id, answer);
     return answer;
   };
 
@@ -359,10 +364,21 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     };
   };
 
-  const dictation = useDictation({
-    server: !!status?.voice.listen,
-    onText: (text) => setInput([dictated.current, text].filter(Boolean).join(' ').slice(0, 4000)),
+  const notes = useVoiceNotes({
+    listen: !!status?.voice.listen,
+    speak: !!status?.voice.speak,
+    onRecorded: (text, note) => {
+      // AI ຍັງຕອບເລື່ອງກ່ອນຢູ່ (ສັ່ງຕໍ່ເອງຫຼັງບັນທຶກບັດ) = ໃສ່ຊ່ອງພິມໄວ້ ບໍ່ໃຫ້ຄຳເວົ້າເສຍ
+      if (latest.current.some((m) => m.pending)) return setInput((typed) => [typed.trim(), text].filter(Boolean).join(' ').slice(0, 4000));
+      setFiles([]);
+      send(text, { attached: files, note });
+    },
     onProblem: (problem) => Notific.warning(problem),
+    onLength: (id, seconds) => update(id, (m) => (m.voice ? { ...m, voice: { seconds } } : m)),
+    onVoiceless: (id, problem) => {
+      update(id, (m) => ({ ...m, voice: undefined }));
+      Notific.warning(problem);
+    },
   });
   const talk = useTalk({
     listen: !!status?.voice.listen,
@@ -378,18 +394,23 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     // ຄຳຖາມ ແລະ ຄຳຕອບຫຼ້າສຸດ ກາຍເປັນຂໍ້ຄວາມແຊັດທຳມະດາ — ບໍ່ດັ່ງນັ້ນຜູ້ໃຊ້ຈະບໍ່ໄດ້ຄຳຕອບ
     onVoiceless: () => put(latest.current.map((m, i, list) => (i < list.length - 2 ? m : { ...m, talk: undefined }))),
   });
-  const { cancel: stopDictation } = dictation;
+  const { cancel: stopRecording, hush } = notes;
   const { end: endTalk } = talk;
 
   /** ປິດກ່ອງ — ໄມ ແລະ ສຽງປິດພ້ອມ (ຄຳຕອບທີ່ກຳລັງຕອບຢູ່ ຕອບຕໍ່ຈົນຈົບ) */
   const closePanel = () => {
-    stopDictation();
+    stopRecording();
+    hush();
     endTalk();
     setOpen(false);
   };
-  const closeNow = useRef(closePanel);
+  /** Escape: ກຳລັງອັດສຽງ = ຍົກເລີກການອັດ, ນອກນັ້ນ = ປິດກ່ອງ */
+  const escape = () => (notes.recording === 'off' ? closePanel() : stopRecording());
+  const escapeNow = useRef(escape);
+  const opened = useRef(open);
   useEffect(() => {
-    closeNow.current = closePanel;
+    escapeNow.current = escape;
+    opened.current = open;
   });
 
   useEffect(() => {
@@ -402,7 +423,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
     const onKey = (event: KeyboardEvent) => {
       // ມີໜ້າຕ່າງທັບຢູ່ = Escape ເປັນຂອງໜ້າຕ່າງນັ້ນ
-      if (event.key === 'Escape' && isFrontNow()) closeNow.current();
+      if (event.key === 'Escape' && isFrontNow()) escapeNow.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -414,7 +435,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   /** ສົ່ງສິ່ງທີ່ຢູ່ໃນຊ່ອງພິມ (ຂໍ້ຄວາມ + ໄຟລ໌) */
   const submit = () => {
     if (busy || reading || (!input.trim() && !files.length) || (status?.left ?? 0) <= 0) return;
-    stopDictation();
+    hush();
     setInput('');
     if (talk.phase !== 'off') return talk.submit(input);
     setFiles([]);
@@ -444,12 +465,6 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     setFiles((list) => list.filter((file) => file.id !== id));
   };
 
-  const dictate = () => {
-    if (dictation.state === 'on') return dictation.stop();
-    dictated.current = input.trim();
-    dictation.start();
-  };
-
   const toggleLarge = () =>
     setLarge((value) => {
       writeFlag(LARGE_KEY, !value);
@@ -471,7 +486,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
   // ເອີ້ນດ້ວຍສຽງ: ປຸ່ມກັບຂຶ້ນບ່ອນເກົ່າ ແລະ ກ່ອງເປີດພ້ອມຖາມ. ກ່ອງຢູ່ຕໍ່ໜ້າແລ້ວ = ໄມບໍ່ຟັງ
   const listening = useVoiceCall({
-    active: !!status?.enabled && voice && voiceReady && !(open && front) && talk.phase === 'off' && dictation.state === 'off',
+    active: !!status?.enabled && voice && voiceReady && !(open && front) && talk.phase === 'off' && notes.recording === 'off' && !notes.playing,
     onCall: () => {
       setMenu(null);
       dock(false);
@@ -486,7 +501,9 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
 
   const newChat = () => {
     abort.current?.abort();
-    stopDictation();
+    stopRecording();
+    hush();
+    notes.forget();
     endTalk();
     chatNo.current += 1;
     forgetFiles();
@@ -500,7 +517,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
   const retry = (index: number) => {
     const question = messages[index - 1];
     if (question?.role !== 'user') return;
-    send(question.content, { attached: question.files, base: messages.filter((_, i) => i !== index && i !== index - 1) });
+    send(question.content, { attached: question.files, ...(question.voice ? { note: { id: question.id, seconds: question.voice.seconds } } : {}), base: messages.filter((_, i) => i !== index && i !== index - 1) });
   };
 
   const copy = (message: AiMessage) => {
@@ -541,6 +558,12 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
         ))}
       </div>
     );
+  /** ຂໍ້ຄວາມສຽງ (ຂອງຜູ້ໃຊ້ ແລະ ຂອງ AI) */
+  const noteOf = (m: AiMessage, seconds: number, text: React.ReactNode) => (
+    <AiVoiceNote id={m.id} seconds={seconds} state={notes.playing?.id === m.id ? notes.playing.state : 'idle'} onPlay={() => notes.play(m.id, m.content)} onStop={hush}>
+      {text}
+    </AiVoiceNote>
+  );
   /** ບັດທີ່ AI ກຽມໃຫ້ */
   const cardsOf = (m: AiMessage) => (
     <AiActionList
@@ -558,7 +581,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
     .filter((m, i, list) => i === list.length - 1 || m.actions?.some((a) => a.status !== 'done' && a.status !== 'cancelled'));
 
   /** ໄມກຳລັງຟັງ — ເຫັນໄດ້ທັງປຸ່ມລອຍ ແລະ ປຸ່ມໃນແຖບລຸ່ມ */
-  const micSign = (listening || talk.phase === 'listening' || dictation.state === 'on') && <span className="ai-mic" aria-hidden="true"><i className="fa-solid fa-microphone" /></span>;
+  const micSign = (listening || talk.phase === 'listening' || notes.recording === 'on') && <span className="ai-mic" aria-hidden="true"><i className="fa-solid fa-microphone" /></span>;
 
   return (
     <>
@@ -676,7 +699,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
           </header>
 
           {talk.phase !== 'off' ? (
-            <AiTalk phase={talk.phase} hearing={talk.hearing} onTap={talk.tap}>
+            <AiTalk phase={talk.phase} hearing={talk.hearing} mic={talk.mic} onTap={talk.tap}>
               {talkCards.length ? talkCards.map((m) => <React.Fragment key={m.id}>{cardsOf(m)}</React.Fragment>) : null}
             </AiTalk>
           ) : (
@@ -711,12 +734,16 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
                     {!!m.files?.length && (
                       <div className="ai-msg-files">{m.files.map((file) => <AiFileChip key={file.id} file={file} />)}</div>
                     )}
-                    {m.content && <div className="ai-msg is-user"><p>{m.content}</p></div>}
+                    {m.voice && notes.has(m.id) ? (
+                      <div className="ai-msg is-user">{noteOf(m, m.voice.seconds, <p>{m.content}</p>)}</div>
+                    ) : (
+                      m.content && <div className="ai-msg is-user"><p>{m.voice && <i className="fa-solid fa-microphone ai-note-said" aria-hidden="true" />}{m.content}</p></div>
+                    )}
                   </React.Fragment>
                 ) : (
                   <div key={m.id} className={`ai-msg is-ai${m.error ? ' is-error' : ''}${m.pending ? ' is-pending' : ''}`}>
                     {m.content ? (
-                      m.error ? <p>{m.content}</p> : <AiMarkdown text={m.content} />
+                      m.error ? <p>{m.content}</p> : m.voice ? noteOf(m, m.voice.seconds, <AiMarkdown text={m.content} />) : <AiMarkdown text={m.content} />
                     ) : m.pending ? (
                       <div className="ai-typing">
                         <span className="ai-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -751,11 +778,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
             <AiComposer
               inputRef={inputRef}
               value={input}
-              onChange={(value) => {
-                // ພິມເອງລະຫວ່າງໄມຟັງ = ປິດໄມ ບໍ່ໃຫ້ຂຽນທັບ
-                stopDictation();
-                setInput(value);
-              }}
+              onChange={setInput}
               files={files}
               reading={reading}
               onFiles={addFiles}
@@ -764,9 +787,9 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
               onStop={stop}
               busy={busy}
               full={left <= 0}
-              dictation={canHear(status.voice.listen) ? dictation.state : null}
-              onDictate={dictate}
+              voice={canHear(status.voice.listen) ? { state: notes.recording, level: notes.level, onRecord: notes.record, onSend: notes.finish, onCancel: stopRecording } : null}
               onTalk={() => {
+                hush();
                 setTalkId(newId());
                 talk.start();
               }}

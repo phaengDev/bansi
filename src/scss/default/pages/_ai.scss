@@ -901,17 +901,95 @@ button.ai-card-head {
       &:disabled { color: #9fb3c5; }
     }
 
-    // ໄມກຳລັງຟັງ
-    &.is-on {
-      color: #fff;
-      font-size: 13px;
-      background: #d04538;
-      animation: ai-mic-on 1.4s ease-in-out infinite;
-
-      &:hover:not(:disabled) { background: #b93a2e; }
-    }
   }
 }
+
+// ---- ອັດສຽງ (ແທນຊ່ອງພິມ): [✕] ● 0:07 ຄື້ນ [↑]
+.ai-recorder { align-items: center; }
+.ai-recorder-time {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  margin-inline-start: 4px;
+  color: #24364a;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+
+  i { width: 9px; height: 9px; border-radius: 50%; background: #d04538; animation: ai-mic-on 1.4s ease-in-out infinite; }
+}
+.ai-recorder-wave {
+  display: flex;
+  min-width: 0;
+  height: 26px;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin: 0 8px;
+  overflow: hidden;
+
+  i { width: 3px; flex: 0 0 3px; border-radius: 2px; background: #d9685d; transition: height 90ms linear; }
+}
+.ai-recorder-state { flex: 1 1 auto; padding: 0 6px; color: #5d7285; font-size: 13.5px; }
+
+// ---- ຂໍ້ຄວາມສຽງໃນແຊັດ: [▶] ຄື້ນ 0:12
+.ai-note { min-width: 236px; }
+.ai-note-row {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+
+  b { flex: 0 0 auto; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0.85; }
+}
+.ai-note-play {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  font-size: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #0e8fd6, #0b62b6);
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid #0e8fd6; outline-offset: 2px; }
+  .is-user & { background: rgba(255, 255, 255, 0.24); &:focus-visible { outline-color: #fff; } }
+}
+.ai-note-wave {
+  display: flex;
+  height: 24px;
+  align-items: center;
+  gap: 2.5px;
+
+  i { width: 3px; border-radius: 2px; background: #b4cbdd; }
+  .is-user & i { background: rgba(255, 255, 255, 0.5); }
+  .is-playing & i { background: #7cc0e8; animation: ai-note-move 0.9s ease-in-out infinite; }
+  .is-playing & .is-past { background: #0b62b6; }
+  .is-user .is-playing & i { background: rgba(255, 255, 255, 0.55); }
+  .is-user .is-playing & .is-past { background: #fff; }
+}
+.ai-note-wait { display: inline-flex; align-items: center; gap: 9px; color: #6a7d8f; font-size: 12.5px; }
+.ai-note-more {
+  margin-top: 3px;
+  padding: 0;
+  color: #0b62b6;
+  font: inherit;
+  font-size: 11.5px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+  .is-user & { color: rgba(255, 255, 255, 0.88); }
+}
+.ai-note-text { margin-top: 4px; }
+// ສຽງຂອງຜູ້ໃຊ້ທີ່ບໍ່ມີໃຫ້ຟັງຄືນແລ້ວ — ເຫຼືອແຕ່ສິ່ງທີ່ເວົ້າ
+.ai-note-said { margin-inline-end: 7px; font-size: 12px; opacity: 0.8; }
 
 // ຄື້ນສຽງ — ປຸ່ມລົມກັນ ແລະ ແຖວໃນບົດສົນທະນາ
 .ai-wave {
@@ -968,17 +1046,33 @@ button.ai-card-head {
   .has-cards > & { width: 132px; }
 }
 
-// ສະຖານະສຳລັບໂປຣແກຣມອ່ານໜ້າຈໍ — ບໍ່ເຫັນ
-.ai-talk-state {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+// ຄື້ນສຽງໃຕ້ວົງກົມ ແລະ ຄຳບອກ: ຟັງ (ຂຽວ) / ຄິດ (ຂາວ) / AI ເວົ້າ (ຟ້າ) / ພັກ (ເທົາ)
+.ai-talk-wave {
+  display: block;
+  width: min(300px, 74%);
+  height: auto;
+  flex: 0 0 auto;
+  margin-top: 2px;
 }
 
-.ai-talk.has-cards { justify-content: flex-start; }
+.ai-talk-state {
+  flex: 0 0 auto;
+  margin: 6px 0 4px;
+  color: #eef7f5;
+  font-size: 16px;
+  transition: color 200ms ease;
+
+  .is-listening > & { color: #7fe9a5; }
+  .is-speaking > & { color: #6fd6ff; }
+  .is-paused > & { color: #9fb2bb; }
+}
+
+.ai-talk.has-cards {
+  justify-content: flex-start;
+
+  .ai-talk-wave { width: 170px; }
+  .ai-talk-state { margin: 2px 0 6px; font-size: 13px; }
+}
 .ai-talk-cards {
   width: calc(100% - 28px);
   min-height: 0;
@@ -1059,6 +1153,11 @@ button.ai-card-head {
   50% { box-shadow: 0 0 0 6px rgba(208, 69, 56, 0); }
 }
 
+@keyframes ai-note-move {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+
 @keyframes ai-open {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -1115,7 +1214,7 @@ button.ai-card-head {
 @media (prefers-reduced-motion: reduce) {
   .ai-bubble, .ai-tray, .ai-tray::before, .ai-bubble::before, .ai-bubble-ring::before, .ai-bubble-shine::after, .ai-bubble-spark, .ai-bubble-hint { animation: none !important; }
   .ai-bubble-spark { opacity: 1; }
-  .ai-compose-row .is-on { animation: none !important; }
+  .ai-recorder-time i, .ai-note-wave i { animation: none !important; }
 }
 
 @media print {

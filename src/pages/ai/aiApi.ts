@@ -70,6 +70,8 @@ export type AiMessage = {
   nextDone?: boolean;
   /** ລົມກັນດ້ວຍສຽງ — AI ຈື່ຂໍ້ຄວາມໄວ້ ແຕ່ໜ້າຈໍບໍ່ສະແດງ; seconds = ລົມກັນດົນເທົ່າໃດ (0 = ຍັງລົມຢູ່) */
   talk?: { id: string; seconds: number };
+  /** ຂໍ້ຄວາມສຽງ (ປຸ່ມໄມ) — content = ສິ່ງທີ່ເວົ້າ; seconds = ຍາວເທົ່າໃດ (0 = ຍັງບໍ່ຮູ້). ຕົວສຽງຢູ່ useVoiceNotes ຈົນປິດໜ້າເວັບ */
+  voice?: { seconds: number };
 };
 
 /** endpoint ທີ່ບັດສົ່ງໄປໄດ້ ແລະ ຂໍ້ມູນທີ່ປ່ຽນ (ໜ້າທີ່ເປີດຢູ່ໂຫຼດຄືນ); work = ທາງຂອງ API ທີ່ server ກຳນົດໃຫ້ແຕ່ລະວຽກ */
@@ -248,6 +250,7 @@ export const loadHistory = (): AiMessage[] => {
               ...(files.length ? { files } : {}),
               ...(isText(m.next) ? { next: m.next, nextDone: m.nextDone === true } : {}),
               ...(isText(m.talk?.id) ? { talk: { id: m.talk.id, seconds: Number(m.talk.seconds) || 0 } } : {}),
+              ...(m.voice && typeof m.voice === 'object' ? { voice: { seconds: Number(m.voice.seconds) || 0 } } : {}),
             } as AiMessage;
           })
       : [];
@@ -262,7 +265,7 @@ export const saveHistory = (messages: AiMessage[]) => {
   const rows = messages
     .filter((m) => !m.pending && (m.content || m.actions?.length || m.opened?.length || m.files?.length))
     .slice(-KEEP)
-    .map(({ id, role, content, error, actions, opened, files, next, nextDone, talk }) => ({
+    .map(({ id, role, content, error, actions, opened, files, next, nextDone, talk, voice }) => ({
       id,
       role,
       content,
@@ -272,6 +275,7 @@ export const saveHistory = (messages: AiMessage[]) => {
       ...(files?.length ? { files } : {}),
       ...(next ? { next, nextDone } : {}),
       ...(talk ? { talk } : {}),
+      ...(voice ? { voice } : {}),
     }));
   try {
     if (rows.length) localStorage.setItem(key, JSON.stringify(rows));
@@ -343,14 +347,20 @@ export type AiEvent =
   | { type: 'text'; delta: string }
   | { type: 'reset' }
   | { type: 'next'; note: string }
-  | { type: 'reply'; reply: string; left: number }
+  | { type: 'reply'; reply: string; left: number; written?: boolean }
   | { type: 'error'; message: string };
 
 /** ຂໍ້ຄວາມຜິດພາດທີ່ສະແດງໃຫ້ຜູ້ໃຊ້ (ຈາກ server ຫຼື ເນັດ) */
 export class AiError extends Error {}
 
+/**
+ * voice = ຖາມດ້ວຍສຽງ (ຕອບສັ້ນ ຟັງເຂົ້າໃຈ);
+ * written = ສະແດງເປັນຂໍ້ຄວາມໄດ້ ຖ້າຜູ້ໃຊ້ຂໍໃນສຽງ → event reply ມີ written: true ແລະ ບໍ່ຕ້ອງອ່ານອອກສຽງ
+ */
+type AiQuestion = { messages: AiTurn[]; lang: string; voice?: boolean; written?: boolean };
+
 /** ມີໄຟລ໌ = multipart (payload + files, ຊື່ໄຟລ໌ = id), ບໍ່ມີ = JSON */
-const bodyOf = (payload: { messages: AiTurn[]; lang: string; voice?: boolean }) => {
+const bodyOf = (payload: AiQuestion) => {
   const ids = payload.messages.flatMap((m) => m.files ?? []).map((file) => file.id);
   if (!ids.length) return JSON.stringify(payload);
   const form = new FormData();
@@ -363,11 +373,10 @@ const bodyOf = (payload: { messages: AiTurn[]; lang: string; voice?: boolean }) 
 };
 
 /**
- * ຖາມ AI — ອ່ານຄຳຕອບເປັນສາຍ (ແຕ່ລະແຖວ = event) ແລ້ວສົ່ງໃຫ້ onEvent; ຜິດພາດກ່ອນເລີ່ມ (4xx / 5xx) = ໂຍນ AiError.
- * voice = ລົມກັນດ້ວຍສຽງ (ຕອບສັ້ນ ຟັງເຂົ້າໃຈ)
+ * ຖາມ AI — ອ່ານຄຳຕອບເປັນສາຍ (ແຕ່ລະແຖວ = event) ແລ້ວສົ່ງໃຫ້ onEvent; ຜິດພາດກ່ອນເລີ່ມ (4xx / 5xx) = ໂຍນ AiError
  */
 export const askAi = async (
-  payload: { messages: AiTurn[]; lang: string; voice?: boolean },
+  payload: AiQuestion,
   onEvent: (event: AiEvent) => void,
   signal: AbortSignal,
 ) => {

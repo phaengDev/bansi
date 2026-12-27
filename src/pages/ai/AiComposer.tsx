@@ -2,10 +2,11 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { useT } from '../../context/LanguageContext';
 import AiFileChip from './AiFileChip';
 import { ACCEPT, type AiFile } from './aiFiles';
-import type { DictationState } from './useDictation';
+import AiRecorder from './AiRecorder';
+import type { RecordingState } from './useVoiceNotes';
 
 /**
- * ຊ່ອງພິມຂອງຜູ້ຊ່ວຍ AI: [+ ແນບໄຟລ໌] ຂໍ້ຄວາມ [ໄມ = ພິມດ້ວຍສຽງ] [ຄື້ນສຽງ = ລົມກັນ].
+ * ຊ່ອງພິມຂອງຜູ້ຊ່ວຍ AI: [+ ແນບໄຟລ໌] ຂໍ້ຄວາມ [ໄມ = ສົ່ງສຽງ] [ຄື້ນສຽງ = ລົມກັນ]. ກຳລັງອັດ = AiRecorder ແທນທັງແຖວ.
  * ມີຂໍ້ຄວາມ ຫຼື ໄຟລ໌ = ປຸ່ມຂວາສຸດປ່ຽນເປັນ ສົ່ງ; ກຳລັງຕອບ = ຢຸດ. ວາງ (Ctrl+V) ຮູບ / ໄຟລ໌ ໄດ້.
  * ລະຫວ່າງລົມກັນດ້ວຍສຽງ (talk): ແນບໄຟລ໌ ແລະ ພິມໄດ້ຄືເກົ່າ, ຂ້າງນອກຊ່ອງມີ ປິດໄມ ແລະ ຈົບ
  */
@@ -25,19 +26,18 @@ type Props = {
   /** ຄຳຖາມມື້ນີ້ໝົດແລ້ວ */
   full: boolean;
   /** null = ເຄື່ອງນີ້ຟັງສຽງບໍ່ໄດ້ */
-  dictation: DictationState | null;
-  onDictate: () => void;
+  voice: { state: RecordingState; level: React.RefObject<number>; onRecord: () => void; onSend: () => void; onCancel: () => void } | null;
   onTalk: () => void;
   /** ກຳລັງລົມກັນດ້ວຍສຽງ */
   talk: { micOff: boolean; onMic: () => void; onEnd: () => void } | null;
 };
 
 const AiComposer = (props: Props) => {
-  const { inputRef, value, onChange, files, reading, onFiles, onRemoveFile, onSend, onStop, busy, full, dictation, onDictate, onTalk, talk } = props;
+  const { inputRef, value, onChange, files, reading, onFiles, onRemoveFile, onSend, onStop, busy, full, voice, onTalk, talk } = props;
   const t = useT();
   const picker = useRef<HTMLInputElement>(null);
   const ready = !!value.trim() || files.length > 0;
-  const listening = dictation === 'on';
+  const recording = !!voice && voice.state !== 'off';
 
   // ຊ່ອງພິມສູງຕາມຂໍ້ຄວາມ (ສູງສຸດ ~6 ແຖວ)
   useLayoutEffect(() => {
@@ -45,13 +45,11 @@ const AiComposer = (props: Props) => {
     if (!box) return;
     box.style.height = 'auto';
     box.style.height = `${Math.min(box.scrollHeight, 140)}px`;
-    // ກຳລັງເວົ້າ = ເຫັນຄຳສຸດທ້າຍ
-    if (listening) box.scrollTop = box.scrollHeight;
-  }, [value, inputRef, listening]);
+  }, [value, inputRef, recording]);
 
   const form = (
     <form
-      className={`ai-compose${listening ? ' is-listening' : ''}`}
+      className={`ai-compose${voice?.state === 'on' ? ' is-listening' : ''}`}
       onSubmit={(event) => {
         event.preventDefault();
         onSend();
@@ -63,7 +61,9 @@ const AiComposer = (props: Props) => {
           {reading && <span className="ai-file is-reading"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> {t('aiFileReading')}</span>}
         </div>
       )}
-      <div className="ai-compose-row">
+      {recording ? (
+        <AiRecorder level={voice.level} working={voice.state === 'working'} onSend={voice.onSend} onCancel={voice.onCancel} />
+      ) : <div className="ai-compose-row">
         <input
           ref={picker}
           type="file"
@@ -85,7 +85,7 @@ const AiComposer = (props: Props) => {
           rows={1}
           value={value}
           maxLength={4000}
-          placeholder={t(listening ? 'aiListening' : dictation === 'working' ? 'aiHearing' : 'aiPlaceholder')}
+          placeholder={t('aiPlaceholder')}
           onChange={(event) => onChange(event.target.value)}
           onPaste={(event) => {
             const pasted = Array.from(event.clipboardData.files);
@@ -100,17 +100,9 @@ const AiComposer = (props: Props) => {
             }
           }}
         />
-        {dictation && !talk && (
-          <button
-            type="button"
-            className={`is-plain is-mic${listening ? ' is-on' : ''}`}
-            onClick={onDictate}
-            disabled={dictation === 'working' || full}
-            title={t(listening ? 'aiDictateStop' : 'aiDictate')}
-            aria-label={t(listening ? 'aiDictateStop' : 'aiDictate')}
-            aria-pressed={listening}
-          >
-            <i className={`fa-solid ${dictation === 'working' ? 'fa-spinner fa-spin' : listening ? 'fa-stop' : 'fa-microphone'}`} aria-hidden="true" />
+        {voice && !talk && (
+          <button type="button" className="is-plain is-mic" onClick={voice.onRecord} disabled={busy || reading || full} title={t('aiNoteTip')} aria-label={t('aiNote')}>
+            <i className="fa-solid fa-microphone" aria-hidden="true" />
           </button>
         )}
         {talk ? (
@@ -123,16 +115,16 @@ const AiComposer = (props: Props) => {
           <button type="button" className="is-stop" onClick={onStop} title={t('aiStop')} aria-label={t('aiStop')}>
             <i className="fa-solid fa-stop" aria-hidden="true" />
           </button>
-        ) : ready || !dictation ? (
+        ) : ready || !voice ? (
           <button type="submit" disabled={!ready || reading || full} title={t('aiSend')} aria-label={t('aiSend')}>
             <i className="fa-solid fa-arrow-up" aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" className="is-talk" onClick={onTalk} disabled={full || dictation !== 'off'} title={t('aiTalkTip')} aria-label={t('aiTalk')}>
+          <button type="button" className="is-talk" onClick={onTalk} disabled={full} title={t('aiTalkTip')} aria-label={t('aiTalk')}>
             <span className="ai-wave" aria-hidden="true"><i /><i /><i /><i /></span>
           </button>
         )}
-      </div>
+      </div>}
     </form>
   );
   if (!talk) return form;
