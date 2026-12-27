@@ -12,8 +12,8 @@
   color: #fff;
   font-size: 20px;
   border: 0;
-  // ຮູບໄອຄອນເປັນສີ່ລ່ຽມມົນ (ມີຂອບ ແລະ ພື້ນຂອງມັນເອງ) — ປຸ່ມໂປ່ງໃສ, ເງົາຕາມຮູບ
-  border-radius: 24%;
+  // ຮູບເປັນຫົວຫຸ່ນ ພື້ນໂປ່ງໃສ (ໃຫຍ່ກວ່າປຸ່ມໜ້ອຍໜຶ່ງ) — ປຸ່ມໂປ່ງໃສ, ເງົາຕາມຮູບ
+  border-radius: 50%;
   background: transparent;
   cursor: grab;
   touch-action: none;
@@ -36,23 +36,23 @@
   // ກຳລັງຕອບ (ປິດກ່ອງໄວ້) — ແສງສີຂຽວກະພິບອ້ອມປຸ່ມ
   &.is-busy::after {
     position: absolute;
-    inset: -5px;
+    inset: -9px;
     content: '';
     border: 2px solid #5ee08a;
-    border-radius: 28%;
+    border-radius: 50%;
     animation: ai-pulse 1.2s ease-in-out infinite;
     pointer-events: none;
   }
 
   > i, > img, > span { pointer-events: none; }
-  > img { position: relative; filter: drop-shadow(0 8px 16px rgba(0, 28, 36, 0.5)); }
+  > img { position: relative; margin: -5px; filter: drop-shadow(0 8px 16px rgba(0, 28, 36, 0.5)); }
 
   // ແສງສີຂຽວຫາຍໃຈອ້ອມປຸ່ມ — ເຫັນແຕ່ໄກວ່າເປັນປຸ່ມພິເສດ
   &:not(.is-open)::before {
     position: absolute;
-    inset: -4px;
+    inset: 0;
     content: '';
-    border-radius: 30%;
+    border-radius: 50%;
     background: radial-gradient(circle, rgba(94, 224, 138, 0.7), rgba(30, 208, 239, 0.25) 60%, transparent 74%);
     box-shadow: 0 0 24px 8px rgba(94, 224, 138, 0.45), 0 0 40px 14px rgba(106, 140, 255, 0.22);
     animation: ai-glow 2.6s ease-in-out infinite;
@@ -62,28 +62,28 @@
   &:hover:not(.is-open)::before { animation-duration: 1.3s; box-shadow: 0 0 28px 10px rgba(94, 224, 138, 0.55); }
 }
 
-// ຂອບສີ (ຂຽວ → ຟ້າ → ມ່ວງ) ໝູນອ້ອມໄອຄອນ — ຮູບປິດກາງໄວ້ ເຫັນແຕ່ຂອບ 3px
+// ແສງສີ (ຂຽວ → ຟ້າ → ມ່ວງ) ໝູນຢູ່ຫຼັງຫົວ — ຂອບນຸ້ມ ເຫັນລອດອ້ອມຮູບ
 .ai-bubble-ring {
   position: absolute;
-  inset: -3px;
-  overflow: hidden;
-  border-radius: 27%;
+  inset: -5px;
 
   &::before {
     position: absolute;
-    inset: -50%;
+    inset: 0;
     content: '';
+    border-radius: 50%;
+    filter: blur(6px);
     background: conic-gradient(from 0deg, #5ee08a, #1ed0ef, #6a8cff, #c07cff, #ff9ad5, #5ee08a);
     animation: ai-spin 3.2s linear infinite;
   }
 }
 
-// ແສງວິ່ງຜ່ານໜ້າໄອຄອນ (ຕັດຕາມມຸມມົນຂອງຮູບ)
+// ແສງວິ່ງຜ່ານໜ້າ (ຕັດຕາມຮູບ — ບໍ່ອອກນອກຫົວ)
 .ai-bubble-shine {
   position: absolute;
-  inset: 3%;
+  inset: -5px;
   overflow: hidden;
-  border-radius: 22%;
+  mask: url('/assets/img/AI-adorable-icon.webp') center / contain no-repeat;
 
   &::after {
     position: absolute;
@@ -108,8 +108,8 @@
   filter: drop-shadow(0 0 3px rgba(94, 224, 138, 0.9));
   animation: ai-twinkle 2.4s ease-in-out infinite;
 
-  &.is-a { top: -7px; left: -6px; }
-  &.is-b { top: 2px; right: -8px; width: 8px; height: 8px; animation-delay: 1.2s; }
+  &.is-a { top: -8px; left: -4px; }
+  &.is-b { top: -2px; right: -8px; width: 8px; height: 8px; animation-delay: 1.2s; }
 }
 
 // ໄມກຳລັງຟັງ (ເອີ້ນດ້ວຍສຽງ) — ວົງຂຽວນ້ອຍມຸມຂວາລຸ່ມຂອງປຸ່ມ

@@ -612,9 +612,9 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
           <i className="fa-solid fa-xmark" aria-hidden="true" />
         ) : (
           <>
-            {/* ຂອບສີໝູນອ້ອມ + ແສງວິ່ງຜ່ານໄອຄອນ + ດາວກະພິບ — ໃຫ້ຮູ້ວ່າເປັນ AI */}
+            {/* ແສງສີໝູນຢູ່ຫຼັງຫົວ + ແສງວິ່ງຜ່ານໜ້າ + ດາວກະພິບ — ໃຫ້ຮູ້ວ່າເປັນ AI */}
             <span className="ai-bubble-ring" aria-hidden="true" />
-            <AiIcon size={SIZE} />
+            <AiIcon size={SIZE + 10} />
             <span className="ai-bubble-shine" aria-hidden="true" />
             <span className="ai-bubble-spark is-a" aria-hidden="true" />
             <span className="ai-bubble-spark is-b" aria-hidden="true" />
