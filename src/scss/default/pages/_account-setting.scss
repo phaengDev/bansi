@@ -3344,8 +3344,26 @@
   .rs-number-input { width: 170px; }
 
   tr.is-dirty td { background: #fffaf0; }
-  tr.is-dirty td:first-child { box-shadow: 3px 0 0 #f0b44c inset; }
   tr.is-off .acs-ob-account b { color: #8a9aa8; }
+}
+
+// ອັດຕາແລກປ່ຽນວັນເລີ່ມປີ (ຫົວກຸ່ມ) ແລະ ສະຖານະຂອງຍອດ (JV / ຍັງບໍ່ປ້ອນ / ຍົກມາຈາກປີກ່ອນ)
+.acs-ob-rate {
+  float: right;
+  color: #5b6f80;
+  font-size: 12px;
+  line-height: 1.7;
+
+  &.is-missing { color: #c2410c; font-weight: 700; }
+}
+
+.acs-ob-state {
+  display: block;
+  color: #8a9aa8;
+  font-size: 11.5px;
+  font-weight: 600;
+
+  &.is-posted { color: #15803d; }
 }
 
 .acs-group-row td {

@@ -143,7 +143,7 @@ const ActivityEntry = ({ a, onEdit, onDelete }: { a: QuoteActivity; onEdit?: () 
  */
 const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChanged: () => void; onOpenFile: (file: QuoteFile) => void }) => {
   const t = useT();
-  const { all, followers: choices } = useCrmPeople();
+  const { all, everyone, followers: choices } = useCrmPeople();
   const [writing, setWriting] = useState<'log' | 'note' | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [picking, setPicking] = useState<number[] | null>(null);
@@ -269,7 +269,7 @@ const QuoteChatter = ({ quote, onChanged, onOpenFile }: { quote: Quote; onChange
             void saveFollowers(picking);
             setPicking(null);
           }}
-          title={t('crmFollowers')} hint={t(all ? 'crmFollowersHint' : 'crmFollowersOwn')} max={MAX_FOLLOWERS} maxWarning="crmFollowersMax"
+          title={t('crmFollowers')} hint={t(all || everyone ? 'crmFollowersHint' : 'crmFollowersOwn')} max={MAX_FOLLOWERS} maxWarning="crmFollowersMax"
           tagOf={(p) => ('role' in p && p.role === 'head' ? <span className="crm-role-tag">{t('crmPeopleHead')}</span> : null)}
         />
       )}

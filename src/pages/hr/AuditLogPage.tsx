@@ -101,7 +101,7 @@ const FIELDS: Record<string, string> = {
   allowance: 'payAllowance', bonus: 'payBonus', overtime: 'payOvertime', other_deduction: 'payOtherDeduction', advance_deduction: 'payAdvanceDeduction',
   sso_employee: 'paySso', net: 'payNet', employees: 'auditFEmployees',
   type_user: 'auditFTypeUser', employee_id: 'auditFEmployeeLink', creates: 'auditFCreates', updates: 'auditFUpdates', deletes: 'auditFDeletes',
-  menu_access: 'auditFMenus', branch_scope: 'hrScope', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance', approve_overtime: 'hrApproveOvertime',
+  menu_access: 'auditFMenus', branch_scope: 'hrScope', approve_leave: 'auditFApproveLeave', approve_correction: 'auditFApproveCorrection', approve_advance: 'auditFApproveAdvance', approve_overtime: 'hrApproveOvertime', crm_director: 'hrCrmDirector',
   account_code: 'auditFCode', tax_code: 'auditFCode', parent_id: 'auditFParent', account_type: 'auditFAccountType', is_postable: 'auditFPostable',
   doc_no: 'cdNo', issue_date: 'cdIssueDate', expiry_date: 'cdExpiryDate', original_name: 'auditFFile',
   day_of_month: 'recurDay',
@@ -129,7 +129,7 @@ const MONEY = new Set(['balances', 'subtotal', 'tax', 'balance_income', 'balance
   'other_deduction', 'advance_deduction', 'sso_employee', 'net']);
 const YES_NO = new Set(['use_vat', 'use_fixed_assets', 'use_withholding', 'use_fx_revaluation', 'use_bank_reconciliation', 'is_postable', 'is_default']);
 /** ສິດຂອງຜູ້ໃຊ້: 1 = ອະນຸຍາດ, ອື່ນໆ = ບໍ່ອະນຸຍາດ */
-const ALLOW = new Set(['creates', 'updates', 'deletes', 'approve_leave', 'approve_correction', 'approve_advance']);
+const ALLOW = new Set(['creates', 'updates', 'deletes', 'approve_leave', 'approve_correction', 'approve_advance', 'crm_director']);
 
 /**
  * ປະຫວັດການແກ້ໄຂ — ໃຜ ແກ້ໄຂ / ຍົກເລີກ / ລຶບ ຫຍັງ ເມື່ອໃດ (ສະເພາະເລື່ອງສຳຄັນ: ເອກະສານເງິນ, ເງິນເດືອນ, ສິດຜູ້ໃຊ້, ຕັ້ງຄ່າ)

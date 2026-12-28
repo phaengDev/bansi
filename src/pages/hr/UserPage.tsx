@@ -26,6 +26,7 @@ import { useBranchChoices } from './branch/branchKit';
 
 const { StringType, NumberType } = Schema.Types;
 const MIN_PASSWORD = 6;
+const CRM_MENU_PATH = '/crm/quotations';
 /** TextFieldProps ຂອງ InputField ບໍ່ໄດ້ປະກາດ type — ສົ່ງຕໍ່ໃຫ້ Input ຄືກັບ MenuLockPage */
 
 /** ພະນັກງານໃນ SelectPicker — ຮູບ + ລະຫັດ + ຊື່ + ພະແນກ */
@@ -151,6 +152,12 @@ const UserForm = ({ data, me, menus: everyMenu, onClose, onSaved }: {
     // ວົງເງິນອະນຸມັດສິນເຊື່ອ (ກີບ) — ຫວ່າງ = ບໍ່ຈຳກັດ
     credit_approve_limit: data?.credit_approve_limit ?? null,
   });
+  /** ສະຖານະໃນ CRM — ຜູ້ອຳນວຍການຝ່າຍຂາຍ: ຕ້ອງຜູກພະນັກງານ, ຕິກເມນູ CRM ແລະ ເຫັນທຸກສາຂາ (ບໍລິສັດທີ່ບໍ່ມີ CRM = ບໍ່ມີສ່ວນນີ້) */
+  const [director, setDirector] = useState(Number(data?.crm_director) === 1);
+  const crmMenuId = menus?.find((menu) => menu.path === CRM_MENU_PATH)?.menuId;
+  const showCrm = !!crmMenuId && !inBranch && !limit;
+  const crmBlocked = !inputs.employee_id ? 'hrCrmNeedEmployee' : crmMenuId && !menuIds.includes(crmMenuId) ? 'hrCrmNeedMenu' : null;
+  const isDirector = showCrm && !crmBlocked && director;
   const creditOn = featureOn(useAccountSetting(), 'use_credit');
 
   // ພະນັກງານທີ່ລາອອກແລ້ວບໍ່ຢູ່ໃນ option — ສະແດງຄົນທີ່ຜູກໄວ້ເດີມນຳ
@@ -221,6 +228,8 @@ const UserForm = ({ data, me, menus: everyMenu, onClose, onSaved }: {
       ...Object.fromEntries(PERMISSIONS.map((p) => [p.key, perms[p.key] ? ALLOW : DENY])),
       // ບໍ່ຜູກພະນັກງານ = ອະນຸມັດໃນ app ບໍ່ໄດ້ (backend ລ້າງໃຫ້ຄືກັນ)
       ...Object.fromEntries(APP_APPROVALS.map((a) => [a.key, inputs.employee_id && approvals[a.key] ? 1 : 0])),
+      // ບໍ່ສະແດງສ່ວນ CRM ເພາະເມນູໂຫຼດບໍ່ໄດ້ = ບໍ່ສົ່ງ (ຄົງຄ່າເດີມ)
+      ...(showCrm || inBranch ? { crm_director: isDirector ? 1 : 0 } : {}),
       ...(branchesOn ? { branch_scope: inBranch ? scope.ids : null } : {}),
       // ຕິກຄົບ = null (ທຸກເມນູ ລວມເມນູທີ່ເພີ່ມພາຍຫຼັງ); ລາຍການເມນູໂຫຼດບໍ່ໄດ້ = ບໍ່ສົ່ງ (ຄົງຄ່າເດີມ).
       // ບັນຊີຂອງສາຂາ = ສົ່ງລາຍການສະເໝີ (ປ່ຽນເປັນທຸກສາຂາພາຍຫຼັງ ບໍ່ກາຍເປັນໄດ້ທຸກເມນູເອງ)
@@ -301,6 +310,22 @@ const UserForm = ({ data, me, menus: everyMenu, onClose, onSaved }: {
             </>
           )}
         </FormSection>
+        {showCrm && (
+          <FormSection title={t('hrCrmRole')}>
+            <ChoiceTiles<number>
+              className="is-wide hr-type-tiles"
+              label={t('hrCrmRoleAsk')}
+              value={isDirector ? 1 : 0}
+              onChange={(v) => setDirector(v === 1)}
+              disabled={!!crmBlocked}
+              options={[
+                { value: 0, label: t('hrCrmNormal'), icon: 'fa-user-group', hint: t(type === USER_TYPE.admin ? 'hrCrmAdminHint' : 'hrCrmNormalHint') },
+                { value: 1, label: t('hrCrmDirector'), icon: 'fa-user-tie', hint: t('hrCrmDirectorHint') },
+              ]}
+            />
+            {crmBlocked && <p className="is-wide hr-app-hint is-warn"><i className="fa-solid fa-lock" /> {t(crmBlocked)}</p>}
+          </FormSection>
+        )}
         {/* ຈັດການຜ່ານແອັບ: ຜູ້ໄດ້ສິດຮັບແຈ້ງເຕືອນຄຳຂໍໃໝ່ ແລະ ອະນຸມັດໃນແອັບ (ເມນູເຫັນສະເພາະຄົນທີ່ໄດ້ສິດ) */}
         <FormSection title={t('hrAppApprovals')}>
           <div className={`is-wide hr-perms hr-app-perms${inputs.employee_id ? '' : ' is-locked'}`} role="group" aria-label={t('hrAppApprovals')}>
@@ -498,6 +523,12 @@ const UserRow = ({ user, menus, branches, isSelf, toggling, onToggle, onEdit, on
           <p className="hr-user-app" title={t('hrCreditLimitHint')}>
             <i className="fa-solid fa-scale-balanced" />
             <span>{t('hrCreditLimit')}: <b>≤ ₭ {formatNumber(Number(user.credit_approve_limit))}</b></span>
+          </p>
+        )}
+        {Number(user.crm_director) === 1 && (
+          <p className="hr-user-app" title={t('hrCrmDirectorHint')}>
+            <i className="fa-solid fa-user-tie" />
+            <span>CRM: <b>{t('hrCrmDirector')}</b></span>
           </p>
         )}
         {!!approvals && (

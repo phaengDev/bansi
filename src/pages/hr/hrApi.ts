@@ -94,6 +94,8 @@ export type User = {
   approve_asset?: number;
   /** ຄຳຂໍ OT + ແລກກະ ຈາກ app (ຂັ້ນ HR) */
   approve_overtime?: number;
+  /** 1 = ຜູ້ອຳນວຍການຝ່າຍຂາຍ (CRM): ເຫັນ ແລະ ເລືອກໄດ້ທຸກຄົນໃນບໍລິສັດ — ກົດຢູ່ api crmPeople.ts */
+  crm_director?: number;
   /** ວົງເງິນອະນຸມັດສິນເຊື່ອ (ກີບ) — null = ບໍ່ຈຳກັດ */
   credit_approve_limit?: number | string | null;
   /** ເມນູທີ່ໃຊ້ໄດ້ — tbl_main_menu._uuid; null = ທຸກເມນູ */

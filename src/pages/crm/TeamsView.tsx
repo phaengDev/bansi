@@ -18,11 +18,12 @@ const MAX_MEMBERS = 100;
 const teamIdOf = (team: { _uuid: number }) => btoa(String(team._uuid));
 
 /**
- * ສ້າງ / ແກ້ທີມ: ຊື່ + ສີ, ຫົວໜ້າ (ຂ້ອຍ ຫຼື ລູກທີມ — ທີມໃໝ່ = ຂ້ອຍ), ສະມາຊິກ (ລູກທີມເທົ່ານັ້ນ), ລາຍລະອຽດ. ຄົນເດີມຂອງທີມຮັກສາໄວ້ໄດ້
+ * ສ້າງ / ແກ້ທີມ: ຊື່ + ສີ, ຫົວໜ້າ (ຂ້ອຍ ຫຼື ລູກທີມ — ທີມໃໝ່ = ຂ້ອຍ), ສະມາຊິກ (ລູກທີມເທົ່ານັ້ນ), ລາຍລະອຽດ. ຜູ້ອຳນວຍການຝ່າຍຂາຍ ເລືອກໄດ້ທຸກຄົນໃນບໍລິສັດ. ຄົນເດີມຂອງທີມຮັກສາໄວ້ໄດ້
  */
 const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
-  const { ready, all, self, owners, staff } = useCrmPeople();
+  const { ready, all, everyone, self, owners, staff } = useCrmPeople();
+  const membersHint = !ready || all ? 'crmTeamMembersHint' : everyone ? 'crmTeamMembersAnyone' : 'crmTeamMembersOwn';
   const [name, setName] = useState(team?.name ?? '');
   const [color, setColor] = useState(team?.color ?? TEAM_COLORS[0]);
   const [note, setNote] = useState(team?.note ?? '');
@@ -95,7 +96,7 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
               </button>
             )}
           </div>
-          <small className="crm-row-hint">{t(!ready || all ? 'crmTeamMembersHint' : staff.length ? 'crmTeamMembersOwn' : 'crmTeamNoStaff')}</small>
+          <small className="crm-row-hint">{t(ready && !staff.length ? 'crmTeamNoStaff' : membersHint)}</small>
         </div>
         <div className="crm-field">
           <label>{t('crmTeamNote')}</label>
@@ -104,7 +105,7 @@ const TeamDialog = ({ team, onClose, onSaved }: { team: CrmTeam | null; onClose:
       </Form>
       {picking && (
         <TaskAssigneePicker people={candidates} value={members} onChange={setMemberIds} onClose={() => setPicking(false)}
-          title={t('crmTeamMembers')} hint={t(all ? 'crmTeamMembersHint' : 'crmTeamMembersOwn')} max={MAX_MEMBERS} maxWarning="crmTeamMembersMax"
+          title={t('crmTeamMembers')} hint={t(membersHint)} max={MAX_MEMBERS} maxWarning="crmTeamMembersMax"
         />
       )}
     </SettingModal>
