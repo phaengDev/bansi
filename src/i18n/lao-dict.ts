@@ -2255,7 +2255,7 @@ export const laoDict = {
   hrAppVersion: { la: 'ເວີຊັນ', en: 'Version', cn: '版本' },
   hrAppCurrent: { la: 'ລຸ້ນປັດຈຸບັນ', en: 'Current', cn: '当前版本' },
   hrAppUpload: { la: 'ອັບໂຫຼດເວີຊັນໃໝ່', en: 'Upload new version', cn: '上传新版本' },
-  hrAppUploadHint: { la: 'ໄຟລ໌ app-release.apk ຂອງແອັບ OAC HR — ເລກ build ແລະ ເວີຊັນ ອ່ານຈາກໄຟລ໌ເອງ', en: 'The OAC HR app-release.apk — build number and version are read from the file', cn: 'OAC HR 的 app-release.apk — 版本号自动从文件读取' },
+  hrAppUploadHint: { la: 'ໄຟລ໌ app-release.apk ຂອງແອັບ HR Dots — ເລກ build ແລະ ເວີຊັນ ອ່ານຈາກໄຟລ໌ເອງ', en: 'The HR Dots app-release.apk — build number and version are read from the file', cn: 'HR Dots 的 app-release.apk — 版本号自动从文件读取' },
   hrAppUploadSubmit: { la: 'ອັບໂຫຼດ', en: 'Upload', cn: '上传' },
   hrAppPick: { la: 'ເລືອກໄຟລ໌ APK', en: 'Choose APK file', cn: '选择 APK 文件' },
   hrAppPickApk: { la: 'ກະລຸນາເລືອກໄຟລ໌ .apk', en: 'Please choose an .apk file', cn: '请选择 .apk 文件' },
