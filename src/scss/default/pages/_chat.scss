@@ -1,0 +1,598 @@
+// ---- ແຊັດ (pages/me/chat) — ຊ້າຍ: ຫ້ອງຂອງຂ້ອຍ, ຂວາ: ຂໍ້ຄວາມ. ໜ້າຕ່າງແຄບ (≤ 680px) = ເທື່ອລະຝັ່ງ ----
+
+// ໜ້າແຊັດເລື່ອນຢູ່ໃນລາຍການຂອງມັນເອງ — ໜ້າຕ່າງບໍ່ເລື່ອນ
+.app-page-content:has(> .chat-page) { padding: 0 !important; overflow: hidden; container: chat-page / inline-size; }
+
+.chat-page {
+  --chat-brand: #0b74b8;
+  --chat-brand-2: #17a5d8;
+  --chat-ink: #0a5b92;
+  --chat-soft: #e6f3fb;
+  --chat-line: #e1eaf1;
+  --chat-text: #14314d;
+  --chat-muted: #6f8191;
+  --rp-ink: var(--chat-ink);
+  --rp-line: var(--chat-line);
+  --rp-accent: var(--chat-brand);
+  --rp-soft: var(--chat-soft);
+  --rp-muted: var(--chat-muted);
+  --rp-text: var(--chat-text);
+
+  // ຂໍ້ຄວາມ ແລະ ຊ່ອງພິມ ຢຽດຮອດຂອບທັງສອງຝັ່ງ (ຜູ້ໃຊ້ສັ່ງ 28/12/2026) — ຊື່ກັບຮູບຄົນໃນຫົວຫ້ອງ
+  --chat-gutter: 16px;
+
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+  color: var(--chat-text);
+  background: #fff;
+
+  button { font: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+}
+
+// ---- ລາຍການຄົນ
+.chat-side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--chat-line);
+  background: #fbfdfe;
+}
+
+.chat-side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 0;
+
+  b { font-size: 14px; font-weight: 800; }
+}
+
+.chat-side-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+
+  .app-search { min-width: 0; flex: 1 1 140px; }
+  .acc-rp-btn { height: 38px; flex: none; border-radius: 10px; }
+}
+
+// ແຊັດໃໝ່ — ໄອຄອນຢ່າງດຽວ ບໍ່ມີຄຳ (ຄືກັບໃນ app)
+.chat-new {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  color: #fff;
+  font-size: 15px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--chat-brand-2), var(--chat-brand));
+  transition: filter 0.15s;
+
+  &:hover { filter: brightness(1.08); }
+  &:focus-visible { outline: 2px solid var(--chat-brand); outline-offset: 2px; }
+}
+
+.chat-rooms {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.chat-room {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  transition: background 0.15s;
+
+  &:hover, &:focus-visible { outline: none; background: #eef5fa; }
+  &.is-active { background: var(--chat-soft); }
+  &.is-unread .chat-room-text small { color: var(--chat-text); font-weight: 700; }
+}
+
+.chat-room-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.45;
+
+  b, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  b { font-size: 13.5px; font-weight: 700; }
+  small { color: var(--chat-muted); font-size: 12px; }
+  small em { color: var(--chat-brand); font-style: normal; }
+}
+
+.chat-room-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  color: var(--chat-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+
+  em {
+    min-width: 20px;
+    padding: 0 6px;
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    border-radius: 999px;
+    background: var(--chat-brand);
+  }
+}
+
+.chat-face {
+  position: relative;
+  flex: none;
+
+  .hr-avatar { width: 42px; height: 42px; background: linear-gradient(145deg, #42bde6, #0b74b8); }
+  &.is-group { display: grid; width: 42px; height: 42px; place-items: center; color: #fff; font-size: 15px; border-radius: 50%; background: linear-gradient(145deg, #5c7fa3, #2f4d6e); }
+  &.is-online::after {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    width: 11px;
+    height: 11px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #1fb573;
+    content: '';
+  }
+}
+
+.chat-none, .chat-wait { padding: 26px 18px; color: var(--chat-muted); font-size: 12.5px; line-height: 1.7; text-align: center; }
+.chat-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-block: 14px; }
+
+// ---- ຫ້ອງລົມ
+.chat-thread {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: #f3f7fa;
+
+  &.is-empty { align-items: center; justify-content: center; padding: 24px; overflow-y: auto; }
+}
+
+.chat-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--chat-line);
+  background: #fff;
+
+  .hr-avatar, .chat-face.is-group { width: 38px; height: 38px; }
+}
+
+.chat-head-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.4;
+
+  b, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  b { font-size: 14.5px; font-weight: 800; }
+  small { min-height: 17px; color: var(--chat-muted); font-size: 12px; }
+  em { color: var(--chat-brand); font-style: normal; }
+}
+
+.chat-back, .chat-icon-btn {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  color: var(--chat-ink);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+
+  &:hover { background: var(--chat-soft); }
+}
+.chat-back { display: none; }
+
+.chat-notice {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 16px;
+  color: #5b4a9e;
+  font-size: 12px;
+  line-height: 1.6;
+  background: #f3f0fd;
+  border-bottom: 1px solid #e4dcfa;
+}
+
+.chat-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 12px var(--chat-gutter) 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > .chat-item:first-of-type { margin-top: auto; } // ຂໍ້ຄວາມໜ້ອຍ = ຢູ່ລຸ່ມ ໃກ້ຊ່ອງພິມ
+}
+
+.chat-day {
+  margin: 14px 0 8px;
+  text-align: center;
+
+  span { display: inline-block; padding: 3px 12px; color: #5b6f80; font-size: 11.5px; font-weight: 700; border-radius: 999px; background: #e2ebf1; }
+  &.is-event { margin: 8px 0; span { max-width: 88%; font-weight: 500; line-height: 1.6; border-radius: 12px; background: #eaf0f4; } }
+}
+
+.chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 3px;
+
+  &.is-first { margin-top: 10px; }
+  &.is-mine { flex-direction: row-reverse; }
+  &:has(> .chat-failed) { flex-wrap: wrap; }
+}
+
+.chat-row-face {
+  width: 32px;
+  flex: none;
+  align-self: flex-start;
+
+  .hr-avatar { width: 32px; height: 32px; background: linear-gradient(145deg, #42bde6, #0b74b8); b { font-size: 13px; } }
+}
+
+.chat-bubble {
+  max-width: min(76%, 560px);
+  padding: 8px 12px 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 49, 77, 0.08);
+
+  p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  a { color: inherit; text-decoration: underline; }
+  .is-first > & { border-top-left-radius: 5px; }
+  .is-mine > & { color: #fff; background: linear-gradient(135deg, #1590c9, var(--chat-brand)); }
+  .is-mine.is-first > & { border-top-left-radius: 16px; border-top-right-radius: 5px; }
+  &.is-image { padding: 5px 5px 6px; p { padding: 6px 7px 0; } .chat-meta { padding-right: 7px; } }
+  &.is-deleted, .is-mine > &.is-deleted { color: var(--chat-muted); font-size: 12.5px; background: transparent; box-shadow: inset 0 0 0 1px #d3dfe8; }
+  &.is-failed { opacity: 0.72; }
+}
+
+// ຊື່ຜູ້ສົ່ງໃນກຸ່ມ — ຄົນດຽວກັນ ສີດຽວກັນສະເໝີ
+.chat-sender {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+
+  &.is-0 { color: #b4530a; }
+  &.is-1 { color: #6d3ed1; }
+  &.is-2 { color: #0369a1; }
+  &.is-3 { color: #b0195a; }
+  &.is-4 { color: #15713a; }
+  &.is-5 { color: #0f6e67; }
+}
+
+.chat-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 1px;
+  color: var(--chat-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+
+  .is-mine > :not(.is-deleted) > & { color: rgba(255, 255, 255, 0.82); }
+}
+
+.chat-tick {
+  font-size: 12px;
+  &.is-read { color: #1496d6; }
+  .is-mine .chat-meta &.is-read { color: #9ff0ff; }
+}
+
+.chat-quote {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-radius: 9px;
+  background: #eef4f8;
+
+  b { font-size: 11.5px; font-weight: 800; }
+  span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .is-mine & { background: rgba(255, 255, 255, 0.18); }
+}
+
+.chat-picture {
+  display: grid;
+  max-width: 100%;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  color: var(--chat-muted);
+  border: 0;
+  border-radius: 12px;
+  background: #dfe9f0;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.chat-file {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: 11px;
+  background: #eef4f8;
+
+  > i:first-child { font-size: 20px; }
+  > i:last-child { font-size: 12px; opacity: 0.7; }
+  span { display: flex; min-width: 0; flex-direction: column; line-height: 1.45; }
+  b { font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+  small { font-size: 11px; opacity: 0.8; }
+  .is-mine & { background: rgba(255, 255, 255, 0.18); }
+}
+
+.chat-voice {
+  display: flex;
+  min-width: 190px;
+  align-items: center;
+  gap: 10px;
+
+  button { display: grid; width: 32px; height: 32px; flex: none; place-items: center; color: #fff; border: 0; border-radius: 50%; background: var(--chat-brand); }
+  small { font-size: 11px; font-variant-numeric: tabular-nums; }
+  .is-mine & button { color: var(--chat-brand); background: #fff; }
+}
+
+.chat-voice-bar {
+  height: 4px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(20, 49, 77, 0.16);
+
+  i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+  .is-mine & { background: rgba(255, 255, 255, 0.35); }
+}
+
+// ປຸ່ມຂອງຂໍ້ຄວາມ — ຊີ້ເມົ້າໃສ່ ຫຼື Tab ໄປຮອດ; ຈໍສຳຜັດ = ເຫັນຈາງໆ ສະເໝີ
+.chat-actions {
+  display: flex;
+  flex: none;
+  align-self: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+
+  .chat-row:hover &, &:focus-within { opacity: 1; }
+  button {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    color: var(--chat-muted);
+    font-size: 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+
+    &:hover { color: var(--chat-ink); background: #dfeaf2; }
+    &.is-danger:hover { color: #c4343a; background: #fdecec; }
+  }
+}
+
+.chat-failed {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: #b3282e;
+  font-size: 11.5px;
+
+  button { padding: 2px 9px; color: #b3282e; font-weight: 700; border: 1px solid #f1c4c6; border-radius: 999px; background: #fff; }
+}
+
+.chat-to-end {
+  position: absolute;
+  right: 18px;
+  bottom: 78px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: var(--chat-ink);
+  border: 1px solid var(--chat-line);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(20, 49, 77, 0.16);
+}
+
+// ---- ຊ່ອງພິມ
+.chat-compose { flex: none; padding: 10px var(--chat-gutter) 12px; border-top: 1px solid var(--chat-line); background: #fff; }
+
+.chat-compose-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+
+  textarea {
+    min-width: 0;
+    max-height: 132px;
+    flex: 1;
+    padding: 9px 14px;
+    color: var(--chat-text);
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.55;
+    border: 1px solid #d3dfe8;
+    border-radius: 20px;
+    background: #f7fafc;
+    resize: none;
+
+    &:focus { border-color: var(--chat-brand-2); outline: none; background: #fff; box-shadow: 0 0 0 3px rgba(23, 165, 216, 0.14); }
+  }
+}
+
+.chat-attach, .chat-send {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  font-size: 15px;
+  border: 0;
+  border-radius: 50%;
+}
+.chat-attach { color: var(--chat-ink); background: transparent; &:hover { background: var(--chat-soft); } }
+.chat-send {
+  color: #fff;
+  background: linear-gradient(135deg, var(--chat-brand-2), var(--chat-brand));
+  &:disabled { color: #9fb1bf; background: #e8eff4; }
+}
+
+.chat-replying {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 6px 8px 6px 12px;
+  color: var(--chat-ink);
+  border-radius: 12px;
+  background: var(--chat-soft);
+
+  span { display: flex; min-width: 0; flex: 1; flex-direction: column; line-height: 1.45; }
+  b { font-size: 12px; }
+  small { overflow: hidden; color: var(--chat-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  button { display: grid; width: 28px; height: 28px; place-items: center; color: inherit; border: 0; border-radius: 8px; background: transparent; }
+}
+
+.chat-closed { flex: none; margin: 0; padding: 14px 18px; color: var(--chat-muted); font-size: 12.5px; text-align: center; border-top: 1px solid var(--chat-line); background: #fff; }
+
+// ---- ຍັງບໍ່ໄດ້ເລືອກຄົນ / ຍັງບໍ່ມີຂໍ້ຄວາມ
+.chat-hello {
+  display: flex;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  text-align: center;
+
+  .hr-avatar { width: 64px; height: 64px; background: linear-gradient(145deg, #42bde6, #0b74b8); }
+  > b { margin-top: 6px; font-size: 16px; font-weight: 800; }
+  p { margin: 0; color: var(--chat-muted); font-size: 13px; line-height: 1.7; }
+  ul { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 0; padding: 14px 18px; text-align: left; list-style: none; border: 1px solid var(--chat-line); border-radius: 14px; background: #fff; }
+  li { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; line-height: 1.65; i { width: 16px; flex: none; color: var(--chat-brand); text-align: center; } }
+}
+
+.chat-hello-icon {
+  display: grid;
+  width: 60px;
+  height: 60px;
+  place-items: center;
+  color: #fff;
+  font-size: 25px;
+  border-radius: 19px;
+  background: linear-gradient(145deg, var(--chat-brand-2), var(--chat-brand));
+}
+
+// ປຸ່ມແຊັດໃນໜ້າທີມງານ
+.my-page .my-person-chat {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  color: #0b74b8;
+  border: 0;
+  border-radius: 10px;
+  background: #e6f3fb;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { outline: none; color: #fff; background: #0b74b8; }
+}
+.my-page .my-person { grid-template-columns: auto minmax(0, 1fr) auto; }
+.my-page .my-person .my-person-chat { grid-row: 1 / span 2; grid-column: 3; }
+
+// ---- ໜ້າຕ່າງແຄບ / ໂທລະສັບ: ເທື່ອລະຝັ່ງ
+@container chat-page (max-width: 680px) {
+  .chat-page {
+    grid-template-columns: minmax(0, 1fr);
+
+    .chat-side { border-right: 0; }
+    .chat-thread { display: none; }
+    &.has-room .chat-side { display: none; }
+    &.has-room .chat-thread { display: flex; }
+    .chat-back { display: grid; }
+    --chat-gutter: 12px;
+    .chat-bubble { max-width: 84%; }
+  }
+}
+
+@media (hover: none) {
+  // ຈໍສຳຜັດ: ແຕະຂໍ້ຄວາມ = ປຸ່ມອອກມາຢູ່ກ້ອງມັນ
+  .chat-actions { display: none; opacity: 1; }
+  .chat-row.is-open { flex-wrap: wrap; .chat-actions { display: flex; width: 100%; } }
+  .chat-row.is-open:not(.is-mine) .chat-actions { padding-left: 40px; }
+  .chat-row.is-open.is-mine .chat-actions { justify-content: flex-end; }
+  .chat-actions button, .chat-back, .chat-icon-btn { width: 36px; height: 36px; }
+  .chat-compose-row textarea { font-size: 16px; } // iOS ບໍ່ຊູມຕອນພິມ
+}
+
+// ກຳລັງລົມຢູ່: ປ້າຍ "ຖາມຜູ້ຊ່ວຍ AI" ບໍ່ບັງຊ່ອງພິມ ແລະ ປຸ່ມສົ່ງ (ປຸ່ມ AI ຍັງຢູ່); ໂທລະສັບ = ປຸ່ມ AI ຫຼົບນຳ, ກັບໄປລາຍການ = ອອກມາຄືນ
+body:has(.chat-page.has-room) .ai-bubble-hint { display: none; }
+// ປຸ່ມ AI ຍັງລອຍຢູ່ມຸມຂວາລຸ່ມ (ບໍ່ໄດ້ປິດລົງແຖບລຸ່ມ) ແລະ ແຊັດເຕັມຈໍ = ປຸ່ມສົ່ງຫຼົບອອກຈາກໃຕ້ມັນ
+@media (min-width: 681px) {
+  body:has(.ai-bubble.is-corner) .app-window.is-maximized .chat-compose { padding-right: 104px; }
+}
+@media (max-width: 680px) {
+  body:has(.chat-page.has-room) .ai-bubble:not(.is-open) { display: none; }
+}

@@ -616,7 +616,7 @@ const AiAssistant: React.FC<Props> = ({ traySlot }) => {
       )}
       {!docked && <button
         type="button"
-        className={`ai-bubble${showClose ? ' is-open' : ''}${busy ? ' is-busy' : ''}`}
+        className={`ai-bubble${showClose ? ' is-open' : ''}${pos.r < 40 && pos.b < 120 ? ' is-corner' : ''}${busy ? ' is-busy' : ''}`}
         // ກ່ອງຢູ່ເທິງສຸດ = ປຸ່ມຢູ່ຊັ້ນດຽວກັບກ່ອງ (ກ່ອງທັບປຸ່ມ); ມີໜ້າຕ່າງທັບກ່ອງ = ປຸ່ມຢູ່ເທິງໜ້າຕ່າງ ໃຫ້ກົດດຶງກ່ອງຄືນໄດ້
         style={{ right: pos.r, bottom: pos.b, width: SIZE, height: SIZE, zIndex: showClose ? panelZ : undefined }}
         title={t('aiOpen')}

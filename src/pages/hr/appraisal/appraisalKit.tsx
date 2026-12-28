@@ -258,6 +258,19 @@ export const MetricsPanel = ({ metrics }: { metrics: Metrics | null }) => {
         <p className="apr-none"><i className="fa-solid fa-hourglass-start" /> {t('aprMeetingsSoon')}</p>
       </Section>
 
+      {metrics.chat !== undefined && (
+        <Section icon="fa-comments" title={t('aprChat')}>
+          {!metrics.chat ? <p className="apr-none">{t('aprNoChat')}</p> : (
+            <div className="apr-stats">
+              <Stat label={t('aprChatSent')} value={metrics.chat.sent} tone="muted" />
+              <Stat label={t('aprChatReceived')} value={metrics.chat.received} tone="muted" />
+              <Stat label={t('aprChatDays')} value={metrics.chat.active_days} unit={t('payDays')} tone="muted" />
+              <Stat label={t('aprChatReply')} value={metrics.chat.reply_minutes ?? '—'} unit={metrics.chat.reply_minutes === null ? undefined : t('aprMinutes')} tone="muted" />
+            </div>
+          )}
+        </Section>
+      )}
+
       {metrics.previous && (
         <p className="apr-previous">
           <i className="fa-solid fa-clock-rotate-left" /> {t('aprPrevious')}: <b>{metrics.previous.round}</b>
@@ -310,6 +323,7 @@ export const AiPanel = ({ ai, at, analyzing, canAnalyze, aiOn, onAnalyze }: {
             {list(ai.weaknesses, 'is-warn', 'fa-triangle-exclamation', t('aprWeaknesses'))}
             {list(ai.advice, 'is-info', 'fa-lightbulb', t('aprAdvice'))}
           </div>
+          {ai.chat_notes && <p className="apr-ai-note"><i className="fa-solid fa-comments" /> {t('aprAiChat')}: {ai.chat_notes}</p>}
           {ai.data_notes && <p className="apr-ai-note"><i className="fa-solid fa-database" /> {ai.data_notes}</p>}
         </>
       )}

@@ -119,6 +119,7 @@ export type ShortcutId =
   | 'myMoney'
   | 'myTasks'
   | 'myTeam'
+  | 'myChat'
   | 'myInbox'
   | 'settings'
   | 'platform';
@@ -162,6 +163,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   myMoney: 'accountAppMyMoney',
   myTasks: 'accountAppMyTasks',
   myTeam: 'accountAppMyTeam',
+  myChat: 'accountAppMyChat',
   myInbox: 'accountAppMyInbox',
   settings: 'accountAppSettings',
   platform: 'accountAppPlatform',
@@ -201,6 +203,7 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   myMoney: 'accountAppMyMoneyDesc',
   myTasks: 'accountAppMyTasksDesc',
   myTeam: 'accountAppMyTeamDesc',
+  myChat: 'accountAppMyChatDesc',
   myInbox: 'accountAppMyInboxDesc',
   settings: 'accountAppSettingsDesc',
   platform: 'accountAppPlatformDesc',
@@ -255,6 +258,7 @@ export const shortcuts: ReadonlyArray<{
   { id: 'myMoney', icon: 'fa-piggy-bank', tone: 'cyan', path: '/me/money', popup: true },
   { id: 'myTasks', icon: 'fa-list-check', tone: 'sky', path: '/me/tasks', popup: true },
   { id: 'myTeam', icon: 'fa-people-group', tone: 'violet', path: '/me/team', popup: true },
+  { id: 'myChat', icon: 'fa-comments', tone: 'sky', path: '/me/chat', popup: true },
   { id: 'myInbox', icon: 'fa-bell', tone: 'coral', path: '/me/inbox', popup: true },
   { id: 'settings', icon: 'fa-gears', tone: 'slate', path: '/account/setting', popup: true },
   // ຈັດການບໍລິສັດ / ແພັກເກດ — ບໍ່ຢູ່ໃນ tbl_main_menu: ຂຶ້ນສະເພາະເຈົ້າຂອງລະບົບ (GET /platform/me, useAccountMenus)

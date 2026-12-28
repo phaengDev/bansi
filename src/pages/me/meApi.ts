@@ -79,8 +79,8 @@ export type MyAdvanceData = {
 };
 
 /** ເປີດໜ້າໃນພື້ນທີ່ຂອງຂ້ອຍ ພ້ອມສິ່ງທີ່ຈະເຮັດ — ເຊັ່ນ ເປີດຟອມຂໍໃໝ່ (ຈາກປຸ່ມລັດໃນ "ມື້ນີ້") ຫຼື ແຈ້ງລືມສະແກນຂອງມື້ໜຶ່ງ */
-/** ສິ່ງທີ່ໜ້າປາຍທາງເຮັດເມື່ອເປີດ: new = ເປີດຟອມຂໍໃໝ່, open = ເປີດລາຍການ id (ເຊັ່ນ ວຽກຈາກແຈ້ງເຕືອນ), tab = ໄປແຖບນັ້ນ */
-export type MyIntent = { action: 'new'; date?: string } | { action: 'open'; id: number } | { action: 'tab'; tab: string };
+/** ສິ່ງທີ່ໜ້າປາຍທາງເຮັດເມື່ອເປີດ: new = ເປີດຟອມຂໍໃໝ່, open = ເປີດລາຍການ id (ເຊັ່ນ ວຽກຈາກແຈ້ງເຕືອນ), tab = ໄປແຖບນັ້ນ, person = ແຊັດກັບພະນັກງານ id */
+export type MyIntent = { action: 'new'; date?: string } | { action: 'open'; id: number } | { action: 'tab'; tab: string } | { action: 'person'; id: number };
 export type MyOpen = (key: string, intent?: MyIntent) => void;
 
 /** ໄອດີໃນ URL ຂອງ backend (decodeId = atob) */

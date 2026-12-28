@@ -20,6 +20,7 @@ import MyTeam from './MyTeam';
 import MyAppraisals from './MyAppraisals';
 import MyMeetings from './MyMeetings';
 import MyNotifications from './MyNotifications';
+import MyChat from './chat/MyChat';
 import MyMoney from './MyMoney';
 import MyMoneyEntries from './MyMoneyEntries';
 import MyMoneyReport from './MyMoneyReport';
@@ -101,6 +102,7 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     appraisals: () => <MyAppraisals />,
     meetings: () => <MyMeetings intent={intentOf('meetings')} onIntentDone={done} />,
     notifications: () => <MyNotifications onOpen={open} />,
+    chats: () => <MyChat intent={intentOf('chats')} onIntentDone={done} />,
     money: () => <MyMoney onOpen={open} />,
     moneyEntries: () => <MyMoneyEntries intent={intentOf('moneyEntries')} onIntentDone={done} />,
     moneyAccounts: () => <MyMoneyAccounts onOpen={open} />,
@@ -109,8 +111,9 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
 
   // ໜ້າຕ່າງທີ່ມີໜ້າດຽວ (ແຈ້ງເຕືອນ) — ບໍ່ຕ້ອງມີແຖບຊ້າຍ
   const rail = railNav.length > 1 ? railNav : undefined;
+  // ແຊັດ: ຫ້ອງລົມມີຫົວຂອງມັນເອງ — ບໍ່ສະແດງຊື່ໜ້າຊ້ຳກັບຊື່ໜ້າຕ່າງ
   return (
-    <AppPage title={active?.label ?? t(shortcutNameKeys[id])} subtitle={t(shortcutNameKeys[id])} railNav={rail} railActiveKey={activeKey} onRailSelect={(key) => open(key)}>
+    <AppPage showHeader={activeKey !== 'chats'} title={active?.label ?? t(shortcutNameKeys[id])} subtitle={t(shortcutNameKeys[id])} railNav={rail} railActiveKey={activeKey} onRailSelect={(key) => open(key)}>
       {pages[activeKey]?.()}
     </AppPage>
   );

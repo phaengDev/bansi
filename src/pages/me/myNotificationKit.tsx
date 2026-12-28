@@ -29,6 +29,7 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
   arap: { icon: 'fa-file-invoice-dollar', tone: 'is-gold' },
   appraisal: { icon: 'fa-ranking-star', tone: 'is-gold' },
   meeting: { icon: 'fa-people-arrows', tone: 'is-emerald' },
+  chat: { icon: 'fa-comments', tone: 'is-sky' },
 };
 const metaOf = (type: string) => TYPE_META[type] ?? { icon: 'fa-bell', tone: 'is-slate' };
 
@@ -71,6 +72,8 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'appraisal-team': return { key: 'appraisals' };
     // ເຊີນ / ປ່ຽນ / ຍົກເລີກ / ເຕືອນ / ບົດບັນທຶກ (meeting:<id>[:…]) → ເປີດນັດນັ້ນ
     case 'meeting': return { key: 'meetings', intent: Number(a) > 0 ? { action: 'open', id: Number(a) } : undefined };
+    // ແຊັດ (chat:<ຫ້ອງ>)
+    case 'chat': return { key: 'chats', intent: Number(a) > 0 ? { action: 'open', id: Number(a) } : undefined };
     default: break;
   }
   return n.type === 'attendance' ? { key: 'attendance' } : null;

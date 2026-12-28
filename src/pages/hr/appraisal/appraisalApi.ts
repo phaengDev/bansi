@@ -201,6 +201,8 @@ export type Metrics = {
     list: { title: string; end_date: string; done: boolean; progress: number }[];
   };
   meetings: null;
+  /** ແຊັດກັບຜູ້ປະເມີນໃນຊ່ວງ (ຈຳນວນເທົ່ານັ້ນ — ຂໍ້ຄວາມບໍ່ສົ່ງມາ); ບໍ່ມີຟີວ = ຂໍ້ມູນທີ່ຢືນຢັນກ່ອນມີລະບົບແຊັດ */
+  chat?: { sent: number; received: number; active_days: number; reply_minutes: number | null } | null;
   previous: { round: string; total: number | null; grade: string | null } | null;
   computed_at: string;
 };
@@ -211,6 +213,8 @@ export type AiAnalysis = {
   weaknesses: string[];
   advice: string[];
   criteria: { criterion_id: number; score: number; reason: string }[];
+  /** ສິ່ງທີ່ AI ເຫັນຈາກແຊັດກັບຜູ້ປະເມີນ (ບົດວິເຄາະເກົ່າບໍ່ມີ) */
+  chat_notes?: string;
   data_notes: string;
   model: string;
 };

@@ -8,6 +8,7 @@ import { buildOrgTree, personName, reportLineOf, useOrgData, type OrgNode } from
 import { DepartmentFilter, SearchBox } from '../account/setting/settingKit';
 import { usePeopleBranches } from '../hr/branch/branchKit';
 import type { Colleague, ColleagueData } from './meApi';
+import { openMyPage } from './meNav';
 
 const nameOf = (c: Pick<Colleague, 'first_name' | 'last_name'>) => [c.first_name, c.last_name].filter(Boolean).join(' ');
 
@@ -44,6 +45,16 @@ const Phone = ({ phone }: { phone: string | null }) => {
   );
 };
 
+/** ເປີດແຊັດກັບຄົນນີ້ (ໜ້າຕ່າງ ແຊັດ) */
+const ChatButton = ({ id }: { id: number }) => {
+  const t = useT();
+  return (
+    <button type="button" className="my-person-chat" title={t('accountAppMyChat')} aria-label={t('accountAppMyChat')} onClick={() => openMyPage('chats', { action: 'person', id })}>
+      <i className="fa-solid fa-comments" />
+    </button>
+  );
+};
+
 /** ຄົນໃນສາຍງານ (ຫົວໜ້າ / ລູກທີມ) — ຮູບ, ຊື່, ຕຳແໜ່ງ + ເບີໂທ ແລະ ປ້າຍມື້ນີ້ຈາກລາຍຊື່ເພື່ອນຮ່ວມງານ */
 const LinePerson = ({ node, info, branch }: { node: OrgNode; info?: Colleague; /** ຊື່ສາຂາ (ມີຫຼາຍແຫ່ງ) */ branch: string | null }) => (
   <li className="my-line-person">
@@ -54,6 +65,7 @@ const LinePerson = ({ node, info, branch }: { node: OrgNode; info?: Colleague; /
       <DayTags person={info} />
     </span>
     {info && <Phone phone={info.phone} />}
+    {info && <ChatButton id={info._uuid} />}
   </li>
 );
 
@@ -169,6 +181,7 @@ const MyTeam = () => {
                       <DayTags person={c} />
                     </span>
                     <Phone phone={c.phone} />
+                    {!c.is_me && <ChatButton id={c._uuid} />}
                   </article>
                 ))}
               </div>

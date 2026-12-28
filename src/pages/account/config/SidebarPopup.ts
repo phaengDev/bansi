@@ -388,6 +388,14 @@ export const MY_TEAM_MENU: SidebarPopupGroup[] = [
   },
 ];
 
+/** ແຊັດ — ອັນດຽວກັບໃນ app ພະນັກງານ; ໜ້າດຽວ */
+export const MY_CHAT_MENU: SidebarPopupGroup[] = [
+  {
+    group: 'accountAppMyChat',
+    items: [{ key: 'chats', icon: 'fa-solid fa-comments', label: 'accountAppMyChat' }],
+  },
+];
+
 /** ແຈ້ງເຕືອນຂອງຂ້ອຍ — ໜ້າດຽວ (ບໍ່ມີແຖບຊ້າຍ) */
 export const MY_INBOX_MENU: SidebarPopupGroup[] = [
   {

@@ -3,12 +3,15 @@ import { CONFIG, getApi } from '../../utils/configApi';
 import type { ApprovalKind, MyApprovals, MyNotification, MyNotificationData } from './meApi';
 import { refreshAccountingPending } from '../account/accountingPending';
 import { goToLogin } from '../../utils/session';
+import { translateText } from '../../context/LanguageContext';
+import { nameOf } from './chat/chatApi';
+import { chatPreview, receiveChat, refreshChats, roomOf } from './chat/chatStore';
 
 /**
  * ກ່ອງຂອງຂ້ອຍ — ຄຳຂໍທີ່ລໍຂ້ອຍອະນຸມັດ (GET /approve/me) ແລະ ແຈ້ງເຕືອນ (GET /notification/me).
  * ໂຫຼດບ່ອນດຽວແລ້ວໃຊ້ຮ່ວມກັນ: ຕົວເລກໃນໄອຄອນ desktop, ແຖບຊ້າຍຂອງໜ້າຕ່າງ ແລະ ໜ້າແຈ້ງເຕືອນ.
  * ໂຫຼດທຸກນາທີ ແລະ ຕອນກັບມາເບິ່ງແທັບ ຂະນະທີ່ມີບ່ອນໃຊ້ຢູ່; ອະນຸມັດ / ອ່ານແລ້ວ → refreshMyInbox().
- * ແຈ້ງເຕືອນໃໝ່ມາທັນທີຜ່ານ /notification/me/stream — arrived = ອັນລ່າສຸດທີ່ຫາກໍ່ມາ (ປຸ່ມ "ຂອງຂ້ອຍ" ສະແດງຟອງ)
+ * ແຊັດ (chat/chatStore) ໃຊ້ສາຍ ແລະ ຮອບໂຫຼດດຽວກັນ. ແຈ້ງເຕືອນໃໝ່ມາທັນທີຜ່ານ /notification/me/stream — arrived = ອັນລ່າສຸດທີ່ຫາກໍ່ມາ (ປຸ່ມ "ຂອງຂ້ອຍ" ສະແດງຟອງ)
  */
 export type MyInbox = {
   approvals: MyApprovals | null;
@@ -42,6 +45,7 @@ let running: Promise<void> | null = null;
 /** ໂຫຼດໃໝ່ (ກຳລັງໂຫຼດຢູ່ = ລໍອັນເກົ່າ) — ອັນໃດລົ້ມ (ເນັດຂາດ / ບໍ່ໄດ້ຜູກ) ຄົງຄ່າເກົ່າໄວ້ */
 export const refreshMyInbox = () => {
   running ??= (async () => {
+    refreshChats();
     const [approvals, notifications, meetings] = await Promise.allSettled([
       getApi('/approve/me'), getApi('/notification/me'), meetingsOff ? Promise.resolve(null) : getApi('/meeting/me/pending'),
     ]);
@@ -84,6 +88,15 @@ const receive = (raw: MyNotification) => {
   if (n.type === 'accounting') refreshAccountingPending();
 };
 
+/** ແຊັດທີ່ຫາກໍ່ມາ (ຫ້ອງບໍ່ໄດ້ເປີດຢູ່) → ຟອງຄືກັບແຈ້ງເຕືອນ, ກົດ = ເປີດຫ້ອງນັ້ນ; ບໍ່ຢູ່ໃນລາຍການແຈ້ງເຕືອນ */
+const receiveChatEvent = (raw: Parameters<typeof receiveChat>[0]) => {
+  const m = receiveChat(raw);
+  if (!m) return;
+  const group = roomOf(m.chat_id)?.name;
+  state = { ...state, arrived: { _uuid: -m._uuid, type: 'chat', title: [group, nameOf(m.sender)].filter(Boolean).join(' · '), body: chatPreview(m, translateText), ref: `chat:${m.chat_id}`, is_new: false, createdAt: m.createdAt } };
+  emit();
+};
+
 /** ລືມອັນທີ່ຫາກໍ່ມາ (ຟອງປິດແລ້ວ) */
 export const dismissArrived = () => {
   if (!state.arrived) return;
@@ -98,6 +111,7 @@ export const dismissArrived = () => {
 let stream: AbortController | null = null;
 let retry: number | undefined;
 let backoff = 10_000;
+let reconnecting = false;
 const connect = async () => {
   const token = localStorage.getItem('token');
   if (!token || typeof ReadableStream === 'undefined') return;
@@ -111,6 +125,9 @@ const connect = async () => {
     if (res.status === 401) return goToLogin();
     if (res.status >= 400 && res.status < 500) return;
     if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+    // ຕໍ່ຄືນຫຼັງຫຼຸດສາຍ — ຂໍ້ຄວາມທີ່ມາລະຫວ່າງນັ້ນ
+    if (reconnecting) refreshChats();
+    reconnecting = false;
     backoff = 10_000;
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
@@ -124,9 +141,10 @@ const connect = async () => {
         buffer = buffer.slice(cut + 2);
         const event = /^event: ?(.*)$/m.exec(block)?.[1];
         const data = block.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
-        if (event === 'notification' && data) {
+        if (data && (event === 'notification' || event === 'chat')) {
           try {
-            receive(JSON.parse(data) as MyNotification);
+            if (event === 'chat') receiveChatEvent(JSON.parse(data));
+            else receive(JSON.parse(data) as MyNotification);
           } catch {
             /* ແຖວເສຍ — ຂ້າມ */
           }
@@ -139,6 +157,7 @@ const connect = async () => {
   }
   if (stream !== controller) return;
   stream = null;
+  reconnecting = true;
   retry = window.setTimeout(connect, backoff);
   backoff = Math.min(backoff * 2, 60_000);
 };

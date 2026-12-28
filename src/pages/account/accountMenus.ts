@@ -160,6 +160,8 @@ export const useIsUserAdmin = () => useSyncExternalStore(subscribe, () => !!menu
 
 /** ພະນັກງານທີ່ບັນຊີນີ້ຜູກໄວ້ — null = ບໍ່ໄດ້ຜູກ, undefined = ກຳລັງກວດ (ໜ້າພື້ນທີ່ຂອງຂ້ອຍໃຊ້ຫົວ/ຮູບ) */
 export const useMyEmployee = () => useSyncExternalStore(subscribe, () => selfState);
+/** ລະຫັດພະນັກງານຂອງບັນຊີນີ້ (ນອກ component) — 0 = ບໍ່ໄດ້ຜູກ / ຍັງບໍ່ຮູ້ */
+export const myEmployeeId = () => Number(selfState?._uuid) || 0;
 
 /** ເມນູທີ່ທຸກບັນຊີໄດ້ສະເໝີ ບໍ່ຢູ່ໃນການຕິກສິດ — ກົງກັບ ALWAYS_ON_PATHS ຂອງ backend (menuController) */
 export const ALWAYS_ON_PATHS = ['/calendar'];

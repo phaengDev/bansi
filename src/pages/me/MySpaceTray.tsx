@@ -7,6 +7,7 @@ import { fullName } from '../hr/hrApi';
 import { HrAvatar } from '../hr/hrKit';
 import { dismissArrived, markReadLocally, pendingApprovals, pendingMeetings, refreshMyInbox, unreadNotifications, useMyInbox } from './meInbox';
 import { openMyPage } from './meNav';
+import { unreadChats, useChats } from './chat/chatStore';
 import { NotificationItem, newestFirst, openNotification } from './myNotificationKit';
 
 /** ແຈ້ງເຕືອນລ່າສຸດທີ່ສະແດງໃນກ່ອງ (ທີ່ເຫຼືອ = ເບິ່ງທັງໝົດ) */
@@ -68,7 +69,7 @@ const TrayFeed = ({ latest, unread, loaded, onReadAll, onOpen, onSeeAll }: {
 };
 
 /**
- * "ຂອງຂ້ອຍ" ໃນ taskbar (ແທນກອບເທິງ desktop) — ປຸ່ມມີຕົວເລກສີແດງ = ລໍຂ້ອຍອະນຸມັດ + ແຈ້ງເຕືອນທີ່ຍັງບໍ່ອ່ານ,
+ * "ຂອງຂ້ອຍ" ໃນ taskbar (ແທນກອບເທິງ desktop) — ປຸ່ມມີຕົວເລກສີແດງ = ລໍຂ້ອຍອະນຸມັດ + ແຈ້ງເຕືອນ ແລະ ແຊັດທີ່ຍັງບໍ່ອ່ານ,
  * ສັ່ນເມື່ອມີແຈ້ງເຕືອນໃໝ່ເຂົ້າມາ ແລະ ຟອງບອກຫົວຂໍ້ຂຶ້ນເທິງປຸ່ມ (ມາທັນທີຜ່ານ stream). ກົດ = ກ່ອງຂຶ້ນ: ຫົວ (ຮູບ + ຊື່), ໜ້າຕ່າງຂອງຂ້ອຍ (ພ້ອມຕົວເລກ), ລໍອະນຸມັດ,
  * ແຈ້ງເຕືອນລ່າສຸດ (ກົດ = ອ່ານແລ້ວ + ເປີດໜ້າທີ່ກ່ຽວຂ້ອງ). ຂໍ້ມູນມາຈາກ meInbox ອັນດຽວກັບໜ້າຕ່າງ (ບໍ່ໂຫຼດຊ້ຳ)
  */
@@ -87,19 +88,21 @@ const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
   const [ringing, setRinging] = useState(false);
   const approvals = pendingApprovals(inbox);
   const unread = unreadNotifications(inbox);
-  const total = approvals + unread;
+  const chats = unreadChats(useChats().rooms);
+  const total = approvals + unread + chats;
 
-  // ແຈ້ງເຕືອນໃໝ່ເຂົ້າມາ (ຕົວເລກເພີ່ມຂຶ້ນຫຼັງໂຫຼດຄັ້ງທຳອິດ) → ສັ່ນກະດິ່ງ
+  // ແຈ້ງເຕືອນ / ແຊັດໃໝ່ເຂົ້າມາ (ຕົວເລກເພີ່ມຂຶ້ນຫຼັງໂຫຼດຄັ້ງທຳອິດ) → ສັ່ນກະດິ່ງ
   const seen = useRef<number | null>(null);
+  const fresh = unread + chats;
   useEffect(() => {
     if (!inbox.loaded) return undefined;
     const before = seen.current;
-    seen.current = unread;
-    if (before === null || unread <= before) return undefined;
+    seen.current = fresh;
+    if (before === null || fresh <= before) return undefined;
     setRinging(true);
     const timer = window.setTimeout(() => setRinging(false), RING_MS);
     return () => window.clearTimeout(timer);
-  }, [inbox.loaded, unread]);
+  }, [inbox.loaded, fresh]);
 
   // ຟອງແຈ້ງເຕືອນທີ່ຫາກໍ່ມາ — ປິດເອງຫຼັງ BUBBLE_MS (ເປີດກ່ອງຢູ່ = ບໍ່ສະແດງ, ເຫັນໃນລາຍການແລ້ວ)
   const arrived = inbox.arrived;
@@ -130,7 +133,7 @@ const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
 
   if (!me || !menus.length) return null;
 
-  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myTasks' ? pendingMeetings(inbox) : id === 'myInbox' ? unread : 0);
+  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myTasks' ? pendingMeetings(inbox) : id === 'myChat' ? chats : id === 'myInbox' ? unread : 0);
   const go = (fn: () => void) => {
     setOpen(false);
     fn();
