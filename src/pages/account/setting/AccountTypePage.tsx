@@ -9,12 +9,12 @@ import { useAccountClasses, useCurrency } from '../../../utils/selectOption';
 import { useT } from '../../../context/LanguageContext';
 import type { AccountClass } from './AccountClassForm';
 import AccountTypeForm, { type AccountType } from './AccountTypeForm';
-import TreasuryCategoryForm, { type TreasuryCategory } from './TreasuryCategoryForm';
+import TreasuryCategoryForm, { type ReservedCode, type TreasuryCategory } from './TreasuryCategoryForm';
 import { toneOf } from './accountTone';
 import { SearchBox } from './settingKit';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
-type Data = { categories: TreasuryCategory[]; currencies: AccountType[]; accounts: Record<number, number> };
+type Data = { categories: TreasuryCategory[]; currencies: AccountType[]; accounts: Record<number, number>; reserved: ReservedCode[] };
 /** ຟອມທີ່ເປີດຢູ່: ປະເພດ (data null = ເພີ່ມ) ຫຼື ສະກຸນເງິນຂອງປະເພດ */
 type Editing =
   | { kind: 'category'; data: TreasuryCategory | null }
@@ -31,7 +31,7 @@ const AccountTypePage = () => {
   const t = useT();
   const currencyOptions = useCurrency();
   const classes = useAccountClasses();
-  const [data, setData] = useState<Data>({ categories: [], currencies: [], accounts: {} });
+  const [data, setData] = useState<Data>({ categories: [], currencies: [], accounts: {}, reserved: [] });
   const [isLoading, setIsLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [typeId, setTypeId] = useState<number | null>(null);
@@ -44,7 +44,10 @@ const AccountTypePage = () => {
     try {
       setIsLoading(true);
       const res = await getApi('/treasury-category/fetch');
-      setData({ categories: res.data?.categories ?? [], currencies: res.data?.currencies ?? [], accounts: res.data?.accounts ?? {} });
+      setData({
+        categories: res.data?.categories ?? [], currencies: res.data?.currencies ?? [],
+        accounts: res.data?.accounts ?? {}, reserved: res.data?.reserved ?? [],
+      });
     } catch (error) {
       Notific.error(getErrorMessage(error));
     } finally {
@@ -331,6 +334,7 @@ const AccountTypePage = () => {
           data={editing.data}
           classes={classes}
           usedCodes={categories.map((c) => String(c.category_code))}
+          reserved={data.reserved}
           onClose={() => setEditing(null)}
           onSaved={fetchData}
           onDelete={editing.data ? () => removeCategory(editing.data!) : undefined}

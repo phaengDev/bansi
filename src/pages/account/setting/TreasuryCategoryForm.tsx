@@ -24,22 +24,34 @@ export type TreasuryCategory = {
   types?: AccountClass;
 };
 
+/** ລະຫັດທີ່ຜັງບັນຊີໃຊ້ກັບຄວາມໝາຍອື່ນ (1014 ເງິນສົດກຳລັງນຳຝາກ …) — ປະເພດໃໝ່ບໍ່ໄດ້ເລກນີ້ ຍົກເວັ້ນຊື່ດຽວກັນ */
+export type ReservedCode = { code: string; name: string };
+
 type Props = {
   /** null = ເພີ່ມໃໝ່ */
   data: TreasuryCategory | null;
   classes: AccountClass[];
   /** ລະຫັດປະເພດທີ່ມີແລ້ວ — ເດົາລະຫັດທີ່ຈະໄດ້ ໃຫ້ກົງກັບ codeType ຂອງ backend */
   usedCodes: string[];
+  reserved: ReservedCode[];
   onClose: () => void;
   onSaved: () => void;
   onDelete?: () => void;
+};
+
+const plain = (s: string) => s.replace(/\s+/g, '');
+
+/** ລະຫັດທີ່ຈະໄດ້ — ກົດດຽວກັບ nextCategoryCode ຂອງ backend: ຊື່ກົງກັບບັນຊີໃນຜັງ = ລະຫັດນັ້ນ, ນອກນັ້ນ = ເລກວ່າງທຳອິດ */
+const nextTypeCode = (prefix: string | undefined, name: string, used: string[], reserved: ReservedCode[]) => {
+  const own = prefix && reserved.find((r) => r.code.startsWith(prefix) && r.code.length === prefix.length + 1 && plain(r.name) === plain(name));
+  return own ? own.code : nextChildCode(prefix, [...used, ...reserved.map((r) => r.code)]);
 };
 
 /**
  * ຟອມເພີ່ມ/ແກ້ໄຂ ປະເພດ — POST /treasury-category/create, PUT /treasury-category/:id. ລະຫັດ = ລະຫັດໝວດ + ເລກລຳດັບ
  * (102 → 1021, 1022), ອອກໃຫ້ເອງ ແລະ ປ່ຽນບໍ່ໄດ້. ສະກຸນເງິນເພີ່ມຢູ່ບັດຂອງປະເພດ (AccountTypeForm)
  */
-const TreasuryCategoryForm = ({ data, classes, usedCodes, onClose, onSaved, onDelete }: Props) => {
+const TreasuryCategoryForm = ({ data, classes, usedCodes, reserved, onClose, onSaved, onDelete }: Props) => {
   const t = useT();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
@@ -61,7 +73,7 @@ const TreasuryCategoryForm = ({ data, classes, usedCodes, onClose, onSaved, onDe
   const cls = classes.find((c) => c._uuid === inputs.typeId) ?? data?.types;
   const tone = toneOf(cls?.type_code ?? '');
   const name = String(inputs.category_name ?? '').trim();
-  const code = data ? data.category_code : nextChildCode(cls?.type_code, usedCodes);
+  const code = data ? data.category_code : nextTypeCode(cls?.type_code, name, usedCodes, reserved);
 
   const handleSubmit = async () => {
     if (!formRef.current?.check()) return;
