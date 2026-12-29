@@ -2035,6 +2035,8 @@ export const laoDict = {
   curLaoName: { la: 'ຊື່ພາສາລາວ', en: 'Lao Name', cn: '老挝语名称' },
   curSymbol: { la: 'ສັນຍາລັກ', en: 'Symbol', cn: '符号' },
   curDeleteRateConfirm: { la: 'ລຶບອັດຕານີ້ອອກຈາກປະຫວັດບໍ?', en: 'Remove this rate from history?', cn: '从历史中删除该汇率？' },
+  curNoRate: { la: 'ຍັງບໍ່ໄດ້ຕັ້ງອັດຕາ', en: 'No rate set yet', cn: '尚未设置汇率' },
+  curNoRateHint: { la: 'ບໍລິສັດຍັງບໍ່ໄດ້ຕັ້ງອັດຕາຂອງສະກຸນນີ້ — ໃສ່ອັດຕາຂອງໃບນີ້ເອງ ຫຼື ຕັ້ງຢູ່ໜ້າ ສະກຸນເງິນ ແລະ ອັດຕາແລກປ່ຽນ', en: 'Your company has no rate for this currency yet — type the rate for this document, or set it on the Currencies & Rates page', cn: '贵公司尚未设置该币种的汇率——请手动输入本单汇率，或在“币种与汇率”页面设置' },
   curNoHistory: { la: 'ຍັງບໍ່ມີປະຫວັດອັດຕາ', en: 'No rate history yet', cn: '暂无汇率历史' },
   obPullCurrent: { la: 'ດຶງຍອດປັດຈຸບັນ', en: 'Use Current Balances', cn: '带入当前余额' },
   obPullConfirm: { la: 'ແທນຍອດຍົກມາທັງໝົດດ້ວຍຍອດປັດຈຸບັນຂອງແຕ່ລະບັນຊີບໍ?', en: "Replace all opening balances with each account's current balance?", cn: '用各账户当前余额替换全部期初余额？' },

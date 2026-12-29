@@ -166,7 +166,7 @@ const toEmployee = (i: EmployeeOption) =>
 /** ສະກຸນເງິນ (GET /currency) — icon = ທຸງ, genus = ສັນຍາລັກ (₭, $, ฿), rate = ອັດຕາແລກປ່ຽນປັດຈຸບັນ */
 // ===================== ສະກຸນເງິນ — ໂຫຼດເທື່ອດຽວ ໃຊ້ຮ່ວມກັນທຸກບ່ອນ =====================
 
-/** ແຖວ tbl_currency + label (ລະຫັດ LAK/USD…) / value (_id) ໃສ່ SelectPicker ໄດ້ເລີຍ; rate = ອັດຕາປັດຈຸບັນ (reate) */
+/** ແຖວ tbl_currency + label (ລະຫັດ LAK/USD…) / value (_id) ໃສ່ SelectPicker ໄດ້ເລີຍ; rate = ອັດຕາປັດຈຸບັນຂອງບໍລິສັດເອງ (reate), 0 = ຍັງບໍ່ໄດ້ຕັ້ງ */
 export type CurrencyOption = {
   _id: number;
   name: string;

@@ -133,8 +133,10 @@ const JournalEntryForm = ({ accounts, onClose, onSaved }: { accounts: ChartAccou
             <div className="rs-form-group">
               <label className="form-label">{t('glExchangeRate')}</label>
               <NumberInput value={isBase ? 1 : effectiveRate || ''} min={0} controls={false} disabled={isBase}
+                className={checked && !(effectiveRate > 0) ? 'has-error' : ''}
                 formatter={amountFormatter} onChange={(v) => setRate(v === '' || v === null ? null : Number(v))}
               />
+              {!isBase && !currency?.rate && <small className="acs-cur-missing">{t('curNoRateHint')}</small>}
             </div>
           </FormStep>
 

@@ -3280,6 +3280,10 @@
   em { color: #0b8a6a; font-size: 12.5px; font-style: normal; font-weight: 700; }
 }
 
+// ບໍລິສັດຍັງບໍ່ໄດ້ຕັ້ງອັດຕາຂອງສະກຸນນີ້
+.acs-cur-unset { color: #b45309; font-size: 13px; font-weight: 600; }
+.acs-cur-missing { display: block; margin-top: 6px; color: #b45309; font-size: 12.5px; line-height: 1.5; }
+
 .acs-panel {
   overflow: hidden;
   border: 1px solid #dce6ed;

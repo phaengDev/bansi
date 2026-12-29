@@ -282,6 +282,7 @@ const DocForm = ({ kind, partnerId, doc, onClose, onSaved }: {
                     className={checked && !(effectiveRate > 0) ? 'has-error' : ''}
                     onChange={(v) => setRate(v === '' || v === null ? null : Number(v))}
                   />
+                  {!currency?.rate && <small className="acs-cur-missing">{t('curNoRateHint')}</small>}
                 </div>
               )}
               {!isBase && taxOn && (

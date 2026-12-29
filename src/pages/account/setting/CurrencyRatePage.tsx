@@ -24,7 +24,7 @@ type RateRow = { _uuid: number; currencyId: number; rate: string | number; rate_
 const fmtRate = (value: unknown) => numeral(Number(value) || 0).format('0,0.[0000]');
 
 /** ສະກຸນເງິນຫຼັກ (ກີບ) — ອັດຕາຂອງສະກຸນອື່ນທຽບໃສ່ອັນນີ້ */
-const isBase = (c: Currency) => c.name === 'LAK' || Number(c.reate) === 1;
+const isBase = (c: Currency) => c.name === 'LAK';
 const symbolOf = (c?: Currency) => c?.genus || c?.name || '';
 
 const RateForm = ({ currency, baseSymbol, onClose, onSaved }: {
@@ -36,13 +36,13 @@ const RateForm = ({ currency, baseSymbol, onClose, onSaved }: {
   const t = useT();
   const formRef = useRef<FormInstance>(null);
   const [saving, setSaving] = useState(false);
-  const [inputs, setInputs] = useState<any>({ rate_date: new Date(), rate: Number(currency.reate) || 0, description: '' });
+  const [inputs, setInputs] = useState<any>({ rate_date: new Date(), rate: currency.rate || null, description: '' });
   const model = createModel<any>({
     rate_date: requiredField(t('selectRequired'), 'date'),
     rate: requiredField(t('inputRequired'), 'number', { min: 0.0001 }),
   });
 
-  const current = Number(currency.reate) || 0;
+  const current = currency.rate;
   const next = Number(inputs.rate) || 0;
   const change = current ? ((next - current) / current) * 100 : 0;
 
@@ -60,7 +60,7 @@ const RateForm = ({ currency, baseSymbol, onClose, onSaved }: {
       <div className="acs-docno-hero">
         <small>{t('curRate')}</small>
         <code className="acs-docno">
-          <span className="is-prefix">1 {symbolOf(currency)}</span> <em>=</em> <span className="is-seq">{fmtRate(next)} {baseSymbol}</span>
+          <span className="is-prefix">1 {symbolOf(currency)}</span> <em>=</em> <span className="is-seq">{next ? fmtRate(next) : '—'} {baseSymbol}</span>
         </code>
         {current > 0 && next > 0 && next !== current && (
           <span className={`acs-change ${change > 0 ? 'is-up' : 'is-down'}`}>
@@ -115,7 +115,7 @@ const CurrencyForm = ({ currency, onClose, onSaved }: { currency: Currency; onCl
 
 /**
  * ສະກຸນເງິນ ແລະ ອັດຕາແລກປ່ຽນ — ອັດຕາປັດຈຸບັນຂອງແຕ່ລະສະກຸນທຽບກີບ + ປະຫວັດການປ່ຽນອັດຕາ.
- * ບັນທຶກອັດຕາໃໝ່ຜ່ານ /exchange-rate/create ເຊິ່ງອັບເດດ tbl_currency.reate ໃຫ້ໜ້າອື່ນໃຊ້ຕໍ່
+ * ອັດຕາເປັນຂອງແຕ່ລະບໍລິສັດ: ບໍລິສັດທີ່ຍັງບໍ່ໄດ້ຕັ້ງ ເຫັນ "ຍັງບໍ່ໄດ້ຕັ້ງອັດຕາ" (ບໍ່ຢືມຂອງບໍລິສັດອື່ນ)
  */
 const CurrencyRatePage = () => {
   const t = useT();
@@ -200,7 +200,7 @@ const CurrencyRatePage = () => {
                   ) : (
                     <>
                       <small>1 {symbolOf(c)} =</small>
-                      <b>{fmtRate(c.reate)} <i>{baseSymbol}</i></b>
+                      {c.rate ? <b>{fmtRate(c.rate)} <i>{baseSymbol}</i></b> : <span className="acs-cur-unset">{t('curNoRate')}</span>}
                     </>
                   )}
                 </span>
