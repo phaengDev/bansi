@@ -84,8 +84,32 @@ $bgr-line: #e3eaf0;
 // ---- ລາຍລະອຽດ ----
 .bgr-detail .acc-book-modal-head > .ast-cat-icon { width: 42px; height: 42px; }
 
-.bgr-body {
+.rs-modal.acc-book-modal.acs-modal.bgr-detail.is-wide { --rs-modal-size: 980px; }
+
+// ເນື້ອໃນຊ້າຍ, ທາມໄລນ໌ຂວາ (ຈໍແຄບ = ລຸ່ມ)
+.bgr-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  align-items: start;
+  gap: 18px;
+
+  > :only-child { grid-column: 1 / -1; }
+  @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.bgr-side {
+  padding: 14px 14px 16px;
+  background: #fafcfd;
+  border: 1px solid $bgr-line;
+  border-radius: 12px;
+
+  .adv-heading { margin-bottom: 12px; }
+}
+
+.bgr-body,
+.bgr-main {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 14px;
 
@@ -205,21 +229,44 @@ $bgr-line: #e3eaf0;
 .bgr-sum .is-left b { color: #0e7a52; }
 @media (max-width: 560px) { .bgr-sum { > span { padding: 9px 10px; } b { font-size: 13.5px; white-space: nowrap; } } }
 
+// ທາມໄລນ໌: ໄອຄອນເຊື່ອມກັນດ້ວຍເສັ້ນຕັ້ງ, ທ້າຍສຸດ = ຂັ້ນທີ່ກຳລັງລໍ (ຂອບຈ້ຳ)
 .bgr-logs {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 
-  li { display: flex; align-items: flex-start; gap: 10px; }
-  li > span:last-child { display: flex; min-width: 0; flex-direction: column; }
+  li {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 14px;
+
+    &:last-child { padding-bottom: 0; }
+    &:not(:last-child)::before {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 14px;
+      width: 2px;
+      content: '';
+      background: #dce5ec;
+    }
+
+    > .ast-cat-icon { position: relative; flex: none; width: 30px; height: 30px; }
+    > span:last-child { display: flex; min-width: 0; flex-direction: column; color: #3d5266; font-size: 12.5px; overflow-wrap: anywhere; }
+  }
+
   b { color: $bgr-ink; font-size: 13px; font-weight: 700; }
-  small { color: $bgr-muted; font-size: 11.5px; }
+  small { color: $bgr-muted; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+  .is-waiting {
+    > .ast-cat-icon { display: grid; place-items: center; color: #1559c9; background: #fff; border: 2px dashed #8fb8e8; border-radius: 9px; }
+    b { color: #1559c9; }
+  }
 }
 
-.bgr-log-note { color: #3d5266; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bgr-log-note { margin-top: 4px; padding: 6px 10px; background: #fff; border: 1px solid $bgr-line; border-radius: 8px; white-space: pre-wrap; }
 
 // ---- ຟອມສະຫຼຸບ: ລາຍການ + ຍອດໃຊ້ຈິງ ----
 .bgr-actuals {
@@ -363,3 +410,34 @@ $bgr-line: #e3eaf0;
 }
 
 .acc-bg-held { display: block; color: #7b8a97; font-size: 11px; font-weight: 500; white-space: nowrap; }
+
+// ---- ໃບພິມ A4 (ໂຄງຮ່ວມ: _official-paper) ----
+.bgr-paper {
+  --paper-font: 14px;
+
+  font-size: 14px;
+
+  table { font-size: 13.5px; }
+  .doc-paper-head img { width: 60px; height: 60px; }
+  .doc-paper-facts > div { grid-template-columns: 124px minmax(0, 1fr); }
+  // ຂອບໃນ (ບໍ່ແມ່ນ margin) — ວັນນະຍຸດຂອງແຖວທຳອິດ ບໍ່ລົ້ນໄປທ້າຍໜ້າກ່ອນ
+  .doc-paper-end { padding-top: 6px; }
+  .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .is-total td { font-weight: 800; text-align: right; background: #f1f4f6; }
+}
+
+.bgr-paper-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bgr-paper-words { margin: 0 0 4px; }
+.bgr-paper-files { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+
+.bgr-paper-decide {
+  margin-top: 18px;
+  padding: 10px 14px 14px;
+  border: 1px solid #8d9aa5;
+
+  > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; }
+  label { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+  label i { display: inline-grid; width: 15px; height: 15px; place-items: center; border: 1.2px solid #16242f; font-size: 12px; font-style: normal; font-weight: 800; line-height: 1; }
+  p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  hr { height: 24px; margin: 0; background: none; border: 0; border-bottom: 1px dotted #6c7a86; opacity: 1; }
+}

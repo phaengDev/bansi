@@ -1,0 +1,60 @@
+// ===== ເອກະສານທາງການ A4 ໃຊ້ຮ່ວມ (components/Elements/OfficialPaper) — ບົດບັນທຶກກອງປະຊຸມ, ໃບສະເໜີງົບ; prefix doc-paper =====
+
+.doc-paper-modal { --rs-modal-size: 860px; .rs-modal-body { padding: 16px; background: #eef2f5; border-radius: 10px; } }
+.doc-paper {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 34px 40px;
+  color: #16242f;
+  font-size: 13px;
+  line-height: 1.55;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(20, 40, 60, 0.12);
+
+  .acc-ivp-nation { margin: 0 0 14px; }
+  h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 5px 8px; border: 1px solid #8d9aa5; text-align: left; vertical-align: top; }
+  th { font-weight: 700; background: #f1f4f6; }
+  th:first-child, td:first-child { width: 42px; text-align: center; }
+}
+.doc-paper-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+
+  > div { display: flex; align-items: flex-start; gap: 10px; max-width: 56%; }
+  > div:last-child { flex-direction: column; align-items: flex-end; gap: 2px; max-width: none; text-align: right; white-space: nowrap; }
+  img { width: 44px; height: 44px; object-fit: contain; }
+  b { display: block; font-size: 13.5px; }
+  small { color: #4b5a66; font-size: 11.5px; }
+  > div:last-child b { display: inline; font-size: 13px; }
+}
+.doc-paper-title { margin: 18px 0 12px; text-align: center; h2 { margin: 0; font-size: 20px; font-weight: 800; } p { margin: 2px 0 0; font-size: 15px; font-weight: 700; } em { display: inline-block; margin-top: 4px; padding: 1px 12px; color: #a8620a; border: 1px solid #e6c07a; border-radius: 20px; font-size: 11.5px; font-style: normal; } }
+.doc-paper-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 24px; margin: 0; > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); } > .is-full { grid-column: 1 / -1; } dt { color: #4b5a66; font-weight: 600; } dd { margin: 0; overflow-wrap: anywhere; } }
+.doc-paper-signs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 28px;
+  text-align: center;
+
+  > div { display: flex; flex-direction: column; align-items: center; }
+  i { color: #6c7a86; font-size: 11px; font-style: normal; }
+  span { width: 70%; height: 62px; border-bottom: 1px dotted #6c7a86; }
+  small { margin-top: 5px; font-size: 12.5px; font-weight: 600; }
+  em { margin-top: 2px; color: #6c7a86; font-size: 11px; font-style: normal; }
+
+  // 3 ຄົນໃນແຖວດຽວ — ບ່ອນເຊັນກວ້າງເຕັມຖັນ
+  &.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; span { width: 92%; } }
+}
+.doc-paper-foot { display: block; margin-top: 18px; color: #7b8a97; font-size: 10.5px; text-align: right; }
+
+// ໂທລະສັບ: ໃບຕົວຢ່າງກວ້າງເທົ່າເຈ້ຍ ແລ້ວເລື່ອນຊ້າຍ-ຂວາ (screen ເທົ່ານັ້ນ — ເຈ້ຍ A4 ກໍ່ແຄບກວ່າ 768px)
+@media screen and (max-width: 767.98px) {
+  .doc-paper-modal .rs-modal-body { padding: 10px; overflow-x: auto; }
+  .doc-paper { width: 700px; padding: 22px; }
+}

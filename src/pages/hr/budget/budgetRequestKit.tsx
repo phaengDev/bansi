@@ -3,7 +3,7 @@ import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import { formatNumber } from '../../../utils/configApi';
 import { HrAvatar } from '../hrKit';
-import { PAY_TO_SHOP, STATES, budgetMoney, day, kindOf, LOG_META, type BudgetItem, type BudgetLog, type BudgetPerson, type BudgetRequestRow, type BudgetState } from './budgetRequestApi';
+import { PAY_TO_SHOP, STATES, budgetMoney, day, isOpen, kindOf, LOG_META, type BudgetItem, type BudgetPerson, type BudgetRequestDetailRow, type BudgetRequestRow, type BudgetState } from './budgetRequestApi';
 
 /** ຊິ້ນສ່ວນຂອງ ສະເໜີງົບ ທີ່ໃຊ້ຮ່ວມ: ໜ້າຕ່າງ HR, ຂອງຂ້ອຍ, ອະນຸມັດຄຳຂໍ, ວຽກຈາກ HR ຂອງບັນຊີ */
 
@@ -121,26 +121,36 @@ export const SettleSummary = ({ row, actual = row.actual, left = row.left }: { r
   );
 };
 
-/** ເສັ້ນທາງຂອງໃບ (ເກົ່າ → ໃໝ່) */
-export const BudgetTimeline = ({ logs }: { logs: BudgetLog[] }) => {
+/** ທາມໄລນ໌ຂອງໃບ (ເກົ່າ → ໃໝ່): ໃຜເຮັດຫຍັງ ເມື່ອໃດ, ປິດທ້າຍດ້ວຍຂັ້ນທີ່ກຳລັງລໍ */
+export const BudgetTimeline = ({ row }: { row: Pick<BudgetRequestDetailRow, 'logs' | 'state' | 'settle_due'> }) => {
   const t = useT();
-  if (!logs.length) return null;
+  const waiting = isOpen(row.state) ? STATES[row.state] : null;
   return (
-    <ul className="bgr-logs">
-      {logs.map((log) => {
+    <ol className="bgr-logs">
+      {row.logs.map((log) => {
         const meta = LOG_META[log.action] ?? { label: log.action, icon: 'fa-circle', tone: 'is-slate' };
         return (
           <li key={log._uuid}>
             <span className={`ast-cat-icon acc-tone is-sm ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /></span>
             <span>
               <b>{t(meta.label)}</b>
+              {log.actor && <span>{log.actor}</span>}
+              <small>{moment(log.at).format('DD/MM/YYYY HH:mm')}</small>
               {log.note && <span className="bgr-log-note">{log.note}</span>}
-              <small>{[log.actor, moment(log.at).format('DD/MM/YYYY HH:mm')].filter(Boolean).join(' · ')}</small>
             </span>
           </li>
         );
       })}
-    </ul>
+      {waiting && (
+        <li className="is-waiting" aria-current="step">
+          <span className="ast-cat-icon is-sm"><i className={`fa-solid ${waiting.icon}`} /></span>
+          <span>
+            <b>{t(waiting.label)}</b>
+            {row.state === 'paid' && row.settle_due && <small>{t('bgrSettleBy')} {day(row.settle_due)}</small>}
+          </span>
+        </li>
+      )}
+    </ol>
   );
 };
 

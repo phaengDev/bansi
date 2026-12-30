@@ -13,6 +13,7 @@ import { ReasonModal } from '../../account/setting/settingKit';
 import { LeaveFileGallery } from '../attendance/LeaveFiles';
 import { refreshHrPending } from '../hrPending';
 import { BudgetConfirmModal, BudgetPayModal } from './BudgetPayModals';
+import BudgetRequestPrint from './BudgetRequestPrint';
 import BudgetSettleForm from './BudgetSettleForm';
 import { MY_FILES, PAY_TO_SHOP, STAFF_FILES, budgetMoney, day, idOf, kindOf, loadBudgetRequest, staffStep, type BudgetRequestDetailRow, type StaffStep } from './budgetRequestApi';
 import { BudgetItemsTable, BudgetPersonLine, BudgetStatePill, BudgetSteps, BudgetTimeline, KindIcon, SettleSummary } from './budgetRequestKit';
@@ -28,7 +29,7 @@ const REASONS: Partial<Record<Dialog, { title: string; hint: string; icon: strin
 };
 
 /**
- * ລາຍລະອຽດໃບສະເໜີງົບ ອັນດຽວ ໃຊ້ທຸກບ່ອນ — ຂັ້ນຕອນ, ລາຍການ, ໄຟລ໌, ງົບທີ່ເຫຼືອ (ຜູ້ອະນຸມັດ / ບັນຊີ), ເສັ້ນທາງ ແລະ ປຸ່ມຕາມທີ່ API ອະນຸຍາດ (can).
+ * ລາຍລະອຽດໃບສະເໜີງົບ ອັນດຽວ ໃຊ້ທຸກບ່ອນ — ຂັ້ນຕອນ, ລາຍການ, ໄຟລ໌, ງົບທີ່ເຫຼືອ (ຜູ້ອະນຸມັດ / ບັນຊີ), ທາມໄລນ໌, ໃບພິມໃຫ້ເຊັນ ແລະ ປຸ່ມຕາມທີ່ API ອະນຸຍາດ (can).
  * mine = ຂອງຕົນເອງ (ແກ້ / ຖອນຄືນ / ຍົກເລີກ / ສະຫຼຸບ); ບໍ່ດັ່ງນັ້ນ = HR, ຜູ້ອະນຸມັດ, ບັນຊີ
  */
 const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChanged }: {
@@ -46,6 +47,7 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [accounts, setAccounts] = useState<TreasuryAccount[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -165,34 +167,37 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
             </div>
             <BudgetSteps row={row} />
 
-            {!mine && row.employee && <BudgetPersonLine person={row.employee} />}
-            {row.review_note && ['returned', 'rejected', 'cancelled', 'paid'].includes(row.state) && (
-              <p className={`acc-bg-note is-warn bgr-review${row.state === 'rejected' ? ' is-bad' : ''}`}>
-                <i className="fa-solid fa-quote-left" /> <span>{row.review_note}{row.reviewer && <small> — {row.reviewer}</small>}</span>
-              </p>
-            )}
-            {row.budget && <BudgetHint check={row.budget} request />}
+            <div className="bgr-cols">
+              <div className="bgr-main">
+                {!mine && row.employee && <BudgetPersonLine person={row.employee} />}
+                {row.review_note && ['returned', 'rejected', 'cancelled', 'paid'].includes(row.state) && (
+                  <p className={`acc-bg-note is-warn bgr-review${row.state === 'rejected' ? ' is-bad' : ''}`}>
+                    <i className="fa-solid fa-quote-left" /> <span>{row.review_note}{row.reviewer && <small> — {row.reviewer}</small>}</span>
+                  </p>
+                )}
+                {row.budget && <BudgetHint check={row.budget} request />}
 
-            {row.reason && <div className="lv-review-reason"><small><i className="fa-solid fa-align-left" /> {t('bgrReason')}</small><p>{row.reason}</p></div>}
-            {!!row.items.length && <BudgetItemsTable row={row} />}
-            {settled && <SettleSummary row={row} />}
-            {settled && row.settle_note && <div className="lv-review-reason"><small><i className="fa-solid fa-receipt" /> {t('bgrSettleNote')}</small><p>{row.settle_note}</p></div>}
+                {row.reason && <div className="lv-review-reason"><small><i className="fa-solid fa-align-left" /> {t('bgrReason')}</small><p>{row.reason}</p></div>}
+                {!!row.items.length && <BudgetItemsTable row={row} />}
+                {settled && <SettleSummary row={row} />}
+                {settled && row.settle_note && <div className="lv-review-reason"><small><i className="fa-solid fa-receipt" /> {t('bgrSettleNote')}</small><p>{row.settle_note}</p></div>}
 
-            <dl className="adv-facts bgr-facts">
-              {row.sub && <div><dt>{t('bgrExpenseItem')}</dt><dd>{row.sub.name}<small> · {row.sub.category}</small></dd></div>}
-              {row.pay_date && <div><dt>{t(row.pay_mode === PAY_TO_SHOP ? 'bgrStepPayShop' : 'bgrStepPay')}</dt><dd>{day(row.pay_date)}{!mine && row.account && <small> · {row.account}</small>}</dd></div>}
-              {row.confirm_date && row.pay_mode !== PAY_TO_SHOP && <div><dt>{t('bgrConfirmDate')}</dt><dd>{day(row.confirm_date)}</dd></div>}
-            </dl>
+                <dl className="adv-facts bgr-facts">
+                  {row.sub && <div><dt>{t('bgrExpenseItem')}</dt><dd>{row.sub.name}<small> · {row.sub.category}</small></dd></div>}
+                  {row.pay_date && <div><dt>{t(row.pay_mode === PAY_TO_SHOP ? 'bgrStepPayShop' : 'bgrStepPay')}</dt><dd>{day(row.pay_date)}{!mine && row.account && <small> · {row.account}</small>}</dd></div>}
+                  {row.confirm_date && row.pay_mode !== PAY_TO_SHOP && <div><dt>{t('bgrConfirmDate')}</dt><dd>{day(row.confirm_date)}</dd></div>}
+                </dl>
 
-            <LeaveFileGallery files={row.quotes} path={files} label="bgrQuotes" />
-            <LeaveFileGallery files={row.receipts} path={files} label="bgrReceipts" />
-
-            {!!row.logs.length && (
-              <>
-                <h6 className="adv-heading"><i className="fa-solid fa-clock-rotate-left" /> {t('bgrHistory')}</h6>
-                <BudgetTimeline logs={row.logs} />
-              </>
-            )}
+                <LeaveFileGallery files={row.quotes} path={files} label="bgrQuotes" />
+                <LeaveFileGallery files={row.receipts} path={files} label="bgrReceipts" />
+              </div>
+              {!!row.logs.length && (
+                <aside className="bgr-side">
+                  <h6 className="adv-heading"><i className="fa-solid fa-clock-rotate-left" /> {t('bgrHistory')}</h6>
+                  <BudgetTimeline row={row} />
+                </aside>
+              )}
+            </div>
           </div>
         )}
       </Modal.Body>
@@ -203,6 +208,7 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
         {/* HR ຍົກເລີກແທນ */}
         {!mine && can.cancel && button('cancel', 'fa-ban', 'bgrCancel', () => setDialog('cancel'), 'is-delete', !canEdit)}
         <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{t('close')}</Button>
+        {row && button('print', 'fa-print', 'bgrPrint', () => setPrinting(true))}
         {mine && can.recall && button('recall', 'fa-rotate-left', 'bgrRecall', () => own('recall'))}
         {mine && can.edit && row && button('edit', 'fa-pen', row.state === 'returned' ? 'bgrFixAndSend' : 'edit', () => onEdit?.(row), 'is-save')}
         {can.settle && button('settle', 'fa-receipt', mine ? 'bgrSettle' : 'bgrSettleFor', () => setDialog('settle'), mine ? 'is-save' : 'is-cancel', !mine && !canEdit)}
@@ -226,6 +232,7 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
           danger={dialog === 'reject' || dialog === 'cancel'} onClose={() => setDialog(null)} onSubmit={(note) => step(dialog as StaffStep, note)}
         />
       )}
+      {row && printing && <BudgetRequestPrint row={row} onClose={() => setPrinting(false)} />}
       {row && dialog === 'pay' && <BudgetPayModal row={row} onShop={openShop} onClose={() => setDialog(null)} onSaved={changed} />}
       {row && dialog === 'confirm' && <BudgetConfirmModal row={row} onClose={() => setDialog(null)} onSaved={changed} />}
       {row && dialog === 'settle' && <BudgetSettleForm row={row} staff={!mine} onClose={() => setDialog(null)} onSaved={changed} />}

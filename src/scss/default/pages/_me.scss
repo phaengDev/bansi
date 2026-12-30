@@ -958,6 +958,19 @@ $follow-soft: #f1ebfe;
     b { color: var(--rp-text); }
   }
 
+  // ໃບສະເໜີງົບທີ່ຕັດສິນແລ້ວ — ກົດຊື່ = ລາຍລະອຽດ
+  .my-apv-open {
+    padding: 0;
+    color: var(--rp-text);
+    background: none;
+    border: 0;
+    font-weight: 700;
+    text-align: left;
+
+    i { color: #9aa8b4; font-size: 10px; }
+    &:hover { color: #1d7fc4; text-decoration: underline; }
+  }
+
   // ທີມງານ: ສາຍງານຂອງຂ້ອຍ
   .my-line {
     display: flex;
@@ -1235,9 +1248,17 @@ $follow-soft: #f1ebfe;
 .my-apv-when { flex: none; color: #7b8a97; font-size: 11.5px; white-space: nowrap; }
 
 .my-apv-what {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+
   b { display: flex; align-items: center; gap: 8px; color: #14314d; font-size: 14px; }
   b i { color: #0f7a5c; }
-  ul { margin: 6px 0 0; padding-left: 24px; color: #3d5266; font-size: 12.5px; line-height: 1.6; }
+  ul { grid-column: 1 / -1; margin: 6px 0 0; padding-left: 24px; color: #3d5266; font-size: 12.5px; line-height: 1.6; }
+
+  // ປຸ່ມ ເບິ່ງ / ພິມ ຢູ່ຂ້າງຊື່ວຽກ
+  .lv-act { height: 30px; margin: 0; white-space: nowrap; }
 }
 
 .my-apv-warn {

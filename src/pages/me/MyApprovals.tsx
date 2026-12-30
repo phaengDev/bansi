@@ -13,6 +13,7 @@ import { SettingModal } from '../account/setting/settingKit';
 import { APPROVAL_KINDS, refreshMyInbox, useMyInbox } from './meInbox';
 import { BudgetHint } from '../account/budget/BudgetKit';
 import { MY_FILES } from '../hr/budget/budgetRequestApi';
+import BudgetRequestDetail from '../hr/budget/BudgetRequestDetail';
 import { BudgetItemsTable, SettleSummary } from '../hr/budget/budgetRequestKit';
 import { idOf, type ApprovalAction, type ApprovalItem, type ApprovalKind, type ApprovalList, type ApprovalState, type MyIntent } from './meApi';
 
@@ -57,13 +58,14 @@ const BudgetPart = ({ budget }: { budget: NonNullable<ApprovalItem['budget']> })
   </div>
 );
 
-/** ລາຍລະອຽດ (backend ຂຽນໃຫ້ແລ້ວ) + ຄຳເຕືອນ + ເຫດຜົນ + ໃບລາທີ່ແນບ */
-const Details = ({ item }: { item: ApprovalItem }) => {
+/** ລາຍລະອຽດ (backend ຂຽນໃຫ້ແລ້ວ) + ຄຳເຕືອນ + ເຫດຜົນ + ໃບລາທີ່ແນບ; onOpen = ເປີດໃບເຕັມ (ສະເໜີງົບ: ທາມໄລນ໌ + ພິມໃຫ້ເຊັນ) */
+const Details = ({ item, onOpen }: { item: ApprovalItem; onOpen?: () => void }) => {
   const t = useT();
   return (
     <>
       <div className="my-apv-what">
         <b><i className={`fa-solid ${KIND_META[item.kind].icon}`} /> {item.title}</b>
+        {onOpen && <button type="button" className="lv-act is-view" onClick={onOpen}><i className="fa-solid fa-print" /> {t('bgrViewPrint')}</button>}
         {!!item.lines.length && <ul>{item.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>}
       </div>
       {!!item.warn.length && (
@@ -154,6 +156,8 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
   const kind = picked && kinds.includes(picked) ? picked : kinds.find((k) => Number(inbox.approvals?.pending[k]) > 0) ?? kinds[0] ?? null;
   const { data, loading, reload } = useGetData<ApprovalList>(`/approve/me/${kind ?? 'team'}`, kind ? {} : null);
   const [deciding, setDeciding] = useState<{ item: ApprovalItem; action: ApprovalAction } | null>(null);
+  /** ໃບສະເໜີງົບທີ່ເປີດເບິ່ງ (ທາມໄລນ໌ + ພິມໃຫ້ເຊັນ) */
+  const [budgetId, setBudgetId] = useState<number | null>(null);
 
   // ຈາກແຈ້ງເຕືອນ "ມີຄຳຂໍລໍທ່ານອະນຸມັດ" — ໄປແຖບຂອງປະເພດນັ້ນ
   useEffect(() => {
@@ -216,7 +220,7 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
                 {pending.map((item) => (
                   <article key={item._uuid} className="my-card my-apv-card">
                     <Requester item={item} trailing={<small className="my-apv-when">{when(item.created_at)}</small>} />
-                    <Details item={item} />
+                    <Details item={item} onOpen={item.budget && (() => setBudgetId(item._uuid))} />
                     <footer>
                       {actionsOf(item).map((action) => (
                         <button key={action} type="button" className={`lv-act ${ACTIONS[action].button}`} onClick={() => setDeciding({ item, action })}>
@@ -271,7 +275,9 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
                             </span>
                           </td>
                           <td>
-                            <b>{item.title}</b>
+                            {item.budget
+                              ? <button type="button" className="my-apv-open" title={t('viewDetail')} onClick={() => setBudgetId(item._uuid)}>{item.title} <i className="fa-solid fa-chevron-right" /></button>
+                              : <b>{item.title}</b>}
                             {item.lines.map((line, i) => <small key={i} className="acc-gl-ref d-block">{line}</small>)}
                           </td>
                           <td><StatusTag meta={stateMeta(item.state)} /></td>
@@ -291,6 +297,7 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
         </div>
       )}
 
+      {budgetId !== null && <BudgetRequestDetail id={budgetId} onClose={() => setBudgetId(null)} onChanged={refresh} />}
       {deciding && <DecideModal item={deciding.item} action={deciding.action} onClose={() => setDeciding(null)} onSaved={refresh} />}
     </div>
   );

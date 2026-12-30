@@ -827,6 +827,15 @@ li.is-current .att-part-radio { color: #2f80ed; }
     &:hover { color: #fff; background: #d98a1f; border-color: #d98a1f; }
   }
 
+  // ເບິ່ງລາຍລະອຽດ (ສະເໜີງົບ)
+  &.is-view {
+    color: #3d5266;
+    background: #fff;
+    border: 1px solid #d5dee6;
+
+    &:hover { color: #fff; background: #1d7fc4; border-color: #1d7fc4; }
+  }
+
   // ພິມໃບລາ (ເຈ້ຍໃຫ້ເຊັນ)
   &.is-print {
     width: 32px;

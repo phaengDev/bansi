@@ -717,57 +717,9 @@ $mtg-soft: #e2f5f2;
   .rs-input-number, .rs-input-group { width: 84px; }
 }
 
-// ---- ໃບພິມ A4 ----
-.mtg-paper-modal { --rs-modal-size: 860px; .rs-modal-body { padding: 16px; background: #eef2f5; border-radius: 10px; } }
-.mtg-paper {
-  width: 100%;
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 34px 40px;
-  color: #16242f;
-  font-size: 13px;
-  line-height: 1.55;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgba(20, 40, 60, 0.12);
-
-  .acc-ivp-nation { margin: 0 0 14px; }
-  h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 800; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td { padding: 5px 8px; border: 1px solid #8d9aa5; text-align: left; vertical-align: top; }
-  th { font-weight: 700; background: #f1f4f6; }
-  th:first-child, td:first-child { width: 42px; text-align: center; }
-}
-.mtg-paper-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-
-  > div { display: flex; align-items: flex-start; gap: 10px; max-width: 56%; }
-  > div:last-child { flex-direction: column; align-items: flex-end; gap: 2px; max-width: none; text-align: right; white-space: nowrap; }
-  img { width: 44px; height: 44px; object-fit: contain; }
-  b { display: block; font-size: 13.5px; }
-  small { color: #4b5a66; font-size: 11.5px; }
-  > div:last-child b { display: inline; font-size: 13px; }
-}
-.mtg-paper-title { margin: 18px 0 12px; text-align: center; h2 { margin: 0; font-size: 20px; font-weight: 800; } p { margin: 2px 0 0; font-size: 15px; font-weight: 700; } em { display: inline-block; margin-top: 4px; padding: 1px 12px; color: #a8620a; border: 1px solid #e6c07a; border-radius: 20px; font-size: 11.5px; font-style: normal; } }
-.mtg-paper-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 24px; margin: 0; > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); } > div:last-child { grid-column: 1 / -1; } dt { color: #4b5a66; font-weight: 600; } dd { margin: 0; overflow-wrap: anywhere; } }
+// ---- ໃບພິມ A4 (ຮູບແບບລວມ: _official-paper) ----
 .mtg-paper-agenda { margin: 0; padding-left: 22px; li { margin-bottom: 8px; } ul { margin: 3px 0; padding-left: 18px; } ul li { margin: 0; } p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; } small { color: #4b5a66; } .is-resolution { padding: 3px 9px; background: #f1f6f5; border-left: 3px solid #16242f; } }
 .mtg-paper-summary { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mtg-paper-signs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: 28px;
-  text-align: center;
-
-  > div { display: flex; flex-direction: column; align-items: center; }
-  span { width: 70%; height: 62px; border-bottom: 1px dotted #6c7a86; }
-  small { margin-top: 5px; font-size: 12.5px; font-weight: 600; }
-  em { margin-top: 2px; color: #6c7a86; font-size: 11px; font-style: normal; }
-}
-.mtg-paper-foot { display: block; margin-top: 18px; color: #7b8a97; font-size: 10.5px; text-align: right; }
 
 // ---- ຈໍແຄບ ----
 @media (max-width: 1080px) {
@@ -794,5 +746,4 @@ $mtg-soft: #e2f5f2;
   .mtg-page .acs-toolbar .acc-type-segment { max-width: 100%; overflow-x: auto; scrollbar-width: none; button { flex: none; white-space: nowrap; } }
   .mtg-guest-row { grid-template-columns: 1fr 28px; > .rs-input:not(:first-child) { grid-column: 1; } }
   .mtg-room-form, .mtg-composer-pair { grid-template-columns: 1fr; }
-  .mtg-paper { padding: 18px; }
 }
