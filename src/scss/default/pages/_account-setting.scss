@@ -2524,6 +2524,15 @@
     }
   }
 
+  // ບັນທຶກແບບອື່ນ (ເກັບຮ່າງ) — ຂອບສີຫຼັກ, ບໍ່ເດັ່ນເທົ່າປຸ່ມບັນທຶກ
+  &.is-second {
+    color: var(--book-accent);
+    background: #fff;
+    border: 1px solid var(--book-accent);
+
+    &:hover { background: #f3f8fc; }
+  }
+
   // ລຶບ — ຢູ່ຊ້າຍສຸດຂອງ footer, ແຍກຈາກ ຍົກເລີກ/ບັນທຶກ ທາງຂວາ
   &.is-delete {
     margin-right: 12px;
@@ -6336,6 +6345,9 @@ td > .acc-code-tag + .acc-ov-name { margin-left: 6px; }
     span:nth-child(3),
     span:nth-child(n + 5) { text-align: right; }
   }
+
+  // ບໍ່ມີຖັນສ່ວນຫຼຸດ (ສະເໜີງົບ)
+  &.is-plan { grid-template-columns: 24px minmax(170px, 1fr) 72px 96px 130px 120px 30px; }
 }
 
 .acc-ex-no {
@@ -6442,7 +6454,8 @@ td > .acc-code-tag + .acc-ov-name { margin-left: 6px; }
 @container (max-width: 720px) {
   .acc-ex-row.is-head { display: none; }
 
-  .acc-ex-row {
+  .acc-ex-row,
+  .acc-ex-row.is-plan {
     position: relative;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 10px 44px 10px 10px;
@@ -6461,6 +6474,8 @@ td > .acc-code-tag + .acc-ov-name { margin-left: 6px; }
   .acc-ex-cell.is-money,
   .acc-ex-cell.is-total { grid-column: span 2; }
   .acc-ex-cell.is-total { align-self: end; padding-bottom: 8px; }
+  .acc-ex-row.is-plan .acc-ex-cell.is-money,
+  .acc-ex-row.is-plan .acc-ex-cell.is-total { grid-column: span 3; }
   .acc-ex-remove { position: absolute; top: 10px; right: 8px; }
 }
 

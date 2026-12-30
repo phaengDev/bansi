@@ -79,13 +79,14 @@ const CreateFooter = ({ onClick }: { onClick: () => void }) => {
  * ຊ່ອງເລືອກລາຍການຍ່ອຍຂອງຟອມລາຍຮັບ / ລາຍຈ່າຍ (ບັງຄັບ — ລາຍຮັບ / ລາຍຈ່າຍເກັບແຕ່ລາຍການຍ່ອຍ) — ຜູ້ມີສິດເພີ່ມ/ແກ້ໄຂ ກົດ "+ ເພີ່ມໃໝ່" ທ້າຍລາຍການ → ປັອບອັບເພີ່ມລາຍການຍ່ອຍ
  * ແລ້ວເລືອກໃຫ້ເລີຍ (ປະເພດທີ່ຍັງບໍ່ມີລາຍການຍ່ອຍ ກໍ່ເປີດຊ່ອງນີ້ໄດ້ ເພື່ອເພີ່ມອັນທຳອິດ)
  */
-const SubCategoryField = ({ categoryId, categoryLabel, options, expense, onCreated }: {
+const SubCategoryField = ({ categoryId, categoryLabel, options, expense, required = true, onCreated }: {
   categoryId: number | null;
   /** "EX-001 · ຊື່ປະເພດ" — ສະແດງໃນຫົວປັອບອັບ */
   categoryLabel: string;
   options: { label: string; value: number }[];
   /** ຟອມລາຍຈ່າຍ — ລາຍການເປີດຢູ່ນອກຟອມ (portal) ຈຶ່ງບອກສີຂອງຟອມເອງ */
   expense?: boolean;
+  required?: boolean;
   onCreated: (sub: FinanceSubCategory) => void;
 }) => {
   const t = useT();
@@ -100,7 +101,7 @@ const SubCategoryField = ({ categoryId, categoryLabel, options, expense, onCreat
   };
   return (
     <>
-      <PickerField name="sub_category_id" label={t('fcSubs')} data={options} cleanable={false}
+      <PickerField name="sub_category_id" label={t('fcSubs')} data={options} cleanable={!required} required={required}
         disabled={!categoryId || (empty && !canAdd)} searchable
         placeholder={empty ? t(canAdd ? 'fcNoSubsAdd' : 'fcNoSubs') : t('select')}
         locale={{ noResultsText: t('fcNoSubs') }}

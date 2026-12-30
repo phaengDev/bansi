@@ -11,6 +11,7 @@ import MyAttendance from './MyAttendance';
 import MyLeaves from './MyLeaves';
 import MyCorrections from './MyCorrections';
 import MyAdvances from './MyAdvances';
+import MyBudgets from './MyBudgets';
 import MyPay from './MyPay';
 import MyTasks from './MyTasks';
 import MyWorkPlans from './MyWorkPlans';
@@ -93,6 +94,7 @@ const MyWindow = ({ id, menu }: { id: ShortcutId; menu: SidebarPopupGroup[] }) =
     corrections: () => <MyCorrections intent={intentOf('corrections')} onIntentDone={done} />,
     pay: () => <MyPay />,
     advances: () => <MyAdvances intent={intentOf('advances')} onIntentDone={done} />,
+    budgets: () => <MyBudgets intent={intentOf('budgets')} onIntentDone={done} />,
     tasks: () => <MyTasks key="received" mode="received" intent={intentOf('tasks')} onIntentDone={done} onOpen={open} />,
     assigned: () => <MyTasks key="assigned" mode="assigned" intent={intentOf('assigned')} onIntentDone={done} />,
     workplans: () => <MyWorkPlans />,

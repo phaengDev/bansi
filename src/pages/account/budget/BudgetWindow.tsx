@@ -10,7 +10,7 @@ import { exportExcel } from '../../../utils/exportHelpers';
 import { useT } from '../../../context/LanguageContext';
 import { BUDGET_MENU, toRailNav } from '../config/SidebarPopup';
 import {
-  BUDGET_STATUS, budgetTitle, monthLabel, percentText, statusOf, useBudgets,
+  BUDGET_STATUS, budgetTitle, committedOf, monthLabel, percentText, statusOf, useBudgets,
   type BudgetRow, type Unbudgeted,
 } from './budgetApi';
 import { useFiscalYears } from '../../../utils/selectOption';
@@ -75,13 +75,15 @@ const BudgetWindow = () => {
       })), `budget-monthly_${data.fiscal.fiscal_code}`, sheet);
       return;
     }
+    const reserved = data.data.some((r) => r.reserved);
     exportExcel(data.data.map((r) => ({
       [name]: categoryText(r),
       [t('budgetAmount')]: r.amount,
       [t('budgetUsed')]: r.actual,
-      [t('budgetRemaining')]: r.amount - r.actual,
-      '%': percentText(r.amount, r.actual),
-      [t('status')]: t(BUDGET_STATUS[statusOf(r.amount, r.actual)].label),
+      ...(reserved ? { [t('budgetReserved')]: r.reserved ?? 0 } : {}),
+      [t('budgetRemaining')]: r.amount - committedOf(r),
+      '%': percentText(r.amount, committedOf(r)),
+      [t('status')]: t(BUDGET_STATUS[statusOf(r.amount, committedOf(r))].label),
     })), `budget_${data.fiscal.fiscal_code}`, sheet);
   };
 

@@ -60,6 +60,12 @@ const SOURCES: Record<string, { icon: string; tone: string }> = {
   ADVANCE_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
   ADVANCE_REPAY: { icon: 'fa-money-bill-wave', tone: 'is-in' },
   ADVANCE_REPAY_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
+  BUDGET_PAY: { icon: 'fa-file-invoice-dollar', tone: 'is-out' },
+  BUDGET_PAY_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
+  BUDGET_REFUND: { icon: 'fa-money-bill-wave', tone: 'is-in' },
+  BUDGET_REFUND_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
+  BUDGET_EXTRA: { icon: 'fa-file-invoice-dollar', tone: 'is-out' },
+  BUDGET_EXTRA_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
   TAX_PAYMENT: { icon: 'fa-building-columns', tone: 'is-out' },
   TAX_PAYMENT_CANCEL: { icon: 'fa-ban', tone: 'is-cancel' },
 };

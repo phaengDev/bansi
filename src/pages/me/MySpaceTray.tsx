@@ -5,7 +5,7 @@ import { useMyEmployee, type AccountMenu } from '../account/accountMenus';
 import type { ShortcutId } from '../account/DesktopShared';
 import { fullName } from '../hr/hrApi';
 import { HrAvatar } from '../hr/hrKit';
-import { dismissArrived, markReadLocally, pendingApprovals, pendingMeetings, refreshMyInbox, unreadNotifications, useMyInbox } from './meInbox';
+import { budgetTodo, dismissArrived, markReadLocally, pendingApprovals, pendingMeetings, refreshMyInbox, unreadNotifications, useMyInbox } from './meInbox';
 import { openMyPage } from './meNav';
 import { unreadChats, useChats } from './chat/chatStore';
 import { NotificationItem, newestFirst, openNotification } from './myNotificationKit';
@@ -133,7 +133,7 @@ const MySpaceTray = ({ menus, onOpenMenu, openIds }: {
 
   if (!me || !menus.length) return null;
 
-  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myTasks' ? pendingMeetings(inbox) : id === 'myChat' ? chats : id === 'myInbox' ? unread : 0);
+  const badgeOf = (id: ShortcutId) => (id === 'myTeam' ? approvals : id === 'myTasks' ? pendingMeetings(inbox) : id === 'myBudget' ? budgetTodo(inbox) : id === 'myChat' ? chats : id === 'myInbox' ? unread : 0);
   const go = (fn: () => void) => {
     setOpen(false);
     fn();

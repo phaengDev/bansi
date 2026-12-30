@@ -11,7 +11,7 @@ import { MAX_FILE, docIcon, fileSizeText } from './hrApi';
 export const OFFICE_FILE_TYPES = /\.(jpe?g|png|webp|pdf|docx?|xlsx?|pptx?)$/i;
 export const OFFICE_FILE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
-export type SavedFile = { _uuid: number; original_name: string; mime_type?: string | null; file_size: number; createdAt: string };
+export type SavedFile = { _uuid: number; original_name: string; mime_type?: string | null; file_size: number; createdAt?: string };
 
 /**
  * ກວດປະເພດ / ຂະໜາດ / ຈຳນວນ ແລ້ວສົ່ງໄຟລ໌ໃໝ່ໃຫ້ onAdd. dropProps ໃສ່ກ່ອງທີ່ໃຫ້ວາງໄດ້ — ກວມທັງຟອມ ດີກວ່າ:
@@ -85,7 +85,7 @@ const FileDropField = ({ files, pending = [], dragging, disabled, note, busy, on
               <i className={`fa-solid ${docIcon(file)}`} />
               <span>
                 <b>{file.original_name}</b>
-                <small>{fileSizeText(file.file_size)} · {moment(file.createdAt).format('DD/MM/YYYY')}</small>
+                <small>{[fileSizeText(file.file_size), file.createdAt && moment(file.createdAt).format('DD/MM/YYYY')].filter(Boolean).join(' · ')}</small>
               </span>
               <button type="button" className="acc-gl-act" title={t('hrDownload')} aria-label={t('hrDownload')} onClick={() => onDownload(file)}>
                 <i className="fa-solid fa-download" />

@@ -17,3 +17,7 @@ export const currencyTone = (c?: { genus?: string; name?: string } | null) => {
 /** ເງິນກີບຂຶ້ນກ່ອນ, ສະກຸນອື່ນຄົງລຳດັບເດີມ */
 export const kipFirst = <T>(list: T[], currencyOf: (item: T) => { genus?: string; name?: string } | null | undefined) =>
   [...list].sort((a, b) => Number(isKip(currencyOf(b))) - Number(isKip(currencyOf(a))));
+
+/** ສະກຸນຂອງບັນຊີເງິນຄັງ — null = ກີບ (ຄືກັນກັບ API) */
+export const currencyIdOf = (account: { treasury?: { currencyId?: number; currency?: { genus?: string; name?: string } } | null }) =>
+  (!account.treasury || isKip(account.treasury.currency) ? null : Number(account.treasury.currencyId));

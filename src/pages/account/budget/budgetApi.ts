@@ -39,6 +39,9 @@ export type BudgetRow = {
   actual_months: MonthAmounts;
   /** ຈຳນວນລາຍຈ່າຍທີ່ນັບ */
   count: number;
+  /** ໃບສະເໜີງົບທີ່ອະນຸມັດແລ້ວ ແຕ່ຍັງບໍ່ທັນເປັນລາຍຈ່າຍ (ຈອງໄວ້) — API ລຸ້ນເກົ່າ = ບໍ່ມີ */
+  reserved?: number;
+  reserved_count?: number;
 };
 
 /**
@@ -71,11 +74,13 @@ export type BudgetCheck =
       period: string;
       budget: number;
       used: number;
+      /** ໃບສະເໜີງົບອື່ນທີ່ອະນຸມັດແລ້ວ ຍັງບໍ່ທັນເປັນລາຍຈ່າຍ */
+      reserved?: number;
       /** ລາຍຈ່າຍນີ້ເປັນ LAK — null = ສະກຸນຂອງບັນຊີຍັງບໍ່ມີອັດຕາແລກປ່ຽນ */
       amount_lak: number | null;
       /** ງົບຄົງເຫຼືອຫຼັງບັນທຶກລາຍຈ່າຍນີ້ (ລົບ = ເກີນງົບ) */
       after: number;
-      month: { budget: number; used: number; after: number } | null;
+      month: { budget: number; used: number; reserved?: number; after: number } | null;
       missing_rate: number;
     };
 
@@ -96,6 +101,9 @@ export const BUDGET_STATUS: Record<BudgetStatus, { label: string; icon: string }
 export const STATUS_ORDER: BudgetStatus[] = ['over', 'near', 'full', 'using', 'idle'];
 
 const EPSILON = 0.005;
+
+/** ໃຊ້ແລ້ວ + ຈອງໄວ້ໃຫ້ໃບສະເໜີງົບທີ່ອະນຸມັດແລ້ວ — ຍອດເຫຼືອ ແລະ ສະຖານະຄິດຈາກຍອດນີ້ */
+export const committedOf = (row: { actual: number; reserved?: number }) => row.actual + (row.reserved ?? 0);
 
 export const statusOf = (budget: number, used: number): BudgetStatus => {
   if (used > budget + EPSILON) return 'over';

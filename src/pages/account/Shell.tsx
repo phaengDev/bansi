@@ -11,6 +11,7 @@ import { CALENDAR_PAGE, MODULE_PAGES, preloadWindows, settingsPage } from './win
 import WindowContent from './WindowContent';
 import { MY_WINDOWS, useMyPageRequest } from '../me/meNav';
 import MySpaceTray from '../me/MySpaceTray';
+import { useShowsMyBudget } from '../me/meInbox';
 import { useCreditAppRequest } from '../credit/creditNav';
 import QuoteHost from '../crm/QuoteHost';
 import AiAssistant from '../ai/AiAssistant';
@@ -107,7 +108,10 @@ const AccountShell: React.FC = () => {
   const setting = useAccountSetting();
   const settingLoaded = useAccountSettingLoaded();
   // ຊັບສົມບັດຄົງທີ່ / ລະບົບສິນເຊື່ອ ຂຶ້ນສະເພາະບໍລິສັດທີ່ເປີດໃຊ້ (ຕັ້ງຄ່າບັນຊີ → ຕັ້ງຄ່າທົ່ວໄປ) — ລໍຮູ້ຕັ້ງຄ່າກ່ອນ ບໍ່ໃຫ້ກະພິບຂຶ້ນ
+  // ສະເໜີງົບຂອງຂ້ອຍ ຂຶ້ນສະເພາະຫົວໜ້າ / ຄົນທີ່ HR ເພີ່ມ ຫຼື ເຄີຍມີໃບ
+  const showsMyBudget = useShowsMyBudget();
   const menus = useAccountMenus().filter((menu) => {
+    if (menu.id === 'myBudget') return showsMyBudget;
     const feature = menu.id === 'fixedAssets' ? 'use_fixed_assets' : CREDIT_WINDOWS.includes(menu.id) ? 'use_credit' : null;
     return !feature || (settingLoaded && featureOn(setting, feature));
   });
@@ -159,6 +163,7 @@ const AccountShell: React.FC = () => {
   const movementsWindow = usePopupWindow();
   const resignationsWindow = usePopupWindow();
   const assetsWindow = usePopupWindow();
+  const budgetRequestsWindow = usePopupWindow();
   const appraisalsWindow = usePopupWindow();
   const meetingsWindow = usePopupWindow();
   const tasksWindow = usePopupWindow();
@@ -169,6 +174,7 @@ const AccountShell: React.FC = () => {
   const myWorkWindow = usePopupWindow();
   const myPayWindow = usePopupWindow();
   const myMoneyWindow = usePopupWindow();
+  const myBudgetWindow = usePopupWindow();
   const myTasksWindow = usePopupWindow();
   const myTeamWindow = usePopupWindow();
   const myChatWindow = usePopupWindow();
@@ -201,6 +207,7 @@ const AccountShell: React.FC = () => {
     movements: movementsWindow,
     resignations: resignationsWindow,
     assets: assetsWindow,
+    budgetRequests: budgetRequestsWindow,
     appraisals: appraisalsWindow,
     meetings: meetingsWindow,
     tasks: tasksWindow,
@@ -211,6 +218,7 @@ const AccountShell: React.FC = () => {
     myWork: myWorkWindow,
     myPay: myPayWindow,
     myMoney: myMoneyWindow,
+    myBudget: myBudgetWindow,
     myTasks: myTasksWindow,
     myTeam: myTeamWindow,
     myChat: myChatWindow,

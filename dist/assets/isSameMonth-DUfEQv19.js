@@ -1,0 +1,1 @@
+import{Cn as e}from"./settingKit-Oga_5o9y.js";function t(t,n,r){let[i,a]=e(r?.in,t,n);return i.getFullYear()===a.getFullYear()&&i.getMonth()===a.getMonth()}export{t};

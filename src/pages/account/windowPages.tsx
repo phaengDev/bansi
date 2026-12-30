@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- ທະບຽນໜ້າຂອງໜ້າຕ່າງ (lazy): ບໍ່ມີ component ຂອງຕົນເອງໃຫ້ fast refresh */
 import { lazy, type ReactNode } from 'react';
 import AppPage from '../../components/Elements/AppPage';
-import { MY_CHAT_MENU, MY_INBOX_MENU, MY_MONEY_MENU, MY_PAY_MENU, MY_TASKS_MENU, MY_TEAM_MENU, MY_WORK_MENU } from './config/SidebarPopup';
+import { MY_BUDGET_MENU, MY_CHAT_MENU, MY_INBOX_MENU, MY_MONEY_MENU, MY_PAY_MENU, MY_TASKS_MENU, MY_TEAM_MENU, MY_WORK_MENU } from './config/SidebarPopup';
 import type { ShortcutId } from './DesktopShared';
 
 /**
@@ -37,13 +37,14 @@ const employees = page(['employees'], () => import('../hr/EmployeePage'));
 const movements = page(['movements'], () => import('../hr/movement/MovementPage'));
 const resignations = page(['resignations'], () => import('../hr/resignation/ResignationPage'));
 const assets = page(['assets'], () => import('../hr/asset/AssetPage'));
+const budgetRequests = page(['budgetRequests'], () => import('../hr/budget/BudgetRequestPage'));
 const appraisals = page(['appraisals'], () => import('../hr/appraisal/AppraisalPage'));
 const meetings = page(['meetings'], () => import('../hr/meeting/MeetingPage'));
 const tasks = page(['tasks'], () => import('../hr/task/TaskPage'));
 const hr = page(['hr'], () => import('../hr/HrWindow'));
 const attendance = page(['attendance'], () => import('../hr/attendance/AttendanceWindow'));
 const payroll = page(['payroll'], () => import('../hr/payroll/PayrollWindow'));
-const my = page(['myWork', 'myPay', 'myMoney', 'myTasks', 'myTeam', 'myChat', 'myInbox'], () => import('../me/MyWindow'));
+const my = page(['myWork', 'myPay', 'myMoney', 'myBudget', 'myTasks', 'myTeam', 'myChat', 'myInbox'], () => import('../me/MyWindow'));
 const platform = page(['platform'], () => import('../platform/PlatformWindow'));
 const calendar = page(['calendar'], () => import('../calendar'));
 const settings = page(['settings'], () => import('./setting/AccountSettingPage'));
@@ -72,6 +73,7 @@ const EmployeePage = lazy(employees);
 const MovementPage = lazy(movements);
 const ResignationPage = lazy(resignations);
 const AssetPage = lazy(assets);
+const BudgetRequestPage = lazy(budgetRequests);
 const AppraisalPage = lazy(appraisals);
 const MeetingPage = lazy(meetings);
 const TaskPage = lazy(tasks);
@@ -113,6 +115,7 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   movements: <AppPage showHeader={false}><MovementPage /></AppPage>,
   resignations: <AppPage showHeader={false}><ResignationPage /></AppPage>,
   assets: <AppPage showHeader={false}><AssetPage /></AppPage>,
+  budgetRequests: <AppPage showHeader={false}><BudgetRequestPage /></AppPage>,
   appraisals: <AppPage showHeader={false}><AppraisalPage /></AppPage>,
   meetings: <AppPage showHeader={false}><MeetingPage /></AppPage>,
   tasks: <AppPage showHeader={false}><TaskPage /></AppPage>,
@@ -122,6 +125,7 @@ export const MODULE_PAGES: Partial<Record<ShortcutId, ReactNode>> = {
   myWork: <MyWindow id="myWork" menu={MY_WORK_MENU} />,
   myPay: <MyWindow id="myPay" menu={MY_PAY_MENU} />,
   myMoney: <MyWindow id="myMoney" menu={MY_MONEY_MENU} />,
+  myBudget: <MyWindow id="myBudget" menu={MY_BUDGET_MENU} />,
   myTasks: <MyWindow id="myTasks" menu={MY_TASKS_MENU} />,
   myTeam: <MyWindow id="myTeam" menu={MY_TEAM_MENU} />,
   myChat: <MyWindow id="myChat" menu={MY_CHAT_MENU} />,

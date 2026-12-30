@@ -1,0 +1,367 @@
+// ===== ສະເໜີງົບ (pages/hr/budget, me/MyBudgets, journal/BudgetPayPage) — ລາຍການໃຊ້ .ast-* ຂອງໜ້າຊັບສິນ, ຟອມໃຊ້ .acc-ex-* ຂອງລາຍຈ່າຍ; prefix bgr- =====
+
+$bgr-ink: #14314d;
+$bgr-muted: #7b8a97;
+$bgr-line: #e3eaf0;
+
+// ---- ລາຍການໃບ: ໄອຄອນ, ຊື່ວຽກ, ຜູ້ສະເໜີ, ເງິນ, ສະຖານະ, ປຸ່ມ ----
+.bgr-list {
+  grid-template-columns: max-content minmax(180px, 1.5fr) minmax(170px, 1fr) max-content max-content max-content;
+
+  // ຫຼາຍກຸ່ມໃນໜ້າດຽວ: ຖັນທ້າຍກວ້າງຄົງທີ່ ເພື່ອໃຫ້ຕັ້ງກົງກັນທຸກກຸ່ມ
+  &.is-mine { grid-template-columns: max-content minmax(180px, 1fr) minmax(120px, max-content) 190px minmax(150px, max-content); }
+
+  @media (max-width: 1100px) {
+    &,
+    &.is-mine { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  }
+}
+
+.bgr-row {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover { border-color: #bcd3e6; box-shadow: 0 4px 14px rgba(15, 42, 61, 0.08); }
+  &:focus-visible { outline: 2px solid #1d7fc4; outline-offset: 2px; }
+
+  @media (max-width: 1100px) {
+    row-gap: 8px;
+
+    .bgr-person { grid-column: 2 / -1; grid-row: 2; }
+    .bgr-row-money { grid-column: 3; grid-row: 1; }
+    .bgr-row-state { grid-column: 2; align-items: flex-start; }
+    .ast-row-actions { grid-column: 3; }
+  }
+}
+
+.bgr-row-money {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+
+  b { color: $bgr-ink; font-size: 15px; font-weight: 800; white-space: nowrap; }
+  small { color: $bgr-muted; font-size: 11.5px; white-space: nowrap; }
+}
+
+.bgr-row-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.bgr-chevron { color: #b4c1cc; font-size: 12px; }
+
+.bgr-overdue {
+  color: #c4343a;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i { margin-right: 2px; font-size: 10.5px; }
+}
+
+.bgr-person {
+  min-width: 0;
+
+  > span { min-width: 0; }
+  b, small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+.bgr-left {
+  margin-left: 6px;
+  padding: 1px 7px;
+  color: #8a2b31;
+  background: #fdecee;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+// ---- ລາຍລະອຽດ ----
+.bgr-detail .acc-book-modal-head > .ast-cat-icon { width: 42px; height: 42px; }
+
+.bgr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  > .adv-heading,
+  > .adv-facts,
+  > .acc-bg-hint { margin: 0; }
+  > .adv-facts:empty { display: none; }
+
+  .lv-review-reason { border: 1px solid #f6e3bd; border-radius: 10px; }
+}
+
+.bgr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bgr-amount {
+  display: flex;
+  flex-direction: column;
+
+  small { color: $bgr-muted; font-size: 12px; }
+  b { color: $bgr-ink; font-size: 26px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+}
+
+.bgr-top-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+
+  small { color: $bgr-muted; font-size: 12px; }
+}
+
+// ຂັ້ນຕອນ: ຈຸດເຊື່ອມກັນດ້ວຍເສັ້ນ
+.bgr-steps {
+  display: flex;
+  margin: 0;
+  padding: 12px 6px;
+  background: #f7fafc;
+  border-radius: 12px;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    color: #93a3b1;
+
+    // ເສັ້ນຈາກຈຸດກ່ອນໜ້າ ມາຫາຈຸດນີ້
+    & + li::before {
+      position: absolute;
+      top: 14px;
+      right: calc(50% + 20px);
+      left: calc(-50% + 20px);
+      height: 2px;
+      content: '';
+      background: #dce5ec;
+      border-radius: 2px;
+    }
+
+    > span {
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      background: #fff;
+      border: 2px solid #dce5ec;
+      border-radius: 50%;
+      font-size: 12px;
+    }
+
+    small { font-size: 12px; font-weight: 600; text-align: center; }
+
+    &.is-done {
+      color: #0e7a52;
+
+      &::before { background: #8fd6b8 !important; }
+      > span { color: #fff; background: #16a37f; border-color: #16a37f; }
+    }
+
+    &.is-now {
+      color: #1559c9;
+
+      &::before { background: #8fd6b8 !important; }
+      > span { background: #e8f1ff; border-color: #1d7fc4; }
+    }
+
+    &.is-stopped {
+      color: #c4343a;
+
+      > span { color: #fff; background: #e5484d; border-color: #e5484d; }
+    }
+  }
+}
+
+.acc-bg-note.bgr-review {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  font-size: 13px;
+
+  > i { flex: none; margin-top: 4px; font-size: 11px; }
+  small { opacity: 0.8; }
+  &.is-bad { color: #a12a30; background: #fff1f1; border-color: #f6caca; }
+}
+
+.acc-gl-table.bgr-items {
+  min-width: 0;
+
+  .bgr-no { width: 34px; color: #9aa8b4; }
+  tbody b { color: $bgr-ink; font-weight: 700; }
+}
+
+.bgr-sum .is-left b { color: #0e7a52; }
+@media (max-width: 560px) { .bgr-sum { > span { padding: 9px 10px; } b { font-size: 13.5px; white-space: nowrap; } } }
+
+.bgr-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; align-items: flex-start; gap: 10px; }
+  li > span:last-child { display: flex; min-width: 0; flex-direction: column; }
+  b { color: $bgr-ink; font-size: 13px; font-weight: 700; }
+  small { color: $bgr-muted; font-size: 11.5px; }
+}
+
+.bgr-log-note { color: #3d5266; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+// ---- ຟອມສະຫຼຸບ: ລາຍການ + ຍອດໃຊ້ຈິງ ----
+.bgr-actuals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bgr-actual-tools { display: flex; justify-content: flex-end; }
+
+.bgr-actual {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(130px, 200px) 30px;
+  align-items: center;
+  gap: 10px;
+
+  .rs-input-group .rs-input { font-variant-numeric: tabular-nums; text-align: right; }
+
+  &.is-over .rs-input-group { background: #fff7f7; border-color: #e5a0a4; }
+}
+
+.bgr-actual-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+
+  b { color: $bgr-ink; font-size: 13.5px; overflow-wrap: anywhere; }
+  small { color: $bgr-muted; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+}
+
+.bgr-actuals > .acc-ex-add { align-self: flex-start; }
+// ແຖວລາຍການ (6 ຖັນ) ຕ້ອງການຄວາມກວ້າງ — ເທົ່າຟອມລາຍຈ່າຍ
+.rs-modal.acc-book-modal.acs-modal.bgr-form.is-lines { --rs-modal-size: 940px; }
+
+.bgr-form {
+  .bgr-sum { margin-bottom: 10px; }
+
+  // ປຸ່ມເພີ່ມແຖວຂອງຟອມລາຍຈ່າຍເປັນສີແດງ — ໃນຟອມນີ້ໃຊ້ສີຫຼັກ
+  .acc-ex-add {
+    color: var(--book-accent);
+    border-color: currentColor;
+
+    &:hover { background: #f3f8fc; }
+  }
+}
+
+.bgr-tip {
+  margin: 0;
+  color: #5b6f80;
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i { margin-right: 4px; color: #1d7fc4; }
+}
+
+// ---- ອະນຸມັດຄຳຂໍ (ຂອງຂ້ອຍ): ລາຍການ + ງົບທີ່ເຫຼືອ + ໄຟລ໌ ໃນບັດ ----
+.bgr-apv {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .acc-bg-hint { margin: 0; }
+}
+
+// ---- ຈ່າຍ / ຢືນຢັນ: ຍອດ, ຕົວເລືອກ, ບັນຊີ, ການລົງບັນຊີ ຫ່າງກັນພໍດີ ----
+.bgr-pay .acc-book-main {
+  .rs-form-stack:has(> .pay-pay-total, > .bgr-sum) > * + * { margin-top: 18px; }
+  .bgr-tip { margin-top: 10px; }
+}
+
+// ---- ຕັ້ງຄ່າ ----
+.bgr-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    color: #24425e;
+    background: #eef4f9;
+    border-radius: 20px;
+    font-size: 12.5px;
+    font-weight: 600;
+
+    i { color: #7d93a6; font-size: 10.5px; }
+  }
+
+  em { color: $bgr-muted; font-size: 12.5px; }
+}
+
+.bgr-extra {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fafcfd;
+  border: 1px solid $bgr-line;
+  border-radius: 10px;
+
+  > span { min-width: 0; }
+  > span > b { display: block; margin-bottom: 6px; color: $bgr-ink; font-size: 13px; }
+  .bgr-names { margin-bottom: 0; }
+  > button { flex: none; }
+}
+
+// ບັດສະເໜີງົບມີຕາຕະລາງ — ກວ້າງກວ່າບັດຄຳຂໍອື່ນ
+.my-apv-cards:has(.bgr-apv) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)) !important; }
+.bgr-apv .bgr-sum b { font-size: 14px; white-space: nowrap; }
+
+// ---- ຂອງຂ້ອຍ / ວຽກຈາກ HR ----
+.bgr-held {
+  color: #5b6f80;
+  font-size: 13px;
+
+  i { margin-right: 4px; color: #1d7fc4; }
+  b { margin-left: 4px; color: $bgr-ink; font-size: 15px; font-weight: 800; }
+}
+
+.bgr-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+// ຈ່າຍຕາມໃບສະເໜີງົບ (ຟອມລາຍຈ່າຍ): ຍອດທີ່ອະນຸມັດ
+.acc-ex-approved {
+  margin: 0;
+  padding: 8px 12px;
+  color: #1d5f8f;
+  background: #e9f3fb;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+
+  &.is-over { color: #a12a30; background: #fff1f1; }
+}
+
+.acc-bg-held { display: block; color: #7b8a97; font-size: 11px; font-weight: 500; white-space: nowrap; }

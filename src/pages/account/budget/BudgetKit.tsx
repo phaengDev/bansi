@@ -42,14 +42,15 @@ export const BudgetName = ({ row, children }: { row: BudgetRow | Unbudgeted; chi
 
 /**
  * ແຖບຄວາມຄືບໜ້າ — ສີຕາມສະຖານະ, ເກີນງົບ = ເຕັມແຖບ; plan = ງົບທີ່ຄວນໃຊ້ຮອດມື້ນີ້ (ຂີດຕັ້ງ) —
- * ແຖບຍາວກາຍຂີດ = ໃຊ້ໄວກວ່າແຜນ
+ * ແຖບຍາວກາຍຂີດ = ໃຊ້ໄວກວ່າແຜນ; held = ຈອງໄວ້ໃຫ້ໃບສະເໜີງົບ (ແຖບສີຈາງ ຕໍ່ທ້າຍຍອດທີ່ໃຊ້ແລ້ວ)
  */
-export const BudgetBar = ({ budget, used, plan }: { budget: number; used: number; plan?: number }) => {
+export const BudgetBar = ({ budget, used, held = 0, plan }: { budget: number; used: number; held?: number; plan?: number }) => {
   const t = useT();
-  const status = statusOf(budget, used);
+  const status = statusOf(budget, used + held);
   const planPct = budget > 0 && plan !== undefined ? Math.min(100, (plan / budget) * 100) : null;
   return (
     <span className={`acc-bg-bar is-${status}`}>
+      {held > 0 && <s style={{ width: `${Math.min(100, percentOf(budget, used + held))}%` }} title={`${t('budgetReserved')}: ${kip(held)}`} />}
       <i style={{ width: `${Math.min(100, percentOf(budget, used))}%` }} />
       {planPct !== null && planPct > 0 && planPct < 100 && (
         <em style={{ left: `${planPct}%` }} title={`${t('budgetPlanMarker')}: ${kip(plan!)}`} />
@@ -59,18 +60,19 @@ export const BudgetBar = ({ budget, used, plan }: { budget: number; used: number
 };
 
 /** ແຖບ + % + ສະຖານະ ໃນແຖວດຽວ (ຕາຕະລາງ, ລາຍລະອຽດ) */
-export const BudgetProgress = ({ budget, used, plan }: { budget: number; used: number; plan?: number }) => (
+export const BudgetProgress = ({ budget, used, held = 0, plan }: { budget: number; used: number; held?: number; plan?: number }) => (
   <span className="acc-bg-progress">
-    <BudgetBar budget={budget} used={used} plan={plan} />
-    <b>{percentText(budget, used)}</b>
+    <BudgetBar budget={budget} used={used} held={held} plan={plan} />
+    <b>{percentText(budget, used + held)}</b>
   </span>
 );
 
 /**
  * ງົບຂອງປະເພດທີ່ເລືອກ ໃນຟອມລາຍຈ່າຍ (POST /budget/check) — ໃຊ້ແລ້ວ / ງົບ, ຍອດເຫຼືອຫຼັງຈ່າຍ ແລະ ຄຳເຕືອນເກີນງົບ
- * (ທັງປີ ແລະ ເດືອນ ສຳລັບງົບທີ່ແບ່ງລາຍເດືອນ). ເຕືອນເທົ່ານັ້ນ — ບັນທຶກໄດ້ຄືເກົ່າ
+ * (ທັງປີ ແລະ ເດືອນ ສຳລັບງົບທີ່ແບ່ງລາຍເດືອນ). ເຕືອນເທົ່ານັ້ນ — ບັນທຶກໄດ້ຄືເກົ່າ.
+ * request = ໃຊ້ກັບໃບສະເໜີງົບ (ຄຳເວົ້າສຳລັບຜູ້ອະນຸມັດ)
  */
-export const BudgetHint = ({ check }: { check: BudgetCheck | null }) => {
+export const BudgetHint = ({ check, request }: { check: BudgetCheck | null; request?: boolean }) => {
   const t = useT();
   if (!check) return null;
   if (!check.has_budget) {
@@ -81,6 +83,7 @@ export const BudgetHint = ({ check }: { check: BudgetCheck | null }) => {
     );
   }
   const adding = check.amount_lak ?? 0;
+  const reserved = check.reserved ?? 0;
   const yearOver = check.after < 0;
   const monthOver = !!check.month && check.month.after < 0;
   const over = yearOver || monthOver;
@@ -88,14 +91,15 @@ export const BudgetHint = ({ check }: { check: BudgetCheck | null }) => {
     <div className={`acc-bg-hint${over ? ' is-over' : ''}`}>
       <div className="acc-bg-hint-head">
         <span><i className="fa-solid fa-bullseye" /> {t('accountAppBudget')} {check.fiscal_code} <BudgetSubTag name={check.sub_name} /></span>
-        <b>{kip(check.used + adding)} / {kip(check.budget)}</b>
+        <b>{kip(check.used + reserved + adding)} / {kip(check.budget)}</b>
       </div>
-      <BudgetBar budget={check.budget} used={check.used + adding} />
+      <BudgetBar budget={check.budget} used={check.used + adding} held={reserved} />
       <div className="acc-bg-hint-rows">
         <span><small>{t('budgetUsed')}</small> {kip(check.used)}</span>
-        {adding > 0 && <span><small>{t('expenseBudgetThis')}</small> {kip(adding)}</span>}
+        {reserved > 0 && <span title={t('budgetReservedHint')}><small>{t('budgetReserved')}</small> {kip(reserved)}</span>}
+        {adding > 0 && <span><small>{t(request ? 'bgrThis' : 'expenseBudgetThis')}</small> {kip(adding)}</span>}
         <span className={yearOver ? 'is-bad' : ''}>
-          <small>{t(yearOver ? 'budgetOverBy' : 'expenseBudgetAfter')}</small> {kip(Math.abs(check.after))}
+          <small>{t(yearOver ? 'budgetOverBy' : request ? 'bgrLeftAfter' : 'expenseBudgetAfter')}</small> {kip(Math.abs(check.after))}
         </span>
         {check.month && (
           <span className={monthOver ? 'is-bad' : ''}>
@@ -108,7 +112,7 @@ export const BudgetHint = ({ check }: { check: BudgetCheck | null }) => {
         <p><i className="fa-solid fa-circle-info" /> {t('expenseBudgetNoRate')}</p>
       )}
       {over && (
-        <p><i className="fa-solid fa-triangle-exclamation" /> {t(yearOver ? 'expenseBudgetOver' : 'expenseBudgetMonthOver')}</p>
+        <p><i className="fa-solid fa-triangle-exclamation" /> {t(request ? (yearOver ? 'bgrOverYear' : 'bgrOverMonth') : yearOver ? 'expenseBudgetOver' : 'expenseBudgetMonthOver')}</p>
       )}
     </div>
   );

@@ -36,6 +36,7 @@ export const APP_APPROVALS = [
   { key: 'approve_leave', label: 'hrApproveLeave', icon: 'fa-umbrella-beach' },
   { key: 'approve_correction', label: 'hrApproveCorrection', icon: 'fa-fingerprint' },
   { key: 'approve_advance', label: 'hrApproveAdvance', icon: 'fa-hand-holding-dollar' },
+  { key: 'approve_budget', label: 'hrApproveBudget', icon: 'fa-file-invoice-dollar' },
   { key: 'approve_movement', label: 'hrApproveMovement', icon: 'fa-right-left' },
   { key: 'approve_asset', label: 'hrApproveAsset', icon: 'fa-laptop' },
   { key: 'approve_overtime', label: 'hrApproveOvertime', icon: 'fa-business-time' },
@@ -92,6 +93,7 @@ export type User = {
   approve_correction?: number;
   approve_advance?: number;
   approve_asset?: number;
+  approve_budget?: number;
   /** ຄຳຂໍ OT + ແລກກະ ຈາກ app (ຂັ້ນ HR) */
   approve_overtime?: number;
   /** 1 = ຜູ້ອຳນວຍການຝ່າຍຂາຍ (CRM): ເຫັນ ແລະ ເລືອກໄດ້ທຸກຄົນໃນບໍລິສັດ — ກົດຢູ່ api crmPeople.ts */

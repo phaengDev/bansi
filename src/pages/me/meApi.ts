@@ -8,6 +8,8 @@ import type { AttendanceDay } from '../hr/attendance/attendanceKit';
 import type { EmployeeRef } from '../hr/hrApi';
 import type { PersonBranch } from '../hr/branch/branchKit';
 import type { LeaveFile } from '../hr/attendance/LeaveFiles';
+import type { BudgetRequestDetailRow } from '../hr/budget/budgetRequestApi';
+import type { BudgetCheck } from '../account/budget/budgetApi';
 
 /**
  * ພື້ນທີ່ຂອງຂ້ອຍ — ຂໍ້ມູນຂອງພະນັກງານເອງຜ່ານ route /…/me (ຄືກັນກັບ app ພະນັກງານ). backend ຮັບ token ຂອງຜູ້ໃຊ້ລະບົບ
@@ -175,9 +177,16 @@ export type MyNoteBook = { data: MyNote[]; folders: MyNoteFolder[] };
  * (ອະນຸມັດລາພັກຂອງລູກທີມຂັ້ນທຳອິດ). overtime / swap = ຂັ້ນຫົວໜ້າທີມ ແລະ ຂັ້ນສຸດທ້າຍ (approve_overtime) ໃນແຖບດຽວ.
  * ບໍ່ເຫັນ ແລະ ອະນຸມັດຄຳຂໍຂອງຕົນເອງບໍ່ໄດ້
  */
-export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance' | 'movement' | 'overtime' | 'swap';
-export type MyApprovals = { rights: Record<ApprovalKind, boolean>; pending: Record<ApprovalKind, number> };
-export type ApprovalState = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type ApprovalKind = 'team' | 'leave' | 'correction' | 'advance' | 'budget' | 'movement' | 'overtime' | 'swap';
+export type MyApprovals = {
+  rights: Record<ApprovalKind, boolean>;
+  pending: Record<ApprovalKind, number>;
+  /** ເມນູ ສະເໜີງົບຂອງຂ້ອຍ: ສະແດງບໍ, ໃບທີ່ຂ້ອຍຕ້ອງສະຫຼຸບ / ແກ້ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  budget?: { show: boolean; can_propose: boolean; to_settle: number; returned: number };
+};
+export type ApprovalState = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'returned';
+/** return = ສົ່ງກັບໃຫ້ແກ້ (ສະເໜີງົບ) */
+export type ApprovalAction = 'approve' | 'reject' | 'return';
 /** ຄຳຂໍໃນຮູບແບບດຽວກັນທຸກປະເພດ (backend ຂຽນຫົວຂໍ້ / ລາຍລະອຽດ / ຄຳເຕືອນໃຫ້ແລ້ວ) */
 export type ApprovalItem = {
   _uuid: number;
@@ -194,6 +203,10 @@ export type ApprovalItem = {
   reviewer: string | null;
   /** OT / ແລກກະ: ຍັງບໍ່ຮອດຂັ້ນຂອງຂ້ອຍ (ລໍເພື່ອນຕອບ / ລໍຫົວໜ້າທີມຄົນອື່ນ) — ເຫດຜົນ; ສະແດງແຕ່ບໍ່ມີປຸ່ມ */
   locked?: string | null;
+  /** ສິ່ງທີ່ເຮັດໄດ້ — ບໍ່ສົ່ງມາ = ອະນຸມັດ / ປະຕິເສດ */
+  actions?: ApprovalAction[];
+  /** ໃບສະເໜີງົບ: ລາຍການ, ໄຟລ໌ ແລະ ງົບທີ່ເຫຼືອ (remaining) */
+  budget?: Omit<BudgetRequestDetailRow, 'can' | 'logs' | 'budget'> & { remaining: BudgetCheck | null };
   /** branch = ຊື່ສາຂາ (null = ບໍລິສັດບໍ່ໃຊ້ສາຂາ) */
   person: { _uuid: number; emp_code: string; name: string; profile_url: string | null; department: string | null; position: string | null; branch?: string | null };
 };

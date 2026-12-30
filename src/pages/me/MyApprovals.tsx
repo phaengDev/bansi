@@ -7,25 +7,30 @@ import { Notific } from '../../utils/Notification';
 import { useT } from '../../context/LanguageContext';
 import { useGetData } from '../hr/attendance/attendanceApi';
 import { REQUEST_STATUSES, REQ_APPROVED, REQ_CANCELLED, REQ_PENDING, REQ_REJECTED, StatusTag } from '../hr/attendance/requestKit';
-import { LeaveFileChips } from '../hr/attendance/LeaveFiles';
+import { LeaveFileChips, LeaveFileGallery } from '../hr/attendance/LeaveFiles';
 import { HrAvatar } from '../hr/hrKit';
 import { SettingModal } from '../account/setting/settingKit';
 import { APPROVAL_KINDS, refreshMyInbox, useMyInbox } from './meInbox';
-import { idOf, type ApprovalItem, type ApprovalKind, type ApprovalList, type ApprovalState, type MyIntent } from './meApi';
+import { BudgetHint } from '../account/budget/BudgetKit';
+import { MY_FILES } from '../hr/budget/budgetRequestApi';
+import { BudgetItemsTable, SettleSummary } from '../hr/budget/budgetRequestKit';
+import { idOf, type ApprovalAction, type ApprovalItem, type ApprovalKind, type ApprovalList, type ApprovalState, type MyIntent } from './meApi';
 
 /** ແຕ່ລະປະເພດຄຳຂໍ: ຊື່ແຖບ, ໄອຄອນ, ຄຳອະທິບາຍ ແລະ ຄຳອະທິບາຍຂອງການອະນຸມັດ */
 const KIND_META: Record<ApprovalKind, { label: string; icon: string; note: string; approveHint: string }> = {
   team: { label: 'myApvTeam', icon: 'fa-people-group', note: 'myApvTeamNote', approveHint: 'myApvTeamApproveHint' },
   leave: { label: 'myApvLeave', icon: 'fa-plane-departure', note: 'myApvHrNote', approveHint: 'myApvLeaveApproveHint' },
   correction: { label: 'myApvCorrection', icon: 'fa-fingerprint', note: 'myApvHrNote', approveHint: 'corrApproveHint' },
+  budget: { label: 'myApvBudget', icon: 'fa-file-invoice-dollar', note: 'myApvBudgetNote', approveHint: 'myApvBudgetApproveHint' },
   advance: { label: 'myApvAdvance', icon: 'fa-hand-holding-dollar', note: 'myApvAdvanceNote', approveHint: 'myApvAdvanceApproveHint' },
   movement: { label: 'myApvMovement', icon: 'fa-right-left', note: 'myApvMovementNote', approveHint: 'myApvMovementApproveHint' },
   overtime: { label: 'myApvOvertime', icon: 'fa-business-time', note: 'myApvOvertimeNote', approveHint: 'myApvOvertimeApproveHint' },
   swap: { label: 'myApvSwap', icon: 'fa-people-arrows', note: 'myApvSwapNote', approveHint: 'myApvSwapApproveHint' },
 };
 
-const STATE_STATUS: Record<ApprovalState, number> = { pending: REQ_PENDING, approved: REQ_APPROVED, rejected: REQ_REJECTED, cancelled: REQ_CANCELLED };
-const stateMeta = (state: ApprovalState) => REQUEST_STATUSES[STATE_STATUS[state] ?? REQ_PENDING];
+const RETURNED = { label: 'bgrReturned', tone: 'is-late', icon: 'fa-rotate-left' };
+const STATE_STATUS: Record<Exclude<ApprovalState, 'returned'>, number> = { pending: REQ_PENDING, approved: REQ_APPROVED, rejected: REQ_REJECTED, cancelled: REQ_CANCELLED };
+const stateMeta = (state: ApprovalState) => (state === 'returned' ? RETURNED : REQUEST_STATUSES[STATE_STATUS[state] ?? REQ_PENDING]);
 
 const when = (date: string | null) => (date ? moment(date).format('DD/MM/YYYY HH:mm') : '—');
 
@@ -38,6 +43,17 @@ const Requester = ({ item, trailing }: { item: ApprovalItem; trailing?: ReactNod
       <small>{[item.person.emp_code, item.person.department, item.person.branch, item.person.position].filter(Boolean).join(' · ')}</small>
     </span>
     {trailing}
+  </div>
+);
+
+/** ໃບສະເໜີງົບ: ລາຍການ + ລວມ, ງົບທີ່ເຫຼືອ, (ໃຊ້ເກີນ) ໄດ້ຮັບ / ໃຊ້ຈິງ ແລະ ໄຟລ໌ */
+const BudgetPart = ({ budget }: { budget: NonNullable<ApprovalItem['budget']> }) => (
+  <div className="bgr-apv">
+    <BudgetItemsTable row={budget} />
+    <SettleSummary row={budget} />
+    {budget.remaining && <BudgetHint check={budget.remaining} request />}
+    <LeaveFileGallery files={budget.quotes} path={MY_FILES} label="bgrQuotes" />
+    <LeaveFileGallery files={budget.receipts} path={MY_FILES} label="bgrReceipts" />
   </div>
 );
 
@@ -61,23 +77,36 @@ const Details = ({ item }: { item: ApprovalItem }) => {
           <p>{item.reason}</p>
         </div>
       )}
-      {!!item.files.length && (
+      {item.budget && item.state === 'pending' && <BudgetPart budget={item.budget} />}
+      {/* ສະເໜີງົບ: ໄຟລ໌ຢູ່ໃນ BudgetPart ແລ້ວ */}
+      {!item.budget && !!item.files.length && (
         <p className="my-apv-files"><span>{t('lvFiles')}</span> <LeaveFileChips files={item.files} self /></p>
       )}
     </>
   );
 };
 
-/** ອະນຸມັດ / ປະຕິເສດ + ໝາຍເຫດ (ຜູ້ຂໍເຫັນ) → PUT /approve/me/:kind/:id/(approve|reject) — ຂັ້ນຕອນດຽວກັບ HR ໃນເວັບ */
-const DecideModal = ({ item, approve, onClose, onSaved }: { item: ApprovalItem; approve: boolean; onClose: () => void; onSaved: () => void }) => {
+/** ປຸ່ມຕັດສິນ — ສົ່ງກັບໃຫ້ແກ້ ມີສະເພາະປະເພດທີ່ API ສົ່ງ actions ມາ (ສະເໜີງົບ) */
+const ACTIONS: Record<ApprovalAction, { label: string; title: string; hint: string; icon: string; modalIcon: string; button: string; note: string }> = {
+  approve: { label: 'leaveApprove', title: 'leaveApprove', hint: '', icon: 'fa-check', modalIcon: 'fa-circle-check', button: 'is-approve', note: 'myApvNoteApproveAny' },
+  return: { label: 'bgrReturn', title: 'bgrReturn', hint: 'bgrReturnHint', icon: 'fa-rotate-left', modalIcon: 'fa-rotate-left', button: 'is-return', note: 'bgrFixWhat' },
+  reject: { label: 'leaveReject', title: 'leaveReject', hint: 'myApvRejectHint', icon: 'fa-xmark', modalIcon: 'fa-circle-xmark', button: 'is-reject', note: 'myApvNoteReject' },
+};
+const actionsOf = (item: ApprovalItem): ApprovalAction[] => [...(item.actions ?? (['approve', 'reject'] as ApprovalAction[]))].reverse();
+
+/** ອະນຸມັດ / ປະຕິເສດ / ສົ່ງກັບໃຫ້ແກ້ + ໝາຍເຫດ (ຜູ້ຂໍເຫັນ; ສົ່ງກັບ = ຕ້ອງບອກ) → PUT /approve/me/:kind/:id/(approve|reject|return) — ຂັ້ນຕອນດຽວກັບ HR ໃນເວັບ */
+const DecideModal = ({ item, action, onClose, onSaved }: { item: ApprovalItem; action: ApprovalAction; onClose: () => void; onSaved: () => void }) => {
   const t = useT();
+  const approve = action === 'approve';
+  const meta = ACTIONS[action];
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
+    if (action === 'return' && !note.trim()) return Notific.warning('bgrFixWhatRequired');
     try {
       setSaving(true);
-      const res = await putApi(`/approve/me/${item.kind}/${idOf(item)}/${approve ? 'approve' : 'reject'}`, { note: note.trim() });
+      const res = await putApi(`/approve/me/${item.kind}/${idOf(item)}/${action}`, { note: note.trim() });
       Notific.success(res.data?.message ?? 'saveSuccessDone');
       onSaved();
       onClose();
@@ -90,21 +119,21 @@ const DecideModal = ({ item, approve, onClose, onSaved }: { item: ApprovalItem; 
 
   return (
     <SettingModal
-      title={`${t(approve ? 'leaveApprove' : 'leaveReject')} · ${t(KIND_META[item.kind].label)}`}
-      hint={t(approve ? KIND_META[item.kind].approveHint : 'myApvRejectHint')}
-      icon={approve ? 'fa-circle-check' : 'fa-circle-xmark'}
+      title={`${t(meta.title)} · ${t(KIND_META[item.kind].label)}`}
+      hint={t(approve ? KIND_META[item.kind].approveHint : meta.hint)}
+      icon={meta.modalIcon}
       saving={saving}
       onClose={onClose}
       onSubmit={submit}
-      className={`lv-review-modal${approve ? '' : ' is-reject'}`}
-      submit={{ label: t(approve ? 'leaveApprove' : 'leaveReject'), icon: approve ? 'fa-check' : 'fa-xmark', danger: !approve }}
+      className={`lv-review-modal${action === 'reject' ? ' is-reject' : ''}`}
+      submit={{ label: t(meta.label), icon: meta.icon, danger: action === 'reject' }}
     >
       <div className="lv-review">
         <Requester item={item} trailing={<small className="my-apv-when">{when(item.created_at)}</small>} />
         <Details item={item} />
         <div className="lv-review-field">
-          <label>{t('myApvNote')}</label>
-          <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} placeholder={t(!approve ? 'myApvNoteReject' : item.kind === 'leave' || item.kind === 'team' ? 'myApvNoteApprove' : 'myApvNoteApproveAny')} />
+          <label>{t(action === 'return' ? 'bgrFixWhat' : 'myApvNote')}{action === 'return' && <span className="text-danger">*</span>}</label>
+          <Input as="textarea" rows={3} value={note} onChange={setNote} maxLength={255} placeholder={t(approve && (item.kind === 'leave' || item.kind === 'team') ? 'myApvNoteApprove' : action === 'return' ? 'reasonPlaceholder' : meta.note)} />
         </div>
       </div>
     </SettingModal>
@@ -112,7 +141,7 @@ const DecideModal = ({ item, approve, onClose, onSaved }: { item: ApprovalItem; 
 };
 
 /**
- * ອະນຸມັດຄຳຂໍ — ແຖບຕາມສິດ (ລາພັກລູກທີມ = ເປັນຫົວໜ້າທີມ; ລາພັກ / ລືມສະແກນ / ເບີກເງິນ = HR ຕິກສິດໃຫ້ໃນຟອມຜູ້ໃຊ້;
+ * ອະນຸມັດຄຳຂໍ — ແຖບຕາມສິດ (ລາພັກລູກທີມ = ເປັນຫົວໜ້າທີມ; ລາພັກ / ລືມສະແກນ / ເບີກເງິນ / ສະເໜີງົບ = HR ຕິກສິດໃຫ້ໃນຟອມຜູ້ໃຊ້;
  * ຂໍ OT / ແລກກະ = ຫົວໜ້າທີມຂອງຄຳຂໍ ຫຼື ສິດ "ອະນຸມັດ OT / ແລກກະ" — ທີ່ຍັງລໍຂັ້ນກ່ອນ ສະແດງແຍກ ບໍ່ມີປຸ່ມ).
  * ລໍຖ້າ (ເກົ່າສຸດກ່ອນ) ພ້ອມປຸ່ມອະນຸມັດ / ປະຕິເສດ, ແລະ ທີ່ຕັດສິນແລ້ວໃນ 30 ມື້. ຄຳຂໍຂອງຕົນເອງບໍ່ສະແດງ
  */
@@ -124,7 +153,7 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
   // ຍັງບໍ່ເລືອກ = ແຖບທຳອິດທີ່ມີຄຳຂໍລໍຢູ່ (ບໍ່ດັ່ງນັ້ນ ແຖບທຳອິດ)
   const kind = picked && kinds.includes(picked) ? picked : kinds.find((k) => Number(inbox.approvals?.pending[k]) > 0) ?? kinds[0] ?? null;
   const { data, loading, reload } = useGetData<ApprovalList>(`/approve/me/${kind ?? 'team'}`, kind ? {} : null);
-  const [deciding, setDeciding] = useState<{ item: ApprovalItem; approve: boolean } | null>(null);
+  const [deciding, setDeciding] = useState<{ item: ApprovalItem; action: ApprovalAction } | null>(null);
 
   // ຈາກແຈ້ງເຕືອນ "ມີຄຳຂໍລໍທ່ານອະນຸມັດ" — ໄປແຖບຂອງປະເພດນັ້ນ
   useEffect(() => {
@@ -189,12 +218,11 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
                     <Requester item={item} trailing={<small className="my-apv-when">{when(item.created_at)}</small>} />
                     <Details item={item} />
                     <footer>
-                      <button type="button" className="lv-act is-reject" onClick={() => setDeciding({ item, approve: false })}>
-                        <i className="fa-solid fa-xmark" /> {t('leaveReject')}
-                      </button>
-                      <button type="button" className="lv-act is-approve" onClick={() => setDeciding({ item, approve: true })}>
-                        <i className="fa-solid fa-check" /> {t('leaveApprove')}
-                      </button>
+                      {actionsOf(item).map((action) => (
+                        <button key={action} type="button" className={`lv-act ${ACTIONS[action].button}`} onClick={() => setDeciding({ item, action })}>
+                          <i className={`fa-solid ${ACTIONS[action].icon}`} /> {t(ACTIONS[action].label)}
+                        </button>
+                      ))}
                     </footer>
                   </article>
                 ))}
@@ -263,7 +291,7 @@ const MyApprovals = ({ intent, onIntentDone }: { intent?: MyIntent | null; onInt
         </div>
       )}
 
-      {deciding && <DecideModal item={deciding.item} approve={deciding.approve} onClose={() => setDeciding(null)} onSaved={refresh} />}
+      {deciding && <DecideModal item={deciding.item} action={deciding.action} onClose={() => setDeciding(null)} onSaved={refresh} />}
     </div>
   );
 };

@@ -8,7 +8,7 @@ import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
 import { currencySymbol } from '../ledger/currency';
-import ExpenseForm, { expenseDateOf, type Expense } from './ExpenseForm';
+import ExpenseForm, { expenseDateOf, expenseSource, type Expense } from './ExpenseForm';
 import ExpenseDetail from './ExpenseDetail';
 import { RecurringForm } from './RecurringExpensePage';
 import { DailyChart, DayHead, MonthSwitch } from './JournalParts';
@@ -227,6 +227,7 @@ const ExpensePage = ({ startNew = false }: { startNew?: boolean }) => {
                 <ul>
                   {items.map((r) => {
                     const active = isActive(r);
+                    const source = expenseSource(r);
                     const acc = r.acount;
                     const symbol = currencySymbol(curOf(r));
                     const recorded = moment(r.createdAt);
@@ -263,7 +264,8 @@ const ExpensePage = ({ startNew = false }: { startNew?: boolean }) => {
                               </span>
                             )}
                             {!active && <span className="acc-jr-pill">{t('incomeCancelled')}</span>}
-                            {!!r.payroll_id && <span className="acc-jr-payroll" title={t('expenseFromPayrollNote')}><i className="fa-solid fa-money-check-dollar" /> {t('expenseFromPayroll')}</span>}
+                            {source && <span className="acc-jr-payroll" title={t(source.note)}><i className={`fa-solid ${source.icon}`} /> {t(source.label)}</span>}
+                            {!!r.budget_request_id && <span className="acc-jr-payroll"><i className="fa-solid fa-file-invoice-dollar" /> {t('bgrMenu')}</span>}
                             {backdated && (
                               <span className="acc-jr-backdated" title={recorded.format('DD/MM/YYYY HH:mm')}>
                                 <i className="fa-solid fa-clock-rotate-left" /> {t('incomeBackdated')}
@@ -312,8 +314,8 @@ const ExpensePage = ({ startNew = false }: { startNew?: boolean }) => {
                               >
                                 <i className="fa-solid fa-pen" />
                               </button>
-                              <button type="button" className="acc-jr-act is-danger" disabled={!canDelete || !!r.payroll_id}
-                                title={t(r.payroll_id ? 'expenseFromPayrollNote' : 'expenseCancel')} aria-label={t('expenseCancel')} onClick={() => cancelExpense(r)}
+                              <button type="button" className="acc-jr-act is-danger" disabled={!canDelete || !!source}
+                                title={t(source?.note ?? 'expenseCancel')} aria-label={t('expenseCancel')} onClick={() => cancelExpense(r)}
                               >
                                 <i className="fa-solid fa-ban" />
                               </button>
@@ -349,7 +351,7 @@ const ExpensePage = ({ startNew = false }: { startNew?: boolean }) => {
             setEditing(viewing);
             setViewing(null);
           }}
-          onCancel={viewing.payroll_id ? undefined : () => cancelExpense(viewing)}
+          onCancel={expenseSource(viewing) ? undefined : () => cancelExpense(viewing)}
           onMakeRecurring={() => {
             setMakingRecurring(viewing);
             setViewing(null);

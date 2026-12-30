@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { AutoComplete, Button, DatePicker, Form, Input, Modal, NumberInput, Schema, Textarea } from 'rsuite';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Button, DatePicker, Form, Modal, NumberInput, Schema, Textarea } from 'rsuite';
 import moment from 'moment';
 import type { FormInstance } from 'rsuite';
 import { formatNumber, postApi, putApi } from '../../../utils/configApi';
@@ -11,11 +11,13 @@ import { useT } from '../../../context/LanguageContext';
 import type { AccountType } from '../setting/AccountTypeForm';
 import { ChoiceTiles, FormStep, PickerField, codeLabel } from '../setting/settingKit';
 import type { TreasuryAccount } from '../ledger/TreasuryAccountForm';
-import { currencySymbol } from '../ledger/currency';
+import { currencyIdOf, currencySymbol } from '../ledger/currency';
 import { ACCOUNT_POPUP_STYLE, accountOption, renderAccountOption } from '../ledger/accountOption';
 import {
   CASH, CASH_CLASS_CODE, MAX_FILE, TRANSFER, classIdOf, computeTax, defaultClassId, formatQty, isAllowedFile, isFutureDay,
-  subOptionsOf, withCategory, type SubRef, type TaxMode, UNITS } from './journalKit';
+  subOptionsOf, withCategory, type SubRef, type TaxMode } from './journalKit';
+import ItemLines from './ItemLines';
+import { filledLines, lineTotalOf, linesReady, newLine, num, type ItemLine } from './lineMath';
 import { useAccountClasses, useFinanceCategories, useTaxes, type FinanceSubCategory } from '../../../utils/selectOption';
 import SubCategoryField from './SubCategoryField';
 import CustomerField, { type CustomerValue, type PartnerRef } from './CustomerField';
@@ -50,6 +52,10 @@ export type Expense = {
   sub?: SubRef | null;
   /** ລາຍຈ່າຍທີ່ບັນທຶກຄູ່ຕອນຈ່າຍເງິນເດືອນ — ວັນທີ / ຍົກເລີກ ຈັດການຢູ່ໜ້າເງິນເດືອນ */
   payroll_id?: number | null;
+  /** ລາຍຈ່າຍທີ່ເກີດຈາກການຢືນຢັນສະຫຼຸບໃບສະເໜີງົບ — ຍົກເລີກຢູ່ໃບສະເໜີງົບ */
+  budget_settle_id?: number | null;
+  /** ຈ່າຍໃຫ້ຮ້ານຕາມໃບສະເໜີງົບ */
+  budget_request_id?: number | null;
   payee_name?: string | null;
   bill_no?: string | null;
   type_acountid: number;
@@ -103,42 +109,32 @@ export type RecurringExpense = {
   due: boolean;
 };
 
-/** ລາຍການຍ່ອຍ 1 ແຖວ (ຈະເປັນ table ລາຍລະອຽດ ແຍກຈາກຫົວ) — key ໃຊ້ພາຍໃນຟອມເທົ່ານັ້ນ */
-type Line = {
-  key: number;
-  name: string;
-  qty: number | null;
-  unit: string;
-  price: number | null;
-  discount: number | null;
+/** ລາຍຈ່າຍທີ່ລະບົບບັນທຶກຄູ່ມາຈາກບ່ອນອື່ນ (ວັນທີ / ຍອດ / ຍົກເລີກ ຈັດການຢູ່ບ່ອນນັ້ນ) — null = ບັນທຶກເອງ */
+export const expenseSource = (row: Pick<Expense, 'payroll_id' | 'budget_settle_id'>) => (row.payroll_id
+  ? { label: 'expenseFromPayroll', note: 'expenseFromPayrollNote', icon: 'fa-money-check-dollar' }
+  : row.budget_settle_id
+    ? { label: 'bgrMenu', note: 'expenseFromBudgetNote', icon: 'fa-file-invoice-dollar' }
+    : null);
+
+/** ໃບສະເໜີງົບທີ່ບັນຊີຈະຈ່າຍໃຫ້ຮ້ານໂດຍກົງ (hr/budget) */
+export type BudgetToPay = {
+  _uuid: number;
+  number: string;
+  title: string;
+  amount: number;
+  /** null = ກີບ */
+  currency_id: number | null;
+  sub: { _uuid: number; category_id: number } | null;
+  items: { name: string; qty: number; unit: string; price: number }[];
 };
-
-/** ຫົວໜ່ວຍທີ່ໃຊ້ເລື້ອຍ — ພິມເອງໄດ້ຖ້າບໍ່ມີໃນລາຍການ */
-
-let lineSeq = 0;
-const newLine = (): Line => ({ key: ++lineSeq, name: '', qty: 1, unit: '', price: null, discount: null });
-
-const num = (value: unknown) => {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-};
-/** ເປັນເງິນຂອງແຖວ = ຈຳນວນ × ລາຄາ − ສ່ວນຫຼຸດ */
-const grossOf = (line: Line) => num(line.qty) * num(line.price);
-const lineTotalOf = (line: Line) => Math.max(0, Math.round(grossOf(line) - num(line.discount)));
-/** ແຖວຫວ່າງທັງແຖວ (ບໍ່ໄດ້ປ້ອນຫຍັງ) — ຂ້າມຕອນກວດ ແລະ ຕອນສົ່ງ */
-const isBlank = (line: Line) => !line.name.trim() && !line.price && !line.discount;
-const lineErrors = (line: Line) => ({
-  name: !line.name.trim(),
-  qty: !(num(line.qty) > 0),
-  price: line.price === null || num(line.price) < 0,
-  discount: num(line.discount) < 0 || num(line.discount) > grossOf(line),
-});
 
 type Props = {
   /** null = ບັນທຶກໃໝ່ */
   data: Expense | null;
   /** ບັນທຶກໃໝ່ຈາກລາຍຈ່າຍປະຈຳ — ເຕີມປະເພດ, ບັນຊີ, ຜູ້ຮັບ, ລາຍການ (ກວດຈຳນວນເອງກ່ອນບັນທຶກ) */
   template?: RecurringExpense;
+  /** ຈ່າຍໃຫ້ຮ້ານຕາມໃບສະເໜີງົບທີ່ອະນຸມັດແລ້ວ — ເຕີມລາຍການ; ເລືອກໄດ້ສະເພາະບັນຊີສະກຸນຂອງໃບ, ຈ່າຍເກີນຍອດທີ່ອະນຸມັດບໍ່ໄດ້ */
+  budget?: BudgetToPay;
   /** ບັນຊີເງິນຄັງທັງໝົດ (ມີ banks + treasury.currency + ຍອດ) — ເລືອກໄດ້ສະເພາະອັນທີ່ໃຊ້ງານ */
   accounts: TreasuryAccount[];
   onClose: () => void;
@@ -152,11 +148,12 @@ type Props = {
  * ລວມເປັນເງິນ = ຜົນລວມທຸກແຖວ → ຄິດອາກອນ → ຍອດຈ່າຍທັງໝົດ. ບັນຊີທີ່ຈ່າຍບໍ່ສະແດງຍອດ ແຕ່ເຕືອນເມື່ອຍອດບໍ່ພໍ.
  * ບັນທຶກແລ້ວເງິນອອກທັນທີ ຈຶ່ງຢືນຢັນກ່ອນ; ຕອນແກ້ໄຂ ລາຍການ / ບັນຊີ / ອາກອນ ລັອກ (ຕ້ອງຍົກເລີກແລ້ວບັນທຶກໃໝ່)
  */
-const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
+const ExpenseForm = ({ data, template, budget: request, accounts, onClose, onSaved }: Props) => {
   const t = useT();
   const vatOn = useVatOn();
   const formRef = useRef<FormInstance>(null);
   const isEdit = !!data;
+  const startItems = template?.items ?? request?.items;
   const [saving, setSaving] = useState(false);
   const [removeFile, setRemoveFile] = useState(false);
   const categories = useFinanceCategories(2);
@@ -177,25 +174,23 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
   const [manualMethod, setManualMethod] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
-  const [lines, setLines] = useState<Line[]>(() => (template?.items.length
-    ? template.items.map((item) => ({ ...newLine(), name: item.name, qty: item.qty, unit: item.unit, price: item.price }))
+  const [lines, setLines] = useState<ItemLine[]>(() => (startItems?.length
+    ? startItems.map((item) => newLine({ name: item.name, qty: item.qty, unit: item.unit, price: item.price }))
     : [newLine()]));
   /** ກົດບັນທຶກແລ້ວ — ເລີ່ມໝາຍແຖວທີ່ປ້ອນບໍ່ຄົບເປັນສີແດງ */
   const [checked, setChecked] = useState(false);
-  /** ແຖວທີ່ຫາກໍ່ເພີ່ມ — ໂຟກັສຊ່ອງຊື່ລາຍການໃຫ້ພິມຕໍ່ໄດ້ເລີຍ */
-  const [focusKey, setFocusKey] = useState<number | null>(null);
   const [inputs, setInputs] = useState<any>({
     expense_date: data ? expenseDateOf(data).toDate() : new Date(),
     /** ໃຊ້ກັ່ນລາຍການຍ່ອຍໃນຟອມເທົ່ານັ້ນ (ບໍ່ສົ່ງ) */
-    category_id: data?.sub?.category_id ?? template?.sub?.category_id ?? null,
-    sub_category_id: data?.sub_category_id ?? template?.sub_category_id ?? null,
+    category_id: data?.sub?.category_id ?? template?.sub?.category_id ?? request?.sub?.category_id ?? null,
+    sub_category_id: data?.sub_category_id ?? template?.sub_category_id ?? request?.sub?._uuid ?? null,
     bill_no: data?.bill_no ?? '',
     acount_id_fk: data?.acount_id_fk ?? template?.acount_id_fk ?? null,
     tax_id: null,
     tax: null,
     payee_bank_id: data?.payee_bank_id ?? template?.payee_bank_id ?? null,
     payee_account_number: data?.payee_account_number ?? template?.payee_account_number ?? '',
-    description: data?.description ?? template?.description ?? '',
+    description: data?.description ?? template?.description ?? (request ? `${request.number} · ${request.title}` : ''),
   });
 
   useEffect(() => () => {
@@ -203,29 +198,13 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
   }, [filePreview]);
 
   // ---- ລາຍການຍ່ອຍ ----
-  const updateLine = (key: number, patch: Partial<Line>) =>
-    setLines((list) => list.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const addLine = () => {
-    const line = newLine();
-    setLines((list) => [...list, line]);
-    setFocusKey(line.key);
-  };
-  const removeLine = (key: number) => setLines((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : list));
-  /** Enter ໃນແຖວສຸດທ້າຍ = ເພີ່ມແຖວໃໝ່ (ບໍ່ຕ້ອງເອື້ອມໄປກົດປຸ່ມ) */
-  const onLineKey = (e: KeyboardEvent, index: number) => {
-    if (e.key === 'Enter' && index === lines.length - 1) {
-      e.preventDefault();
-      addLine();
-    }
-  };
-
-  const filled = lines.filter((l) => !isBlank(l));
-  const linesValid = isEdit || (filled.length > 0 && filled.every((l) => !Object.values(lineErrors(l)).some(Boolean)));
+  const filled = filledLines(lines);
+  const linesValid = isEdit || linesReady(lines);
   const subtotal = isEdit ? Number(data.subtotal) || 0 : filled.reduce((n, l) => n + lineTotalOf(l), 0);
   const itemCount = isEdit ? data.items.length : filled.length;
 
   // ---- ບັນຊີທີ່ຈ່າຍ ----
-  const usable = accounts.filter((a) => Number(a.status) === 1);
+  const usable = accounts.filter((a) => Number(a.status) === 1 && (!request || currencyIdOf(a) === request.currency_id));
   const inClass = usable.filter((a) => classIdOf(a) === payClass);
   const selectedClass = classes.find((c) => c._uuid === payClass);
   // ຕອນແກ້ໄຂ ໃຊ້ຄ່າທີ່ບັນທຶກໄວ້; ບັນທຶກໃໝ່ ໝວດເງິນສົດ = ເງິນສົດ, ໝວດອື່ນ = ເງິນໂອນ
@@ -241,6 +220,9 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
     : computeTax(subtotal, taxMode, selectedTax, Number(inputs.tax) || 0, manualMethod);
   /** ບໍ່ສະແດງຍອດຂອງບັນຊີ — ບອກພຽງວ່າພໍຈ່າຍບໍ່ (backend ກວດຊ້ຳຕອນບັນທຶກ) */
   const insufficient = !isEdit && !!account && calc.total > Number(account.balance_treasury ?? 0);
+
+  /** ຈ່າຍຕາມໃບສະເໜີງົບ: ເກີນຍອດທີ່ອະນຸມັດ = ສົ່ງໃບກັບໃຫ້ແກ້ກ່ອນ (backend ບໍ່ຮັບ) */
+  const overApproved = !!request && calc.total > request.amount;
 
   // ---- ງົບປະມານຂອງລາຍການຍ່ອຍ (ຫຼື ທັງປະເພດ) ທີ່ເລືອກ (ເຕືອນເທົ່ານັ້ນ ບໍ່ກັ້ນການບັນທຶກ) ----
   const [budgetCheck, setBudgetCheck] = useState<BudgetCheck | null>(null);
@@ -258,6 +240,7 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
         acount_id_fk: inputs.acount_id_fk ?? undefined,
         amount: calc.total,
         exclude_id: data?._uuid,
+        budget_request_id: request?._uuid,
       })
         .then((res) => !cancelled && setBudgetCheck(res.data?.data ?? null))
         .catch(() => !cancelled && setBudgetCheck(null));
@@ -266,7 +249,7 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [inputs.category_id, inputs.sub_category_id, budgetDate, inputs.acount_id_fk, calc.total, data?._uuid]);
+  }, [inputs.category_id, inputs.sub_category_id, budgetDate, inputs.acount_id_fk, calc.total, data?._uuid, request?._uuid]);
   /** ຍອດທີ່ຈະເກີນງົບ (ປີ ຫຼື ເດືອນ ອັນໃດຫຼາຍກວ່າ) — 0 = ບໍ່ເກີນ */
   const budgetOver = budget?.has_budget
     ? Math.max(0, -budget.after, budget.month ? -budget.month.after : 0)
@@ -359,6 +342,7 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
     } else {
       body.append('acount_id_fk', String(inputs.acount_id_fk));
       if (template) body.append('recurring_id', String(template._uuid));
+      if (request) body.append('budget_request_id', String(request._uuid));
       body.append('items', JSON.stringify(filled.map((l) => ({
         item_name: l.name.trim(),
         quantity: num(l.qty),
@@ -394,6 +378,7 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
     if (!formOk || !linesValid) return;
     if (isEdit) return save();
     if (insufficient) return Notific.warning('expenseInsufficient');
+    if (overApproved) return Notific.warning('bgrOverApproved');
     // ບັນທຶກໃໝ່ = ເງິນອອກຈາກບັນຊີທັນທີ ແລະ ແກ້ຈຳນວນບໍ່ໄດ້ອີກ → ຢືນຢັນກ່ອນ (ເກີນງົບ = ບອກໃນຂໍ້ຄວາມຢືນຢັນນຳ)
     const overText = budgetOver > 0 ? ` — ${t('expenseBudgetConfirm')} ${kip(budgetOver)}` : '';
     Notific.confirm(`${t('expenseConfirm')} ${money(calc.total)} ← ${account?.acountName ?? ''}${overText}`, save);
@@ -410,8 +395,8 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
         <div className="acc-book-modal-head">
           <span className="acc-book-modal-icon"><i className={`fa-solid ${isEdit ? 'fa-pen-to-square' : 'fa-arrow-trend-down'}`} /></span>
           <span>
-            <Modal.Title>{t(isEdit ? 'expenseEdit' : 'expenseAdd')}{template ? ` · ${template.title}` : ''}</Modal.Title>
-            <small>{isEdit ? `${data.number} · ${t(data.payroll_id ? 'expenseFromPayrollNote' : 'expenseLockedNote')}` : t('expenseHint')}</small>
+            <Modal.Title>{t(isEdit ? 'expenseEdit' : 'expenseAdd')}{template ? ` · ${template.title}` : ''}{request ? ` · ${request.number}` : ''}</Modal.Title>
+            <small>{isEdit ? `${data.number} · ${t(expenseSource(data)?.note ?? 'expenseLockedNote')}` : t('expenseHint')}</small>
           </span>
         </div>
       </Modal.Header>
@@ -424,7 +409,7 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
           <FormStep no={1} done={infoDone} title={t('expenseStepInfo')} hint={t('expenseStepInfoHint')}>
             <div className="is-wide">
               <InputField name="expense_date" label={t('expenseDate')} accepter={DatePicker} oneTap format="dd/MM/yyyy"
-                block cleanable={false} shouldDisableDate={isFutureDay} placeholder="dd/mm/yyyy" disabled={!!data?.payroll_id}
+                block cleanable={false} shouldDisableDate={isFutureDay} placeholder="dd/mm/yyyy" disabled={!!data && !!expenseSource(data)}
               />
             </div>
             <PickerField name="category_id" label={t('expenseCategory')} data={categoryOptions} placeholder={t('select')}
@@ -444,100 +429,40 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
               ? <><i className="fa-solid fa-lock" /> {t('incomeLocked')}</>
               : <><i className="fa-solid fa-list-ol" /> {itemCount} {t('incomeItems')}</>}
           >
-            <div className="is-wide acc-ex-lines">
-              <div className="acc-ex-row is-head" aria-hidden="true">
-                <span>#</span>
-                <span>{t('expenseItemName')}</span>
-                <span>{t('expenseQty')}</span>
-                <span>{t('expenseUnit')}</span>
-                <span>{t('expenseUnitPrice')}</span>
-                <span>{t('expenseDiscount')}</span>
-                <span>{t('expenseLineTotal')}</span>
-                <span />
-              </div>
-
-              {/* ບັນທຶກແລ້ວ — ລາຍການສະແດງຢ່າງດຽວ (ຍອດບັນຊີຜູກກັບມັນແລ້ວ) */}
-              {isEdit && data.items.map((item, index) => (
-                <div key={item._uuid} className="acc-ex-row is-view">
-                  <span className="acc-ex-no">{index + 1}</span>
-                  <span className="acc-ex-cell is-name"><small>{t('expenseItemName')}</small><b>{item.item_name}</b></span>
-                  <span className="acc-ex-cell is-qty"><small>{t('expenseQty')}</small>{formatQty(item.quantity)}</span>
-                  <span className="acc-ex-cell is-unit"><small>{t('expenseUnit')}</small>{item.unit || '—'}</span>
-                  <span className="acc-ex-cell is-money"><small>{t('expenseUnitPrice')}</small>{formatNumber(item.unit_price)}</span>
-                  <span className="acc-ex-cell is-money"><small>{t('expenseDiscount')}</small>{item.discount ? formatNumber(item.discount) : '—'}</span>
-                  <span className="acc-ex-cell is-total"><small>{t('expenseLineTotal')}</small><b>{formatNumber(item.amount)}</b></span>
+            {isEdit ? (
+              // ບັນທຶກແລ້ວ — ລາຍການສະແດງຢ່າງດຽວ (ຍອດບັນຊີຜູກກັບມັນແລ້ວ)
+              <div className="is-wide acc-ex-lines">
+                <div className="acc-ex-row is-head" aria-hidden="true">
+                  <span>#</span>
+                  <span>{t('expenseItemName')}</span>
+                  <span>{t('expenseQty')}</span>
+                  <span>{t('expenseUnit')}</span>
+                  <span>{t('expenseUnitPrice')}</span>
+                  <span>{t('expenseDiscount')}</span>
+                  <span>{t('expenseLineTotal')}</span>
                   <span />
                 </div>
-              ))}
-
-              {!isEdit && lines.map((line, index) => {
-                const err = checked && !isBlank(line) ? lineErrors(line) : null;
-                const blankError = checked && isBlank(line) && !filled.length && index === 0;
-                return (
-                  <div key={line.key} className="acc-ex-row" onKeyDown={(e) => onLineKey(e, index)}>
+                {data.items.map((item, index) => (
+                  <div key={item._uuid} className="acc-ex-row is-view">
                     <span className="acc-ex-no">{index + 1}</span>
-                    <label className={`acc-ex-cell is-name${err?.name || blankError ? ' has-error' : ''}`}>
-                      <small>{t('expenseItemName')}</small>
-                      <Input value={line.name} placeholder={t('expenseItemPlaceholder')} autoFocus={focusKey === line.key}
-                        aria-label={`${t('expenseItemName')} ${index + 1}`}
-                        onChange={(value) => updateLine(line.key, { name: value })}
-                      />
-                    </label>
-                    <label className={`acc-ex-cell is-qty${err?.qty ? ' has-error' : ''}`}>
-                      <small>{t('expenseQty')}</small>
-                      <NumberInput value={line.qty} min={0} controls={false} aria-label={`${t('expenseQty')} ${index + 1}`}
-                        onChange={(value) => updateLine(line.key, { qty: value === '' || value === null ? null : num(value) })}
-                      />
-                    </label>
-                    <div className="acc-ex-cell is-unit">
-                      <small>{t('expenseUnit')}</small>
-                      <AutoComplete data={UNITS} value={line.unit} placeholder="—" filterBy={(value, item) => String(item.label).includes(value)}
-                        aria-label={`${t('expenseUnit')} ${index + 1}`}
-                        onChange={(value) => updateLine(line.key, { unit: String(value ?? '') })}
-                      />
-                    </div>
-                    <label className={`acc-ex-cell is-money${err?.price ? ' has-error' : ''}`}>
-                      <small>{t('expenseUnitPrice')}</small>
-                      <NumberInput value={line.price} min={0} controls={false} formatter={toThousands}
-                        aria-label={`${t('expenseUnitPrice')} ${index + 1}`}
-                        onChange={(value) => updateLine(line.key, { price: value === '' || value === null ? null : num(value) })}
-                      />
-                    </label>
-                    <label className={`acc-ex-cell is-money${err?.discount ? ' has-error' : ''}`}
-                      title={err?.discount ? t('expenseDiscountTooHigh') : undefined}
-                    >
-                      <small>{t('expenseDiscount')}</small>
-                      <NumberInput value={line.discount} min={0} controls={false} formatter={toThousands} placeholder="0"
-                        aria-label={`${t('expenseDiscount')} ${index + 1}`}
-                        onChange={(value) => updateLine(line.key, { discount: value === '' || value === null ? null : num(value) })}
-                      />
-                    </label>
-                    <span className="acc-ex-cell is-total">
-                      <small>{t('expenseLineTotal')}</small>
-                      <b>{formatNumber(lineTotalOf(line))}</b>
-                    </span>
-                    <button type="button" className="acc-ex-remove" disabled={lines.length === 1}
-                      aria-label={t('expenseRemoveLine')} title={t('expenseRemoveLine')} onClick={() => removeLine(line.key)}
-                    >
-                      <i className="fa-solid fa-xmark" />
-                    </button>
+                    <span className="acc-ex-cell is-name"><small>{t('expenseItemName')}</small><b>{item.item_name}</b></span>
+                    <span className="acc-ex-cell is-qty"><small>{t('expenseQty')}</small>{formatQty(item.quantity)}</span>
+                    <span className="acc-ex-cell is-unit"><small>{t('expenseUnit')}</small>{item.unit || '—'}</span>
+                    <span className="acc-ex-cell is-money"><small>{t('expenseUnitPrice')}</small>{formatNumber(item.unit_price)}</span>
+                    <span className="acc-ex-cell is-money"><small>{t('expenseDiscount')}</small>{item.discount ? formatNumber(item.discount) : '—'}</span>
+                    <span className="acc-ex-cell is-total"><small>{t('expenseLineTotal')}</small><b>{formatNumber(item.amount)}</b></span>
+                    <span />
                   </div>
-                );
-              })}
-
-              <div className="acc-ex-foot">
-                {isEdit ? <span /> : (
-                  <button type="button" className="acc-ex-add" onClick={addLine}>
-                    <i className="fa-solid fa-plus" /> {t('expenseAddLine')}
-                    <kbd>Enter</kbd>
-                  </button>
-                )}
-                <span className="acc-ex-subtotal">
-                  <small>{t('expenseSubtotal')}</small>
-                  <b>{money(subtotal)}</b>
-                </span>
+                ))}
+                <div className="acc-ex-foot">
+                  <span />
+                  <span className="acc-ex-subtotal">
+                    <small>{t('expenseSubtotal')}</small>
+                    <b>{money(subtotal)}</b>
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : <ItemLines lines={lines} onChange={setLines} checked={checked} withDiscount subtotalText={money(subtotal)} />}
           </FormStep>
 
           {/* ---- ຂັ້ນ 3: ຈ່າຍຈາກບັນຊີໃດ + ອາກອນ + ສະຫຼຸບ ---- */}
@@ -646,6 +571,12 @@ const ExpenseForm = ({ data, template, accounts, onClose, onSaved }: Props) => {
                 <p className="acc-ex-warn"><i className="fa-solid fa-triangle-exclamation" /> {t('expenseInsufficient')}</p>
               )}
             </div>
+            {request && (
+              <p className={`is-wide acc-ex-approved${overApproved ? ' is-over' : ''}`}>
+                <i className={`fa-solid ${overApproved ? 'fa-triangle-exclamation' : 'fa-clipboard-check'}`} />
+                {request.number} · {t('bgrApprovedAmount')} <b>{money(request.amount)}</b>{overApproved && <> — {t('bgrOverApproved')}</>}
+              </p>
+            )}
             {budget && <div className="is-wide"><BudgetHint check={budget} /></div>}
           </FormStep>
 

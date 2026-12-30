@@ -3,7 +3,7 @@ import { putApi } from '../../utils/configApi';
 import { markReadLocally, refreshMyInbox } from './meInbox';
 import { idOf, type MyIntent, type MyNotification, type MyOpen } from './meApi';
 import { openCreditApplication } from '../credit/creditNav';
-import { ADVANCE_PAY_PAGE, SALARY_PAY_PAGE, refreshAccountingPending } from '../account/accountingPending';
+import { ADVANCE_PAY_PAGE, BUDGET_PAY_PAGE, SALARY_PAY_PAGE, refreshAccountingPending } from '../account/accountingPending';
 import { openWindowPage } from '../account/windowMemory';
 import { requestQuote } from '../crm/crmApi';
 
@@ -11,6 +11,7 @@ import { requestQuote } from '../crm/crmApi';
 const TYPE_META: Record<string, { icon: string; tone: string }> = {
   payroll: { icon: 'fa-wallet', tone: 'is-gold' },
   advance: { icon: 'fa-hand-holding-dollar', tone: 'is-gold' },
+  budget: { icon: 'fa-file-invoice-dollar', tone: 'is-gold' },
   leave: { icon: 'fa-plane-departure', tone: 'is-sky' },
   attendance: { icon: 'fa-fingerprint', tone: 'is-sky' },
   overtime: { icon: 'fa-business-time', tone: 'is-sky' },
@@ -37,6 +38,8 @@ const CREDIT_APP = 'credit-app';
 /** ໜ້າຕ່າງນອກພື້ນທີ່ຂອງຂ້ອຍ: ບັນທຶກບັນຊີປະຈຳວັນ (ວຽກຈາກ HR) ແລະ ໜ້າຕ່າງເງິນເດືອນຂອງ HR */
 const ACCOUNTING = 'accounting-window';
 const HR_PAYROLL = 'hr-payroll-window';
+/** ໃບສະເໜີງົບລໍ HR ຈ່າຍ (ບໍລິສັດບໍ່ມີໂມດູນບັນຊີ) — ໜ້າຕ່າງ ສະເໜີງົບ ຂອງ HR */
+const HR_BUDGET = 'hr-budget-window';
 /** ໃບສະເໜີລາຄາ (CRM) — ເປີດໜ້າຕ່າງໃບສະເໜີລາຄາ ແລະ ລາຍລະອຽດຂອງໃບນັ້ນ */
 const CRM_QUOTE = 'crm-quote';
 /** ລູກໜີ້ / ເຈົ້າໜີ້ຄົບກຳນົດ — ເປີດໜ້າຕ່າງ ລູກໜີ້ (1) / ເຈົ້າໜີ້ (2) ທີ່ໜ້າພາບລວມ (ໃບທີ່ຕ້ອງຕິດຕາມ, ເກີນກຳນົດກ່ອນ) */
@@ -49,6 +52,9 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'leave': return { key: 'leaves' };
     case 'correction': return { key: 'corrections' };
     case 'advance': return { key: 'advances' };
+    // ໃບສະເໜີງົບຂອງຂ້ອຍ (ອະນຸມັດ / ສົ່ງກັບ / ຈ່າຍ / ເຕືອນໃຫ້ສະຫຼຸບ)
+    case 'budget': return { key: 'budgets', intent: Number(a) > 0 ? { action: 'open', id: Number(a) } : undefined };
+    case 'hr-budget': return { key: HR_BUDGET };
     case 'payroll': return { key: 'pay' };
     case 'task': return { key: 'tasks', intent: Number(a) > 0 ? { action: 'open', id: Number(a) } : undefined };
     case 'approve': return { key: 'approvals', intent: a ? { action: 'tab', tab: a } : undefined };
@@ -59,8 +65,8 @@ export const notificationTarget = (n: MyNotification): { key: string; intent?: M
     case 'wish': return { key: 'team' };
     // ຄຳຮ້ອງຂໍກູ້ລໍທ່ານພິຈາລະນາ → ໜ້າຕ່າງ ຄຳຮ້ອງຂໍກູ້ (ບໍ່ແມ່ນໜ້າຂອງຂ້ອຍ)
     case 'credit-app': return Number(a) > 0 ? { key: CREDIT_APP, intent: { action: 'open', id: Number(a) } } : null;
-    // HR ສົ່ງມາ → ໜ້າຈ່າຍເງິນເດືອນ / ເງິນເບີກ ຂອງບັນຊີ (acct:<payroll|advance|repay>:<id>)
-    case 'acct': return { key: ACCOUNTING, intent: { action: 'tab', tab: a === 'advance' || a === 'repay' ? ADVANCE_PAY_PAGE : SALARY_PAY_PAGE } };
+    // HR ສົ່ງມາ → ໜ້າຈ່າຍເງິນເດືອນ / ເງິນເບີກ ຂອງບັນຊີ (acct:<payroll|advance|repay|budget>:<id>)
+    case 'acct': return { key: ACCOUNTING, intent: { action: 'tab', tab: a === 'budget' ? BUDGET_PAY_PAGE : a === 'advance' || a === 'repay' ? ADVANCE_PAY_PAGE : SALARY_PAY_PAGE } };
     // ບັນຊີຈ່າຍ / ສົ່ງຄືນ / ຢືນຢັນ → ໜ້າຕ່າງເງິນເດືອນຂອງ HR
     case 'hr-payroll': return { key: HR_PAYROLL, intent: { action: 'tab', tab: 'runs' } };
     case 'hr-advance': return { key: HR_PAYROLL, intent: { action: 'tab', tab: 'advances' } };
@@ -93,6 +99,7 @@ export const openNotification = (n: MyNotification, onOpen: MyOpen) => {
     openWindowPage('journal', tab);
   }
   else if (target?.key === HR_PAYROLL) openWindowPage('payroll', tab || 'runs');
+  else if (target?.key === HR_BUDGET) openWindowPage('budgetRequests', '');
   else if (target?.key === ARAP) {
     const payables = tab === '2';
     openWindowPage(payables ? 'payables' : 'receivables', 'overview', payables ? 'arap-2' : 'arap-1');

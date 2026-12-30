@@ -10,6 +10,7 @@ import JournalOverview from './JournalOverview';
 import RecurringExpensePage from './RecurringExpensePage';
 import SalaryPayPage from './SalaryPayPage';
 import AdvancePayPage from './AdvancePayPage';
+import BudgetPayPage from './BudgetPayPage';
 import { useRailKey } from '../windowMemory';
 import { planHas, useCompanyPlan } from '../companyPlan';
 import { useAccountingPending } from '../accountingPending';
@@ -27,6 +28,7 @@ const PAGES: Record<string, ReactNode> = {
   recurring: <RecurringExpensePage />,
   salaryPay: <SalaryPayPage />,
   advancePay: <AdvancePayPage />,
+  budgetPay: <BudgetPayPage />,
 };
 const WITHOUT_HR = JOURNAL_MENU.filter(({ group }) => group !== 'journalGroupHr');
 
@@ -40,7 +42,8 @@ const JournalPage = () => {
   // ຕົວເລກສີແດງ = ວຽກທີ່ HR ສົ່ງມາ ລໍຖ້າບັນຊີ
   const railNav = useMemo(() => toRailNav(menu, t).map((item) => ({
     ...item,
-    badge: item.key === 'salaryPay' ? waiting?.payrolls : item.key === 'advancePay' ? (waiting?.advances ?? 0) + (waiting?.repayments ?? 0) : undefined,
+    badge: item.key === 'salaryPay' ? waiting?.payrolls : item.key === 'advancePay' ? (waiting?.advances ?? 0) + (waiting?.repayments ?? 0)
+      : item.key === 'budgetPay' ? (waiting?.budgets ?? 0) + (waiting?.budget_settles ?? 0) : undefined,
   })), [menu, t, waiting]);
   const active = railNav.find((item) => item.key === activeKey);
   const select = (key: string) => {

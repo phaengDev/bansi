@@ -7,12 +7,12 @@ import { currencySymbol } from './ledger/currency';
 import { CASH_CLASS_CODE } from './journal/journalKit';
 import type { PartnerDoc } from './arap/arapApi';
 import { isNotReady, type Balance, type ChartAccount } from './gl/glApi';
-import { budgetName, percentOf, percentText, planToDate, statusOf, type BudgetData } from './budget/budgetApi';
-import { useAccountMenusLoaded, type AccountMenu } from './accountMenus';
+import { budgetName, committedOf, percentOf, percentText, planToDate, statusOf, type BudgetData } from './budget/budgetApi';
+import { useAccountMenusLoaded, useHrPays, type AccountMenu } from './accountMenus';
 import type { ShortcutId } from './DesktopShared';
 import { requestEmployeesTab, requestOvertimeView, type HrPending } from '../hr/hrPending';
 import { requestRailKey } from './windowMemory';
-import { ADVANCE_PAY_PAGE, SALARY_PAY_PAGE, useAccountingPending } from './accountingPending';
+import { ADVANCE_PAY_PAGE, BUDGET_PAY_PAGE, SALARY_PAY_PAGE, useAccountingPending } from './accountingPending';
 import { BORROWED, type Loan } from './loans/loanApi';
 
 /** ສະຖານະຂອງເມນູຕໍ່ພາບລວມ: ບໍ່ມີສິດ (ບໍ່ສະແດງ) / ລັອກ (ບໍ່ດຶງ ບໍ່ສະແດງຕົວເລກ) / ເປີດ */
@@ -33,6 +33,8 @@ type BudgetSummary = {
   name: string;
   total: number;
   used: number;
+  /** ຈອງໄວ້ໃຫ້ໃບສະເໜີງົບທີ່ອະນຸມັດແລ້ວ */
+  held: number;
   /** ງົບທີ່ຄວນໃຊ້ໄປແລ້ວຮອດມື້ນີ້ (ເຄື່ອງໝາຍ "ຕາມແຜນ" ເທິງແຖບ) */
   plan: number;
   lines: number;
@@ -188,11 +190,12 @@ const loadBudget = async (): Promise<BudgetSummary> => {
   }
   if (!budget?.fiscal || Number(budget.fiscal.status) === FISCAL_CLOSED || !budget.data.length) return null;
   const rows = budget.data;
-  const statuses = rows.map((r) => statusOf(r.amount, r.actual));
+  const statuses = rows.map((r) => statusOf(r.amount, committedOf(r)));
   return {
     name: budget.fiscal.fiscal_name || budget.fiscal.fiscal_code,
     total: rows.reduce((n, r) => n + r.amount, 0),
     used: rows.reduce((n, r) => n + r.actual, 0),
+    held: rows.reduce((n, r) => n + (r.reserved ?? 0), 0),
     plan: rows.reduce((n, r) => n + planToDate(r, budget.fiscal), 0),
     lines: rows.length,
     over: statuses.filter((s) => s === 'over').length,
@@ -471,6 +474,8 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   onHide: () => void;
 }) => {
   const t = useT();
+  /** ບໍລິສັດບໍ່ມີໂມດູນບັນຊີ — HR ເປັນຜູ້ຈ່າຍ / ກວດໃບບິນເອງ */
+  const hrPays = useHrPays();
   const menusLoaded = useAccountMenusLoaded();
   const [data, setData] = useState<Glance | null>(null);
   const [loading, setLoading] = useState(false);
@@ -499,6 +504,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
     movements: accessOf('movements') === 'open',
     resignations: accessOf('resignations') === 'open',
     appraisals: accessOf('appraisals') === 'open',
+    budgetRequests: accessOf('budgetRequests') === 'open',
   };
   /** ເງິນກູ້ — ບໍ່ມີບັດຂອງຕົນເອງ, ຂຶ້ນແຕ່ງວດທີ່ຮອດກຳນົດໃນ "ຕ້ອງຕິດຕາມ" */
   const loansOpen = accessOf('loans') === 'open';
@@ -638,7 +644,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   /** ງົບ: ໃຊ້ໄປແລ້ວ / ງົບທັງໝົດ, ແຖບຄວາມຄືບໜ້າ (ເຄື່ອງໝາຍ = ຕາມແຜນຮອດມື້ນີ້), ໝວດທີ່ໃຊ້ຫຼາຍສຸດ ແລະ ຈຳນວນທີ່ຕ້ອງລະວັງ */
   const budgetBody = () => {
     const budget = data?.budget as NonNullable<BudgetSummary>;
-    const status = statusOf(budget.total, budget.used);
+    const status = statusOf(budget.total, budget.used + budget.held);
     const planPct = budget.total > 0 ? Math.min(100, (budget.plan / budget.total) * 100) : 0;
     const bar = (amount: number, used: number, plan?: number) => (
       <span className="acc-glance-bar">
@@ -651,7 +657,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
         <span className="acc-glance-budget-head">
           <span className="acc-glance-money">
             <b>{money(BASE, budget.used)}</b>
-            <small>{t('glanceBudgetOf')} {money(BASE, budget.total)} · {t('budgetRemaining')} {formatNumber(Math.round(budget.total - budget.used))}</small>
+            <small>{t('glanceBudgetOf')} {money(BASE, budget.total)} · {t('budgetRemaining')} {formatNumber(Math.round(budget.total - budget.used - budget.held))}</small>
           </span>
           <em className={`acc-glance-pct is-${status}`}>{percentText(budget.total, budget.used)}</em>
         </span>
@@ -700,7 +706,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   // ຄຳຮ້ອງຈາກພະນັກງານທີ່ລໍຖ້າ HR (ບໍ່ມີສິດ / API ລຸ້ນເກົ່າ = ບໍ່ຂຶ້ນ)
   const hr = isFailed(data?.hr) ? undefined : data?.hr;
   const hrTodo = (key: string, count: number | undefined, icon: string, title: string,
-    target: 'attendance' | 'payroll' | 'employees' | 'hr' | 'movements' | 'resignations' | 'appraisals',
+    target: 'attendance' | 'payroll' | 'employees' | 'hr' | 'movements' | 'resignations' | 'appraisals' | 'budgetRequests',
     sub = 'glanceHrWaiting', before?: () => void) => {
     if (!count || !hrAccess[target]) return;
     todos.push({ key, tone: 'warn', icon, title: t(title), sub: t(sub), amount: `${count}`, target, before });
@@ -717,6 +723,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   hrTodo('hr-advance', hr?.advance, 'fa-hand-holding-dollar', 'advMenu', 'payroll');
   hrTodo('hr-movement', hr?.movement, 'fa-right-left', 'mvPendingTitle', 'movements');
   hrTodo('hr-resign', hr?.resign, 'fa-door-open', 'rsPendingTitle', 'resignations');
+  hrTodo('hr-budget', hr?.budget, 'fa-hand-holding-dollar', 'bgrMenu', 'budgetRequests', hrPays ? 'bgrGlanceSub' : 'bgrGlanceWait');
   hrTodo('hr-appraisal', hr?.appraisal, 'fa-ranking-star', 'aprPendingTitle', 'appraisals', 'aprPendingSub');
   // ສັນຍາ / ທົດລອງວຽກ / ບັດ / passport ໃກ້ໝົດ — ເປີດໜ້າພະນັກງານທີ່ແຖບ "ໃກ້ໝົດອາຍຸ"
   hrTodo('hr-expiring', hr?.expiring, 'fa-hourglass-end', 'hrExpiringTitle', 'employees', 'hrExpiringSub', () => requestEmployeesTab('expiring'));
@@ -724,6 +731,7 @@ const DesktopGlance = ({ menus, openShortcut, openWindows, onHide }: {
   ([
     ['desk-payroll', desk?.payrolls, 'fa-money-check-dollar', 'deskPayrollCard', SALARY_PAY_PAGE],
     ['desk-advance', desk && desk.advances + desk.repayments, 'fa-hand-holding-dollar', 'deskAdvanceCard', ADVANCE_PAY_PAGE],
+    ['desk-budget', desk && (desk.budgets ?? 0) + (desk.budget_settles ?? 0), 'fa-file-invoice-dollar', 'bgrDeskCard', BUDGET_PAY_PAGE],
   ] as const).forEach(([key, count, icon, title, page]) => {
     if (!count) return;
     todos.push({ key, tone: 'warn', icon, title: t(title), sub: t('deskFromHr'), amount: `${count}`, target: 'journal', before: () => requestRailKey('journal', page) });

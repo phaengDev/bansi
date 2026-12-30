@@ -2,7 +2,7 @@ import { useState } from 'react';
 import moment from 'moment';
 import { useT } from '../../../context/LanguageContext';
 import {
-  BUDGET_STATUS, STATUS_ORDER, budgetKey, elapsedOf, kip, percentText, planToDate, statusOf,
+  BUDGET_STATUS, STATUS_ORDER, budgetKey, committedOf, elapsedOf, kip, percentText, planToDate, statusOf,
   type BudgetData, type BudgetRow, type BudgetStatus, type Unbudgeted,
 } from './budgetApi';
 import { BudgetName, BudgetProgress, BudgetStatusPill, BudgetSubTag } from './BudgetKit';
@@ -30,12 +30,13 @@ const BudgetOverview = ({ budget, canAdd, canChange, canRemove, onAdd, onEdit, o
   const { fiscal, data: rows, unbudgeted } = budget;
   const currentMonth = moment().format('YYYY-MM');
 
-  const withStatus = rows.map((r) => ({ row: r, status: statusOf(r.amount, r.actual) }));
+  const withStatus = rows.map((r) => ({ row: r, status: statusOf(r.amount, committedOf(r)) }));
   const count = (status: BudgetStatus) => withStatus.filter((r) => r.status === status).length;
   const shown = filter === 'all' ? withStatus : withStatus.filter((r) => r.status === filter);
   const total = rows.reduce((n, r) => n + r.amount, 0);
   const used = rows.reduce((n, r) => n + r.actual, 0);
-  const remaining = total - used;
+  const held = rows.reduce((n, r) => n + (r.reserved ?? 0), 0);
+  const remaining = total - used - held;
   const elapsed = Math.round(elapsedOf(fiscal) * 100);
   const unbudgetedTotal = unbudgeted.reduce((n, r) => n + r.actual, 0);
 
@@ -70,7 +71,7 @@ const BudgetOverview = ({ budget, canAdd, canChange, canRemove, onAdd, onEdit, o
         <div className="acc-rp-kpi">
           <small>{t(remaining < 0 ? 'budgetOverBy' : 'budgetRemaining')}</small>
           <b className={remaining < 0 ? 'is-out' : 'is-in'}>{kip(Math.abs(remaining))}</b>
-          <em className="is-flat">{unbudgetedTotal > 0 ? `+ ${kip(unbudgetedTotal)} ${t('budgetUnbudgetedShort')}` : t('budgetAllCounted')}</em>
+          <em className="is-flat">{held > 0 ? `${t('budgetReserved')} ${kip(held)}` : unbudgetedTotal > 0 ? `+ ${kip(unbudgetedTotal)} ${t('budgetUnbudgetedShort')}` : t('budgetAllCounted')}</em>
         </div>
         <div className="acc-rp-kpi">
           <small>{t('budgetWatch')}</small>
@@ -117,7 +118,7 @@ const BudgetOverview = ({ budget, canAdd, canChange, canRemove, onAdd, onEdit, o
               </thead>
               <tbody>
                 {shown.map(({ row: r, status }) => {
-                  const left = r.amount - r.actual;
+                  const left = r.amount - committedOf(r);
                   const monthBudget = r.months[currentMonth];
                   return (
                     <tr key={r._uuid} className="is-click" onClick={() => onView(r)}>
@@ -132,8 +133,10 @@ const BudgetOverview = ({ budget, canAdd, canChange, canRemove, onAdd, onEdit, o
                       </td>
                       <td className="is-num">{kip(r.amount)}</td>
                       <td className="is-num">{kip(r.actual)}</td>
-                      <td className={`is-num is-strong${left < 0 ? ' acc-bg-neg' : ''}`}>{left < 0 ? `−${kip(-left)}` : kip(left)}</td>
-                      <td className="acc-bg-col-progress"><BudgetProgress budget={r.amount} used={r.actual} plan={planToDate(r, fiscal)} /></td>
+                      <td className={`is-num is-strong${left < 0 ? ' acc-bg-neg' : ''}`}>{left < 0 ? `−${kip(-left)}` : kip(left)}
+                        {!!r.reserved && <small className="acc-bg-held" title={t('budgetReservedHint')}>{t('budgetReserved')} {kip(r.reserved)}</small>}
+                      </td>
+                      <td className="acc-bg-col-progress"><BudgetProgress budget={r.amount} used={r.actual} held={r.reserved} plan={planToDate(r, fiscal)} /></td>
                       <td><BudgetStatusPill status={status} /></td>
                       <td className="acc-gl-tree-actions" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="acc-gl-act" disabled={!canChange} title={t('edit')} onClick={() => onEdit(r)}>
@@ -154,7 +157,7 @@ const BudgetOverview = ({ budget, canAdd, canChange, canRemove, onAdd, onEdit, o
                   <td className="is-num">{kip(total)}</td>
                   <td className="is-num">{kip(used)}</td>
                   <td className={`is-num${remaining < 0 ? ' acc-bg-neg' : ''}`}>{remaining < 0 ? `−${kip(-remaining)}` : kip(remaining)}</td>
-                  <td className="acc-bg-col-progress"><BudgetProgress budget={total} used={used} /></td>
+                  <td className="acc-bg-col-progress"><BudgetProgress budget={total} used={used} held={held} /></td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>

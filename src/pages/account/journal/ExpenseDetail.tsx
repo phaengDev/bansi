@@ -9,7 +9,7 @@ import { printElementByFrame } from '../../../utils/Print';
 import { canCreate, canDelete, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { currencySymbol } from '../ledger/currency';
-import { expenseDateOf, type Expense } from './ExpenseForm';
+import { expenseDateOf, expenseSource, type Expense } from './ExpenseForm';
 import { RECEIPT_PRINT_CSS, TRANSFER, blobErrorMessage, formatQty, saveBlob } from './journalKit';
 import { CustomerLabel } from './CustomerField';
 import { useVatOn } from '../accountSettings';
@@ -285,7 +285,7 @@ const ExpenseDetail = ({ expense, onClose, onEdit, onCancel, onMakeRecurring }: 
 
         {/* ປຸ່ມຄຳສັ່ງ — ຕິດລຸ່ມຂອງ body */}
         <div className="acc-inv-footer">
-          {active && onMakeRecurring && !expense.payroll_id && (
+          {active && onMakeRecurring && !expenseSource(expense) && (
             <Button appearance="default" className="acc-inv-btn" disabled={!canCreate} onClick={onMakeRecurring}>
               <i className="fa-solid fa-repeat" /> {t('recurMake')}
             </Button>

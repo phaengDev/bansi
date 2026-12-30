@@ -93,6 +93,7 @@ export const JOURNAL_MENU: SidebarPopupGroup[] = [
     items: [
       { key: 'salaryPay', icon: 'fa-solid fa-money-check-dollar', label: 'payPaySalary' },
       { key: 'advancePay', icon: 'fa-solid fa-hand-holding-dollar', label: 'deskAdvanceMenu' },
+      { key: 'budgetPay', icon: 'fa-solid fa-file-invoice-dollar', label: 'bgrMenu' },
     ],
   },
   {
@@ -345,6 +346,14 @@ export const MY_MONEY_MENU: SidebarPopupGroup[] = [
       { key: 'moneyAccounts', icon: 'fa-solid fa-building-columns', label: 'myMoneyAccounts' },
       { key: 'moneyReport', icon: 'fa-solid fa-chart-pie', label: 'myMoneyReport' },
     ],
+  },
+];
+
+/** ສະເໜີງົບຂອງຂ້ອຍ — ໜ້າດຽວ (ບໍ່ມີແຖບຊ້າຍ) */
+export const MY_BUDGET_MENU: SidebarPopupGroup[] = [
+  {
+    group: 'accountAppMyBudget',
+    items: [{ key: 'budgets', icon: 'fa-solid fa-hand-holding-dollar', label: 'accountAppMyBudget' }],
   },
 ];
 

@@ -107,6 +107,7 @@ export type ShortcutId =
   | 'movements'
   | 'resignations'
   | 'assets'
+  | 'budgetRequests'
   | 'appraisals'
   | 'meetings'
   | 'tasks'
@@ -116,6 +117,7 @@ export type ShortcutId =
   | 'calendar'
   | 'myWork'
   | 'myPay'
+  | 'myBudget'
   | 'myMoney'
   | 'myTasks'
   | 'myTeam'
@@ -151,6 +153,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   movements: 'accountAppMovements',
   resignations: 'accountAppResignations',
   assets: 'accountAppAssets',
+  budgetRequests: 'accountAppBudgetRequests',
   appraisals: 'accountAppAppraisals',
   meetings: 'accountAppMeetings',
   tasks: 'accountAppTasks',
@@ -160,6 +163,7 @@ export const shortcutNameKeys: Record<ShortcutId, string> = {
   calendar: 'calendar',
   myWork: 'accountAppMyWork',
   myPay: 'accountAppMyPay',
+  myBudget: 'accountAppMyBudget',
   myMoney: 'accountAppMyMoney',
   myTasks: 'accountAppMyTasks',
   myTeam: 'accountAppMyTeam',
@@ -194,12 +198,14 @@ export const shortcutDescKeys: Partial<Record<ShortcutId, string>> = {
   crmQuotes: 'accountAppCrmQuotesDesc',
   employees: 'accountAppEmployeesDesc',
   assets: 'accountAppAssetsDesc',
+  budgetRequests: 'accountAppBudgetRequestsDesc',
   tasks: 'accountAppTasksDesc',
   hr: 'accountAppHrDesc',
   attendance: 'accountAppAttendanceDesc',
   payroll: 'accountAppPayrollDesc',
   myWork: 'accountAppMyWorkDesc',
   myPay: 'accountAppMyPayDesc',
+  myBudget: 'accountAppMyBudgetDesc',
   myMoney: 'accountAppMyMoneyDesc',
   myTasks: 'accountAppMyTasksDesc',
   myTeam: 'accountAppMyTeamDesc',
@@ -244,6 +250,7 @@ export const shortcuts: ReadonlyArray<{
   { id: 'movements', icon: 'fa-right-left', tone: 'violet', path: '/hr/movements', popup: true },
   { id: 'resignations', icon: 'fa-door-open', tone: 'coral', path: '/hr/resignations', popup: true },
   { id: 'assets', icon: 'fa-laptop', tone: 'sky', path: '/hr/assets', popup: true },
+  { id: 'budgetRequests', icon: 'fa-hand-holding-dollar', tone: 'gold', path: '/hr/budget-requests', popup: true },
   { id: 'appraisals', icon: 'fa-ranking-star', tone: 'gold', path: '/hr/appraisals', popup: true },
   { id: 'meetings', icon: 'fa-people-arrows', tone: 'emerald', path: '/hr/meetings', popup: true },
   { id: 'tasks', icon: 'fa-list-check', tone: 'sky', path: '/hr/tasks', popup: true },
@@ -256,6 +263,8 @@ export const shortcuts: ReadonlyArray<{
   { id: 'myPay', icon: 'fa-wallet', tone: 'gold', path: '/me/pay', popup: true },
   // ລາຍຮັບ-ລາຍຈ່າຍສ່ວນຕົວທີ່ບັນທຶກໃນ app (/money/me/…)
   { id: 'myMoney', icon: 'fa-piggy-bank', tone: 'cyan', path: '/me/money', popup: true },
+  // ສະເໜີງົບ — ສະເພາະຫົວໜ້າ / ຄົນທີ່ HR ເພີ່ມ ຫຼື ເຄີຍມີໃບ (Shell ເຊື່ອງໃຫ້ຄົນອື່ນ)
+  { id: 'myBudget', icon: 'fa-hand-holding-dollar', tone: 'coral', path: '/me/budget', popup: true },
   { id: 'myTasks', icon: 'fa-list-check', tone: 'sky', path: '/me/tasks', popup: true },
   { id: 'myTeam', icon: 'fa-people-group', tone: 'violet', path: '/me/team', popup: true },
   { id: 'myChat', icon: 'fa-comments', tone: 'sky', path: '/me/chat', popup: true },

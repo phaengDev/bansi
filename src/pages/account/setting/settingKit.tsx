@@ -282,7 +282,7 @@ export const MetaChip = ({ icon, children, tone }: { icon?: string; children: Re
  * ກອບຟອມ popup ມາດຕະຖານ — ຫົວ (ໄອຄອນ + ຫົວຂໍ້ + ຄຳແນະນຳ), ເນື້ອໃນ, ທ້າຍ (ຍົກເລີກ / ບັນທຶກ).
  * ເນື້ອໃນແບ່ງກຸ່ມດ້ວຍ <FormSection> ທີ່ເປັນຕາລາງ 2 ຖັນ
  */
-export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly, noFields, onDelete }: {
+export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, children, wide, compact, className, submit, closeLabel, keyboard = true, resultOnly, noFields, onDelete, secondary }: {
   title: string;
   hint?: string;
   icon: string;
@@ -307,6 +307,8 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
   noFields?: boolean;
   /** ປຸ່ມ "ລຶບ" ຢູ່ຊ້າຍສຸດຂອງແຖວລຸ່ມ (ຄືຟອມປະເພດບັນຊີ) — ບໍ່ສົ່ງ = ບໍ່ມີ */
   onDelete?: () => void;
+  /** ປຸ່ມບັນທຶກທີສອງ ຂ້າງປຸ່ມຫຼັກ — ເຊັ່ນ "ເກັບຮ່າງ" ຄູ່ກັບ "ສົ່ງ" */
+  secondary?: { label: string; icon: string; onClick: () => void };
 }) => {
   const t = useT();
   return (
@@ -334,6 +336,11 @@ export const SettingModal = ({ title, hint, icon, saving, onClose, onSubmit, chi
             <span className="acc-book-footnote">{!noFields && <><span className="text-danger">*</span> {t('requiredFieldsNote')}</>}</span>
             <Button appearance="default" className="acc-book-btn is-cancel" onClick={onClose}>{closeLabel ?? t('cancel')}</Button>
           </>
+        )}
+        {secondary && (
+          <Button appearance="default" className="acc-book-btn is-second" disabled={saving} onClick={secondary.onClick}>
+            <i className={`fa-solid ${secondary.icon}`} /> {secondary.label}
+          </Button>
         )}
         <Button appearance="primary" className={`acc-book-btn is-save${submit?.danger ? ' is-danger' : ''}`} loading={saving} disabled={submit?.disabled} onClick={onSubmit}>
           <i className={`fa-solid ${submit?.icon ?? 'fa-check'}`} /> {submit?.label ?? t('save')}

@@ -26,6 +26,8 @@ export const useMenuBadges = (crm = false) => {
     if (id === 'resignations') return pending.resign ?? 0;
     // ຊັບສິນ = ຄຳຂໍເບີກທີ່ລໍຖ້າອະນຸມັດ + ອະນຸມັດແລ້ວ ລໍເບີກໃຫ້
     if (id === 'assets') return pending.asset ?? 0;
+    // ສະເໜີງົບ = ລໍອະນຸມັດ + (ບໍລິສັດບໍ່ມີໂມດູນບັນຊີ) ລໍ HR ຈ່າຍ / ຢືນຢັນ
+    if (id === 'budgetRequests') return pending.budget ?? 0;
     if (id === 'appraisals') return pending.appraisal ?? 0;
     return 0;
   };

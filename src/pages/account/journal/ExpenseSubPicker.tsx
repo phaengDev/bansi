@@ -14,7 +14,7 @@ export const EMPTY_PICK: SubPick = { category_id: null, sub_category_id: null };
  * (ຈ່າຍເງິນເດືອນ, ນຳສົ່ງອາກອນເງິນເດືອນ / ປກສ). ມີ Form ຂອງມັນເອງ (ເປັນ <div> — ວາງໃນ Form ອື່ນໄດ້, ໃຊ້ຫຼາຍອັນໃນກ່ອງດຽວໄດ້).
  * ປ່ຽນປະເພດ = ລ້າງລາຍການຍ່ອຍ (ມີອັນດຽວ = ເລືອກໃຫ້)
  */
-const ExpenseSubPicker = ({ value, onChange, label }: { value: SubPick; onChange: (next: SubPick) => void; label?: string }) => {
+const ExpenseSubPicker = ({ value, onChange, label, required = true }: { value: SubPick; onChange: (next: SubPick) => void; label?: string; required?: boolean }) => {
   const t = useT();
   const categories = useFinanceCategories(2);
   const [added, setAdded] = useState<FinanceSubCategory[]>([]);
@@ -24,10 +24,10 @@ const ExpenseSubPicker = ({ value, onChange, label }: { value: SubPick; onChange
     <Form as="div" fluid formValue={value} onChange={(next) => onChange(withCategory(next as SubPick, value.category_id, categories))} className="acc-sub-pick">
       {label && <span className="acc-sub-pick-label">{label}</span>}
       <PickerField name="category_id" label={t('expenseCategory')} data={categoryOptions} placeholder={t('select')}
-        cleanable={false} renderOption={codeLabel} renderValue={codeLabel}
+        cleanable={!required} required={required} renderOption={codeLabel} renderValue={codeLabel}
       />
       <SubCategoryField categoryId={value.category_id} categoryLabel={categoryOptions.find((c) => c.value === value.category_id)?.label ?? ''}
-        options={subOptions} expense
+        options={subOptions} expense required={required}
         onCreated={(created) => {
           setAdded((list) => [...list.filter((x) => x._uuid !== created._uuid), created]);
           onChange({ ...value, sub_category_id: created._uuid });

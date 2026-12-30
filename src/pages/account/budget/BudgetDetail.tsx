@@ -32,7 +32,10 @@ const BudgetDetail = ({ row, budget, onClose }: { row: BudgetRow | Unbudgeted; b
   const [error, setError] = useState('');
   const planned = '_uuid' in row ? row : null;
   const amount = planned?.amount ?? 0;
-  const status = planned ? statusOf(amount, row.actual) : null;
+  /** ຈອງໄວ້ໃຫ້ໃບສະເໜີງົບທີ່ອະນຸມັດແລ້ວ */
+  const held = planned?.reserved ?? 0;
+  const left = amount - row.actual - held;
+  const status = planned ? statusOf(amount, row.actual + held) : null;
   const peak = Math.max(1, ...budget.months.map((m) => Math.max(row.actual_months[m] ?? 0, planned?.months[m] ?? 0)));
   const currentMonth = moment().format('YYYY-MM');
 
@@ -68,12 +71,13 @@ const BudgetDetail = ({ row, budget, onClose }: { row: BudgetRow | Unbudgeted; b
         <div className="acc-bg-detail-sum">
           <span><small>{t('budgetAmount')}</small><b>{planned ? kip(amount) : '—'}</b></span>
           <span><small>{t('budgetUsed')}</small><b>{kip(row.actual)}</b></span>
-          <span className={planned && row.actual > amount ? 'is-bad' : ''}>
-            <small>{t(planned && row.actual > amount ? 'budgetOverBy' : 'budgetRemaining')}</small>
-            <b>{planned ? kip(Math.abs(amount - row.actual)) : '—'}</b>
+          {held > 0 && <span title={t('budgetReservedHint')}><small>{t('budgetReserved')}</small><b>{kip(held)}</b></span>}
+          <span className={planned && left < 0 ? 'is-bad' : ''}>
+            <small>{t(planned && left < 0 ? 'budgetOverBy' : 'budgetRemaining')}</small>
+            <b>{planned ? kip(Math.abs(left)) : '—'}</b>
           </span>
         </div>
-        {planned && <BudgetProgress budget={amount} used={row.actual} plan={planToDate(planned, budget.fiscal)} />}
+        {planned && <BudgetProgress budget={amount} used={row.actual} held={held} plan={planToDate(planned, budget.fiscal)} />}
         {planned?.description && <p className="acc-arap-desc mt-2">{planned.description}</p>}
 
         <div className="acc-bg-mini" style={{ gridTemplateColumns: `repeat(${budget.months.length}, minmax(0, 1fr))` }}>

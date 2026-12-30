@@ -171,6 +171,8 @@ export const SOURCES: Record<string, { label: string; icon: string; tone: string
   PAYROLL_ACCRUAL: { label: 'glSourcePayrollAccrual', icon: 'fa-calendar-check', tone: 'is-violet' },
   ADVANCE: { label: 'glSourceAdvance', icon: 'fa-hand-holding-dollar', tone: 'is-violet' },
   ADVANCE_REPAY: { label: 'glSourceAdvanceRepay', icon: 'fa-money-bill-wave', tone: 'is-violet' },
+  BUDGET_PAY: { label: 'glSourceBudgetPay', icon: 'fa-file-invoice-dollar', tone: 'is-violet' },
+  BUDGET_SETTLE: { label: 'glSourceBudgetSettle', icon: 'fa-receipt', tone: 'is-violet' },
   DEPRECIATION: { label: 'glSourceDepreciation', icon: 'fa-chart-line', tone: 'is-gold' },
   ASSET_OPENING: { label: 'glSourceAssetOpening', icon: 'fa-building', tone: 'is-gold' },
   ASSET_DISPOSAL: { label: 'glSourceAssetDisposal', icon: 'fa-building-circle-xmark', tone: 'is-gold' },

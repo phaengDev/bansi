@@ -57,7 +57,8 @@ export type AccountingPending = {
   payrolls: PendingPayroll[];
   advances: PendingAdvance[];
   repayments: PendingRepayment[];
-  counts: { payrolls: number; advances: number; repayments: number; total: number };
+  /** budgets / budget_settles = ສະເໜີງົບ ລໍຈ່າຍ / ລໍຢືນຢັນການສະຫຼຸບ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+  counts: { payrolls: number; advances: number; repayments: number; budgets?: number; budget_settles?: number; total: number };
 };
 
 /**
@@ -121,3 +122,4 @@ export const useAccountingPending = () => {
 /** ໜ້າໃນ ບັນທຶກບັນຊີປະຈຳວັນ ທີ່ຈັດການວຽກເຫຼົ່ານີ້ (key ຂອງ JOURNAL_MENU) */
 export const SALARY_PAY_PAGE = 'salaryPay';
 export const ADVANCE_PAY_PAGE = 'advancePay';
+export const BUDGET_PAY_PAGE = 'budgetPay';

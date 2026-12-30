@@ -22,11 +22,11 @@ export type MyInbox = {
   arrived: MyNotification | null;
 };
 
-const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'movement', 'overtime', 'swap'];
+const KINDS: ApprovalKind[] = ['team', 'leave', 'correction', 'advance', 'budget', 'movement', 'overtime', 'swap'];
 const POLL_MS = 60_000;
 const NO_APPROVALS: MyApprovals = {
-  rights: { team: false, leave: false, correction: false, advance: false, movement: false, overtime: false, swap: false },
-  pending: { team: 0, leave: 0, correction: 0, advance: 0, movement: 0, overtime: 0, swap: 0 },
+  rights: { team: false, leave: false, correction: false, advance: false, budget: false, movement: false, overtime: false, swap: false },
+  pending: { team: 0, leave: 0, correction: 0, advance: 0, budget: 0, movement: 0, overtime: 0, swap: 0 },
 };
 
 let state: MyInbox = { approvals: null, notifications: null, meetings: 0, loaded: false, arrived: null };
@@ -60,6 +60,7 @@ export const refreshMyInbox = () => {
       meetings: meetingsOff ? 0 : meetings.status === 'fulfilled' ? Number(meetings.value?.data?.total) || 0 : state.meetings,
       loaded: true,
     };
+    if (a) localStorage.setItem(BUDGET_SHOWN, a.budget?.show ? '1' : '0');
     emit();
   })().finally(() => {
     running = null;
@@ -83,7 +84,7 @@ const receive = (raw: MyNotification) => {
   const n: MyNotification = { _uuid: raw._uuid, type: raw.type, title: raw.title, body: raw.body, ref: raw.ref, is_new: true, createdAt: raw.createdAt };
   state = { ...state, notifications: { data: [n, ...current.data], unread: current.unread + 1 }, arrived: n };
   emit();
-  if (n.type === 'approval' || n.type === 'meeting' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
+  if (n.type === 'approval' || n.type === 'meeting' || n.type === 'budget' || (n.ref ?? '').startsWith('approve')) refreshMyInbox();
   // HR ສົ່ງວຽກມາໃຫ້ບັນຊີ → ຕົວເລກເທິງໄອຄອນ ແລະ ໜ້າຈ່າຍເງິນ ອັບເດດທັນທີ
   if (n.type === 'accounting') refreshAccountingPending();
 };
@@ -205,6 +206,13 @@ export const pendingApprovals = (inbox: MyInbox) =>
 
 /** ປະຊຸມທີ່ລໍຂ້ອຍເຮັດ */
 export const pendingMeetings = (inbox: MyInbox) => inbox.meetings;
+
+const BUDGET_SHOWN = 'myBudgetShown';
+/** ສະແດງເມນູ ສະເໜີງົບຂອງຂ້ອຍ ບໍ — ກ່ອນໂຫຼດແລ້ວ ໃຊ້ຄຳຕອບຂອງເທື່ອກ່ອນ (ເປີດໜ້າຕ່າງຄືນຫຼັງໂຫຼດເວັບໃໝ່ໄດ້) */
+export const useShowsMyBudget = () => useSyncExternalStore(subscribe, () => state.approvals?.budget?.show ?? (!state.approvals && localStorage.getItem(BUDGET_SHOWN) === '1'));
+
+/** ໃບສະເໜີງົບຂອງຂ້ອຍທີ່ຕ້ອງເຮັດຕໍ່: ສະຫຼຸບ ຫຼື ແກ້ */
+export const budgetTodo = (inbox: MyInbox) => (inbox.approvals?.budget ? inbox.approvals.budget.to_settle + inbox.approvals.budget.returned : 0);
 
 export const unreadNotifications = (inbox: MyInbox) => inbox.notifications?.unread ?? 0;
 
