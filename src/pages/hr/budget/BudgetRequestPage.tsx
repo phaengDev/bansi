@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Loader } from 'rsuite';
 import moment from 'moment';
-import { canEdit } from '../../../utils/localStorage';
+import { canCreate, canEdit } from '../../../utils/localStorage';
 import { useT } from '../../../context/LanguageContext';
 import { FilterSelect, SearchBox, YearStepper } from '../../account/setting/settingKit';
-import { usePostData } from '../attendance/attendanceApi';
+import { useGetData, usePostData } from '../attendance/attendanceApi';
 import { useBranchView } from '../branch/branchKit';
 import { KIP, totalByCurrency } from '../payroll/payrollApi';
 import { refreshHrPending } from '../hrPending';
 import BudgetRequestDetail from './BudgetRequestDetail';
+import BudgetRequestForm from './BudgetRequestForm';
 import BudgetSettingModal from './BudgetSettingModal';
-import { KINDS, isOpen, type BudgetKind, type BudgetListData, type BudgetRequestRow, type BudgetState } from './budgetRequestApi';
+import { KINDS, isOpen, type BudgetKind, type BudgetListData, type BudgetRequestDetailRow, type BudgetRequestRow, type BudgetState, type StaffBudgetOptions } from './budgetRequestApi';
 import { BudgetRow } from './budgetRequestKit';
 
 type Tab = 'waiting' | 'pay' | 'using' | 'closed' | 'all';
@@ -33,7 +34,8 @@ const EMPTY: Record<Tab, { icon: string; text: string }> = {
 
 /**
  * ສະເໜີງົບ (ໜ້າຕ່າງ HR) — ທຸກໃບ: ລໍອະນຸມັດ, ລໍຈ່າຍ, ກຳລັງໃຊ້ / ລໍສະຫຼຸບ, ຈົບແລ້ວ. ທີ່ຍັງບໍ່ຈົບສະແດງທຸກປີ, ທີ່ຈົບແລ້ວຕາມປີ.
- * ຜູ້ມີສິດ "ອະນຸມັດງົບ" ຕັດສິນໄດ້ຈາກໜ້ານີ້ນຳ (ນອກຈາກ ຂອງຂ້ອຍ → ອະນຸມັດຄຳຂໍ ແລະ app)
+ * ຜູ້ມີສິດ "ອະນຸມັດງົບ" ຕັດສິນໄດ້ຈາກໜ້ານີ້ນຳ (ນອກຈາກ ຂອງຂ້ອຍ → ອະນຸມັດຄຳຂໍ ແລະ app).
+ * HR ສະເໜີແທນຫົວໜ້າໄດ້ (ເລືອກວ່າໃນນາມໃຜ) ແລະ ແກ້ໃບທີ່ຖືກສົ່ງກັບແທນໄດ້
  */
 const BudgetRequestPage = () => {
   const t = useT();
@@ -45,6 +47,9 @@ const BudgetRequestPage = () => {
   const [kind, setKind] = useState<BudgetKind | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [setting, setSetting] = useState(false);
+  const { data: options, reload: reloadOptions } = useGetData<{ data: StaffBudgetOptions }>('/budget-request/options');
+  /** undefined = ປິດຟອມ, null = ໃບໃໝ່ */
+  const [editing, setEditing] = useState<BudgetRequestDetailRow | null | undefined>(undefined);
 
   const rows = data?.data ?? [];
   const q = keyword.trim().toLowerCase();
@@ -82,6 +87,9 @@ const BudgetRequestPage = () => {
         <button type="button" className="acc-rp-btn" disabled={!canEdit} onClick={() => setSetting(true)} title={t('bgrSetting')}>
           <i className="fa-solid fa-sliders" /> {t('bgrSettingShort')}
         </button>
+        <button type="button" className="acc-class-add" disabled={!canCreate || !options} onClick={() => setEditing(null)} title={t('bgrFormForHint')}>
+          <i className="fa-solid fa-plus" /> {t('bgrNew')}
+        </button>
       </div>
 
       {!data ? (
@@ -107,8 +115,17 @@ const BudgetRequestPage = () => {
         </div>
       )}
 
-      {openId !== null && <BudgetRequestDetail id={openId} onClose={() => setOpenId(null)} onChanged={refresh} />}
-      {setting && <BudgetSettingModal onClose={() => setSetting(false)} onSaved={reload} />}
+      {openId !== null && (
+        <BudgetRequestDetail id={openId} onClose={() => setOpenId(null)} onChanged={refresh}
+          onEdit={(row) => {
+            setOpenId(null);
+            setEditing(row);
+          }}
+        />
+      )}
+      {editing !== undefined && options && <BudgetRequestForm row={editing} options={options.data} onClose={() => setEditing(undefined)} onSaved={refresh} />}
+      {/* ປ່ຽນວ່າໃຜສະເໜີໄດ້ = ລາຍຊື່ໃນຟອມປ່ຽນນຳ */}
+      {setting && <BudgetSettingModal onClose={() => setSetting(false)} onSaved={() => { reload(); reloadOptions(); }} />}
     </div>
   );
 };

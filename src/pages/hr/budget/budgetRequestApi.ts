@@ -119,10 +119,13 @@ export type BudgetOptions = {
   has_approver: boolean;
   settle_days: number;
 };
+/** GET /budget-request/options — HR ສະເໜີແທນ: ສະເໜີໃນນາມໃຜໄດ້ແດ່ ແລະ ແຕ່ລະຄົນມີຜູ້ອະນຸມັດບໍ (ບໍ່ນັບຕົນເອງ) */
+export type StaffBudgetOptions = BudgetOptions & { proposers: { _uuid: number; has_approver: boolean }[] };
 /** POST /budget-request/fetch */
 export type BudgetListData = { data: BudgetRequestRow[]; year: number; has_accounting: boolean; can: { pay: boolean; approve: boolean } };
 /** GET /budget-request/setting */
-export type BudgetSetting = { settle_days: number; extra_ids: number[]; heads: { _uuid: number; name: string }[]; approvers: { _uuid: number; name: string }[] };
+/** blocked_ids = ຫົວໜ້າທີ່ HR ປິດສິດສະເໜີ (API ລຸ້ນເກົ່າ = ບໍ່ມີ) */
+export type BudgetSetting = { settle_days: number; extra_ids: number[]; blocked_ids?: number[]; heads: { _uuid: number; name: string }[]; approvers: { _uuid: number; name: string }[] };
 
 /** ໄຟລ໌ແນບ: ຂອງຕົນເອງ ຫຼື ຜູ້ອະນຸມັດ (ພື້ນທີ່ຂອງຂ້ອຍ) / HR ແລະ ບັນຊີ */
 export const MY_FILES = '/budget-request/me/file';

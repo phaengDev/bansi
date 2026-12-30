@@ -1,37 +1,63 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DatePicker, Form, Input, SelectPicker } from 'rsuite';
 import { postApi, putApi } from '../../../utils/configApi';
 import { getErrorMessage } from '../../../utils/useCRUD';
 import { Notific } from '../../../utils/Notification';
 import { useT } from '../../../context/LanguageContext';
-import { useCurrency } from '../../../utils/selectOption';
+import { useCurrency, useEmployees } from '../../../utils/selectOption';
 import CurrencyPicker from '../../../components/Elements/CurrencyPicker';
 import { ChoiceTiles, FormStep, SettingModal } from '../../account/setting/settingKit';
 import { fromApiDate, toApiDate } from '../../account/setting/settingApi';
 import ItemLines from '../../account/journal/ItemLines';
 import { filledLines, lineTotalOf, linesReady, newLine, num, type ItemLine } from '../../account/journal/lineMath';
 import FileDropField, { useFileDrop } from '../FileDrop';
+import { employeeLabel } from '../hrKit';
 import { openPrivateFile, type PrivateFile } from '../openFile';
 import { AdvanceField } from '../payroll/advanceKit';
 import { KIP, payMoney } from '../payroll/payrollApi';
-import { KINDS, MY_FILES, idOf, type BudgetKind, type BudgetOptions, type BudgetRequestDetailRow } from './budgetRequestApi';
+import { KINDS, MY_FILES, STAFF_FILES, idOf, type BudgetKind, type BudgetOptions, type BudgetRequestDetailRow, type StaffBudgetOptions } from './budgetRequestApi';
+import { BudgetPersonLine } from './budgetRequestKit';
 
 export const MAX_BUDGET_FILES = 10;
+
+/** ສະເໜີໃນນາມໃຜ: ສະເພາະຫົວໜ້າທີ່ມີລູກທີມ + ຄົນທີ່ HR ເພີ່ມໃນຕັ້ງຄ່າ */
+const OwnerPicker = ({ proposers, value, onChange, invalid }: {
+  proposers: StaffBudgetOptions['proposers'];
+  value: number | null;
+  onChange: (id: number | null) => void;
+  invalid: boolean;
+}) => {
+  const t = useT();
+  const employees = useEmployees();
+  const data = useMemo(() => {
+    const allowed = new Set(proposers.map((p) => p._uuid));
+    return employees.filter((e) => allowed.has(e._uuid)).map((e) => ({ value: e._uuid, label: e.label, employee: e }));
+  }, [proposers, employees]);
+  if (!proposers.length) return <p className="acc-arap-empty">{t('bgrNoProposers')}</p>;
+  return (
+    <SelectPicker block data={data} value={value} onChange={onChange} placeholder={t('select')} className={invalid ? 'is-invalid' : ''}
+      renderOption={employeeLabel} renderValue={employeeLabel} popupClassName="acc-book-menu" locale={{ searchPlaceholder: t('search') }}
+    />
+  );
+};
 
 /**
  * ຟອມສະເໜີງົບ (3 ຂັ້ນ) — 1 ຈະເຮັດຫຍັງ: ປະເພດ, ຊື່, ວັນທີໃຊ້ເງິນ, ສະກຸນ, ເຫດຜົນ; 2 ລາຍການ (ລະບົບລວມເງິນໃຫ້);
  * 3 ລາຍການລາຍຈ່າຍ (ທຽບງົບປະມານ — ບໍລິສັດທີ່ໃຊ້ບັນຊີ) + ໃບສະເໜີລາຄາ, ບໍ່ບັງຄັບ.
- * ເກັບຮ່າງ = ໃສ່ບໍ່ຄົບໄດ້ (ຕ້ອງມີຊື່); ສົ່ງ = ໄປຫາຜູ້ອະນຸມັດ
+ * ເກັບຮ່າງ = ໃສ່ບໍ່ຄົບໄດ້ (ຕ້ອງມີຊື່); ສົ່ງ = ໄປຫາຜູ້ອະນຸມັດ.
+ * options ຂອງ HR (ມີ proposers) = ສະເໜີແທນ: ເລືອກກ່ອນວ່າໃນນາມໃຜ (ແກ້ໃບ = ຄົນເດີມ), ບໍ່ມີເກັບຮ່າງ (HR ບໍ່ເຫັນຮ່າງ)
  */
 const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
   /** ຮ່າງ / ໃບທີ່ຖືກສົ່ງກັບໃຫ້ແກ້ — ບໍ່ມີ = ໃບໃໝ່ */
   row?: BudgetRequestDetailRow | null;
-  options: BudgetOptions;
+  options: BudgetOptions | StaffBudgetOptions;
   onClose: () => void;
   onSaved: () => void;
 }) => {
   const t = useT();
   const currencies = useCurrency();
+  const proposers = 'proposers' in options ? options.proposers : null;
+  const [ownerId, setOwnerId] = useState<number | null>(row?.employee?._uuid ?? null);
   const [kind, setKind] = useState<BudgetKind>(row?.kind ?? 'event');
   const [title, setTitle] = useState(row?.title ?? '');
   const [reason, setReason] = useState(row?.reason ?? '');
@@ -54,11 +80,14 @@ const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
   const filled = filledLines(lines);
   const total = filled.reduce((sum, line) => sum + lineTotalOf(line, decimals), 0);
   const money = payMoney(total, { symbol: currency.symbol, decimals });
-  const planReady = !!title.trim() && !!reason.trim() && !!needed;
+  /** ຍັງບໍ່ເລືອກຄົນ ຫຼື ແກ້ໃບຂອງຄົນທີ່ຖືກປິດສິດແລ້ວ (ບໍ່ຢູ່ໃນລາຍຊື່) = ບໍ່ເຕືອນ, API ກວດເອງ */
+  const hasApprover = proposers ? proposers.find((p) => p._uuid === ownerId)?.has_approver ?? true : options.has_approver;
+  const planReady = (!proposers || !!ownerId) && !!title.trim() && !!reason.trim() && !!needed;
   const itemsReady = linesReady(lines) && total > 0;
 
   const save = async (submit: boolean) => {
     setChecked(true);
+    if (proposers && !ownerId) return Notific.warning('bgrOwnerRequired');
     if (!title.trim()) return Notific.warning('bgrTitleRequired');
     if (submit) {
       if (!needed) return Notific.warning('bgrNeededRequired');
@@ -67,8 +96,9 @@ const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
     }
     if (filled.length && !linesReady(lines)) return Notific.warning('expenseLinesInvalid');
     if (submit && total <= 0) return Notific.warning('bgrTotalRequired');
-    if (submit && !options.has_approver) return Notific.warning('bgrNoApprover');
+    if (submit && !hasApprover) return Notific.warning(proposers ? 'bgrNoApproverFor' : 'bgrNoApprover');
     const body = new FormData();
+    if (proposers) body.append('employee_id', String(ownerId));
     body.append('kind', kind);
     body.append('title', title.trim());
     body.append('reason', reason.trim());
@@ -81,7 +111,8 @@ const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
     added.forEach((file) => body.append('files', file));
     try {
       setSaving(true);
-      const res = row ? await putApi(`/budget-request/me/${idOf(row)}`, body) : await postApi('/budget-request/me', body);
+      const [create, update] = proposers ? ['/budget-request/create', '/budget-request/update'] : ['/budget-request/me', '/budget-request/me'];
+      const res = row ? await putApi(`${update}/${idOf(row)}`, body) : await postApi(create, body);
       Notific.success(res.data?.message ?? 'saveSuccessDone');
       onSaved();
       onClose();
@@ -93,17 +124,24 @@ const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
   };
 
   return (
-    <SettingModal title={t(row ? 'bgrEdit' : 'bgrNew')} hint={t('bgrFormHint')} icon="fa-file-circle-plus" saving={saving} onClose={onClose} onSubmit={() => save(true)}
+    <SettingModal title={t(row ? 'bgrEdit' : 'bgrNew')} hint={t(proposers ? 'bgrFormForHint' : 'bgrFormHint')} icon="fa-file-circle-plus" saving={saving} onClose={onClose} onSubmit={() => save(true)}
       wide keyboard={false} className="is-steps bgr-form is-lines"
       submit={{ label: t('bgrSubmit'), icon: 'fa-paper-plane' }}
-      secondary={{ label: t('bgrSaveDraft'), icon: 'fa-floppy-disk', onClick: () => save(false) }}
+      secondary={proposers ? undefined : { label: t('bgrSaveDraft'), icon: 'fa-floppy-disk', onClick: () => save(false) }}
     >
       <Form fluid {...drop.dropProps}>
         {row?.state === 'returned' && row.review_note && (
           <p className="acc-bg-note"><i className="fa-solid fa-rotate-left" /> <span><b>{t('bgrFixThis')}</b> {row.review_note}</span></p>
         )}
-        {!options.has_approver && <p className="my-form-warn"><i className="fa-solid fa-triangle-exclamation" /> {t('bgrNoApprover')}</p>}
+        {!hasApprover && <p className="my-form-warn"><i className="fa-solid fa-triangle-exclamation" /> {t(proposers ? 'bgrNoApproverFor' : 'bgrNoApprover')}</p>}
         <FormStep no={1} done={planReady} title={t('bgrStepWhat')} hint={t('bgrStepWhatHint')}>
+          {proposers && (
+            <AdvanceField label={t('bgrOwner')} required={!row} wide hint={t('bgrOwnerHint')}>
+              {row
+                ? <BudgetPersonLine person={row.employee} />
+                : <OwnerPicker proposers={proposers} value={ownerId} onChange={setOwnerId} invalid={checked && !ownerId} />}
+            </AdvanceField>
+          )}
           <ChoiceTiles label={t('bgrKind')} value={kind} onChange={setKind} className="is-wide"
             options={(Object.keys(KINDS) as BudgetKind[]).map((key) => ({ value: key, label: t(KINDS[key].label), hint: t(KINDS[key].hint), icon: KINDS[key].icon }))}
           />
@@ -135,7 +173,7 @@ const BudgetRequestForm = ({ row, options, onClose, onSaved }: {
           )}
           <AdvanceField label={t('bgrQuotes')} wide>
             <FileDropField files={kept} pending={added} dragging={drop.dragging} disabled={saving} note={t('bgrFileNote')} onPick={drop.add}
-              onDownload={(file) => openPrivateFile(MY_FILES, file as PrivateFile)}
+              onDownload={(file) => openPrivateFile(proposers ? STAFF_FILES : MY_FILES, file as PrivateFile)}
               onRemove={(file) => setKept((list) => list.filter((x) => x._uuid !== file._uuid))}
               onRemovePending={(file) => setAdded((list) => list.filter((x) => x !== file))}
             />

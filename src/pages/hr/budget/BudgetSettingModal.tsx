@@ -4,13 +4,14 @@ import { putApi } from '../../../utils/configApi';
 import { useT } from '../../../context/LanguageContext';
 import { Notific } from '../../../utils/Notification';
 import { useEmployees } from '../../../utils/selectOption';
-import { FormSection, SettingModal } from '../../account/setting/settingKit';
+import { FormSection, SettingModal, SwitchRow } from '../../account/setting/settingKit';
 import { runSave } from '../../account/setting/settingApi';
 import { useGetData } from '../attendance/attendanceApi';
 import { AdvanceField } from '../payroll/advanceKit';
 import TaskAssigneePicker from '../task/TaskAssigneePicker';
 import { taskPersonOf } from '../task/taskApi';
 import { fullName } from '../hrApi';
+import { employeeLabel } from '../hrKit';
 import type { BudgetSetting } from './budgetRequestApi';
 
 const Names = ({ people, empty }: { people: { _uuid: number; name: string }[]; empty: string }) => (
@@ -20,7 +21,7 @@ const Names = ({ people, empty }: { people: { _uuid: number; name: string }[]; e
 );
 
 /**
- * ຕັ້ງຄ່າສະເໜີງົບ (HR) — ໃຜອະນຸມັດ (ຕິກສິດໃນໜ້າຜູ້ໃຊ້ລະບົບ), ໃຜສະເໜີໄດ້ (ຫົວໜ້າທີ່ມີລູກທີມ = ໄດ້ເອງ, ເພີ່ມຄົນອື່ນໄດ້) ແລະ ກຳນົດສະຫຼຸບ
+ * ຕັ້ງຄ່າສະເໜີງົບ (HR) — ໃຜອະນຸມັດ (ຕິກສິດໃນໜ້າຜູ້ໃຊ້ລະບົບ), ໃຜສະເໜີໄດ້ (ຫົວໜ້າທີ່ມີລູກທີມ = ໄດ້ເອງ ແຕ່ປິດລາຍຄົນໄດ້, ເພີ່ມຄົນອື່ນໄດ້) ແລະ ກຳນົດສະຫຼຸບ
  */
 const BudgetSettingModal = ({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) => {
   const t = useT();
@@ -29,12 +30,14 @@ const BudgetSettingModal = ({ onClose, onSaved }: { onClose: () => void; onSaved
   const employees = useEmployees();
   const [days, setDays] = useState<number | null>(null);
   const [extra, setExtra] = useState<number[]>([]);
+  const [blocked, setBlocked] = useState<number[]>([]);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!setting) return;
     setDays(setting.settle_days);
     setExtra(setting.extra_ids);
+    setBlocked(setting.blocked_ids ?? []);
   }, [setting]);
 
   const headIds = new Set((setting?.heads ?? []).map((h) => h._uuid));
@@ -43,7 +46,7 @@ const BudgetSettingModal = ({ onClose, onSaved }: { onClose: () => void; onSaved
 
   const submit = async () => {
     if (!days || days < 1 || days > 90) return Notific.warning('bgrDaysRange');
-    if (await runSave(() => putApi('/budget-request/setting', { settle_days: days, extra_ids: extra }), setSaving)) {
+    if (await runSave(() => putApi('/budget-request/setting', { settle_days: days, extra_ids: extra, blocked_ids: blocked }), setSaving)) {
       onSaved();
       onClose();
     }
@@ -70,7 +73,21 @@ const BudgetSettingModal = ({ onClose, onSaved }: { onClose: () => void; onSaved
           </FormSection>
           <FormSection title={t('bgrProposers')}>
             <div className="is-wide">
-              <Names people={setting.heads} empty={t('bgrNoHeads')} />
+              {setting.heads.length ? (
+                <div className="bgr-heads">
+                  {setting.heads.map((head) => {
+                    const on = !blocked.includes(head._uuid);
+                    return (
+                      <SwitchRow key={head._uuid} checked={on} end size="sm" label={head.name} className={on ? '' : 'is-off'}
+                        onChange={(next) => setBlocked((list) => (next ? list.filter((id) => id !== head._uuid) : [...list, head._uuid]))}
+                      >
+                        {employeeLabel(null, { employee: employees.find((e) => e._uuid === head._uuid) }) ?? <b>{head.name}</b>}
+                        {!on && <em>{t('bgrHeadOff')}</em>}
+                      </SwitchRow>
+                    );
+                  })}
+                </div>
+              ) : <Names people={[]} empty={t('bgrNoHeads')} />}
               <p className="bgr-tip"><i className="fa-solid fa-circle-info" /> {t('bgrProposersHint')}</p>
             </div>
             <div className="is-wide bgr-extra">

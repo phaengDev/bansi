@@ -4,6 +4,9 @@ $bgr-ink: #14314d;
 $bgr-muted: #7b8a97;
 $bgr-line: #e3eaf0;
 
+// ແຖບເຄື່ອງມື: ຊ່ອງຄົ້ນຫາແຄບລົງ ໃຫ້ປຸ່ມ "+ ສະເໜີງົບ" ຢູ່ແຖວດຽວກັນໃນຈໍທົ່ວໄປ
+@media (min-width: 861px) { .bgr-page .acs-toolbar .app-search { width: 220px; } }
+
 // ---- ລາຍການໃບ: ໄອຄອນ, ຊື່ວຽກ, ຜູ້ສະເໜີ, ເງິນ, ສະຖານະ, ປຸ່ມ ----
 .bgr-list {
   grid-template-columns: max-content minmax(180px, 1.5fr) minmax(170px, 1fr) max-content max-content max-content;
@@ -303,6 +306,8 @@ $bgr-line: #e3eaf0;
 
 .bgr-form {
   .bgr-sum { margin-bottom: 10px; }
+  // "ຕ້ອງແກ້: …" ຢູ່ເທິງກ່ອງຂັ້ນທີ 1
+  .acc-bg-note { margin-bottom: 12px; }
 
   // ປຸ່ມເພີ່ມແຖວຂອງຟອມລາຍຈ່າຍເປັນສີແດງ — ໃນຟອມນີ້ໃຊ້ສີຫຼັກ
   .acc-ex-add {
@@ -359,6 +364,38 @@ $bgr-line: #e3eaf0;
   }
 
   em { color: $bgr-muted; font-size: 12.5px; }
+}
+
+// ຫົວໜ້າທີ່ສະເໜີໄດ້ — ແຖວລະຄົນ ພ້ອມສະວິດ ເປີດ / ປິດສິດ
+.bgr-heads {
+  display: grid;
+  max-height: 330px;
+  gap: 6px;
+  margin-bottom: 8px;
+  overflow-y: auto;
+
+  > div {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    background: #fff;
+    border: 1px solid $bgr-line;
+    border-radius: 10px;
+    cursor: pointer;
+
+    &:hover { border-color: #c3d3e0; }
+    > .hr-opt, > b { min-width: 0; flex: 1; }
+    > em { flex: none; color: #a8620a; font-size: 12px; font-style: normal; }
+    > .rs-toggle { flex: none; }
+  }
+
+  .is-off {
+    background: #f6f8fa;
+
+    .hr-opt, > b { opacity: 0.55; }
+  }
 }
 
 .bgr-extra {

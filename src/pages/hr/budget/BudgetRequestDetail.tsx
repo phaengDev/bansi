@@ -37,7 +37,7 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
   mine?: boolean;
   /** ເປີດກ່ອງນີ້ເລີຍ ຫຼັງໂຫຼດແລ້ວ (ປຸ່ມລັດໃນລາຍການ) */
   start?: Dialog;
-  /** mine: ແກ້ຮ່າງ / ໃບທີ່ຖືກສົ່ງກັບ */
+  /** ແກ້ຮ່າງ / ໃບທີ່ຖືກສົ່ງກັບ — ຂອງຕົນເອງ ຫຼື HR ແກ້ແທນ (ບໍ່ສົ່ງ = ບໍ່ມີປຸ່ມ) */
   onEdit?: (row: BudgetRequestDetailRow) => void;
   onClose: () => void;
   onChanged: () => void;
@@ -211,6 +211,7 @@ const BudgetRequestDetail = ({ id, mine = false, start, onEdit, onClose, onChang
         {row && button('print', 'fa-print', 'bgrPrint', () => setPrinting(true))}
         {mine && can.recall && button('recall', 'fa-rotate-left', 'bgrRecall', () => own('recall'))}
         {mine && can.edit && row && button('edit', 'fa-pen', row.state === 'returned' ? 'bgrFixAndSend' : 'edit', () => onEdit?.(row), 'is-save')}
+        {!mine && can.edit && row && onEdit && button('editFor', 'fa-pen', 'bgrFixFor', () => onEdit(row), 'is-save', !canEdit)}
         {can.settle && button('settle', 'fa-receipt', mine ? 'bgrSettle' : 'bgrSettleFor', () => setDialog('settle'), mine ? 'is-save' : 'is-cancel', !mine && !canEdit)}
         {/* ບັນຊີ */}
         {can.unpay && button('unpay', 'fa-rotate-left', 'bgrUnpay', () => Notific.confirm(t('bgrUnpayConfirm'), () => step('unpay')), 'is-cancel', !canEdit)}
