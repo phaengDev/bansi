@@ -926,7 +926,6 @@ $follow-soft: #f1ebfe;
 
   .my-apv-card {
     gap: 10px;
-    border-left: 4px solid #f0b54a;
 
     > footer {
       display: flex;
@@ -941,11 +940,7 @@ $follow-soft: #f1ebfe;
   }
 
   // OT / ແລກກະ ທີ່ຍັງລໍຂັ້ນກ່ອນ (ເພື່ອນ / ຫົວໜ້າທີມຄົນອື່ນ) — ເບິ່ງໄດ້ ແຕ່ຍັງຕັດສິນບໍ່ໄດ້
-  .my-apv-card.is-locked {
-    border-left-color: #c3ccd5;
-
-    > footer { justify-content: flex-start; }
-  }
+  .my-apv-card.is-locked > footer { justify-content: flex-start; }
   .my-apv-locked {
     display: inline-flex;
     align-items: center;
